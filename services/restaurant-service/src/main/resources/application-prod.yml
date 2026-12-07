@@ -1,0 +1,5 @@
+# Production: schema only, no demo data. Swagger UI stays available (read-only docs);
+# set SPRINGDOC_SWAGGER_UI_ENABLED=false to hide it.
+spring:
+  flyway:
+    locations: classpath:db/migration

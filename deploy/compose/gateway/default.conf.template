@@ -1,0 +1,89 @@
+# The single entry point (API gateway). Browsers and the future mobile app only
+# ever talk to this. In the cloud, this file becomes the routing rules of an
+# L7 load balancer (Yandex ALB / AWS ALB): same paths, same targets.
+#
+# Routes:
+#   /api/restaurants/**                          -> restaurant-service
+#   /api/auth, /api/orders, /api/analytics,
+#   /api/admin                                   -> order-service
+#   /api/couriers, /api/deliveries, /api/routes  -> courier-service
+#   everything else                              -> frontend (static SPA)
+# /internal/** and /actuator/** are deliberately NOT routed: service-to-service only.
+
+# Correlation id: keep the client's X-Request-Id, otherwise use nginx's random one.
+map $http_x_request_id $req_id {
+    default $http_x_request_id;
+    ""      $request_id;
+}
+
+# One JSON object per line on stdout, like the services.
+log_format json escape=json '{"@timestamp":"$time_iso8601","service":"gateway","requestId":"$req_id",'
+    '"method":"$request_method","uri":"$uri","status":$status,"durationMs":$request_time,'
+    '"upstream":"$upstream_addr","bytes":$body_bytes_sent}';
+access_log /dev/stdout json;
+
+# Brute-force protection for login: 30 attempts/minute per client IP (burst 20).
+limit_req_zone $binary_remote_addr zone=login:10m rate=30r/m;
+
+server {
+    listen 8080;
+    client_max_body_size 1m;   # photos go straight to object storage, never through here
+    gzip on;
+    gzip_types application/json application/javascript text/css;
+
+    add_header X-Request-Id $req_id always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+    proxy_hide_header X-Request-Id;   # we add our own (same value) above; avoid a duplicate header
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Request-Id $req_id;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_connect_timeout 3s;
+    proxy_read_timeout 30s;
+
+    location = /api/auth/login {
+        limit_req zone=login burst=20 nodelay;
+        limit_req_status 429;
+        error_page 429 = @too_many;
+        proxy_pass ${ORDER_SERVICE_URL};
+    }
+
+    location /api/restaurants  { proxy_pass ${RESTAURANT_SERVICE_URL}; }
+
+    location /api/auth         { proxy_pass ${ORDER_SERVICE_URL}; }
+    location /api/orders       { proxy_pass ${ORDER_SERVICE_URL}; }
+    location /api/analytics    { proxy_pass ${ORDER_SERVICE_URL}; }
+    location /api/admin        { proxy_pass ${ORDER_SERVICE_URL}; }
+
+    location /api/couriers     { proxy_pass ${COURIER_SERVICE_URL}; }
+    location /api/deliveries   { proxy_pass ${COURIER_SERVICE_URL}; }
+    location /api/routes       { proxy_pass ${COURIER_SERVICE_URL}; }
+
+    # Unknown API paths: a JSON 404 instead of the SPA's index.html.
+    location /api/ {
+        default_type application/problem+json;
+        return 404 '{"status":404,"title":"Not Found","detail":"Unknown API path"}';
+    }
+
+    # Never exposed to the outside, even by mistake.
+    location /internal/ { return 404; }
+    location /actuator/ { return 404; }
+
+    location @too_many {
+        default_type application/problem+json;
+        return 429 '{"status":429,"title":"Too Many Requests","detail":"Too many login attempts. Try again in a minute."}';
+    }
+
+    location = /health {
+        access_log off;
+        default_type application/json;
+        return 200 '{"status":"UP"}';
+    }
+
+    location / {
+        proxy_pass ${FRONTEND_URL};
+    }
+}

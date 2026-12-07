@@ -1,0 +1,142 @@
+package kz.damdi.order.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import kz.damdi.order.api.ApiException;
+import kz.damdi.order.api.dto.CreateOrderRequest;
+import kz.damdi.order.api.dto.OrderDto;
+import kz.damdi.order.client.RestaurantClient;
+import kz.damdi.order.client.RestaurantClient.LookupResponse;
+import kz.damdi.order.config.CurrentUser;
+import kz.damdi.order.config.DamdiProperties;
+import kz.damdi.order.domain.Order;
+import kz.damdi.order.domain.OrderStatus;
+import kz.damdi.order.domain.Roles;
+import kz.damdi.order.repository.OrderRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class OrderServiceTest {
+
+    static final UUID RESTAURANT = UUID.randomUUID();
+    static final UUID PLOV = UUID.randomUUID();
+    static final UUID TEA = UUID.randomUUID();
+    static final UUID CUSTOMER_ID = UUID.randomUUID();
+    static final CurrentUser CUSTOMER = new CurrentUser(CUSTOMER_ID.toString(), Roles.CUSTOMER, null, null);
+
+    OrderRepository orders = mock(OrderRepository.class);
+    RestaurantClient restaurants = mock(RestaurantClient.class);
+    OrderService service;
+
+    @BeforeEach
+    void setUp() {
+        var props = new DamdiProperties(null, null, new DamdiProperties.Orders(50_000), null);
+        Clock clock = Clock.fixed(Instant.parse("2026-01-01T10:00:00Z"), ZoneOffset.UTC);
+        service = new OrderService(orders, restaurants, props, clock);
+    }
+
+    private static LookupResponse menu(boolean active, boolean plovAvailable) {
+        return new LookupResponse(RESTAURANT, "Plov Republic", "Tole Bi 101", 43.25, 76.92, active, 20, List.of(
+            new LookupResponse.Item(PLOV, "Wedding plov", 320_000, plovAvailable),
+            new LookupResponse.Item(TEA, "Tea", 80_000, true)));
+    }
+
+    private static CreateOrderRequest request(CreateOrderRequest.Line... lines) {
+        return new CreateOrderRequest(RESTAURANT, List.of(lines), "Abay 1", 43.24, 76.95, null);
+    }
+
+    @Test
+    void usesServerPricesAndMergesDuplicateLines() {
+        when(restaurants.lookup(eq(RESTAURANT), any())).thenReturn(menu(true, true));
+
+        OrderDto dto = service.create(CUSTOMER, request(
+            new CreateOrderRequest.Line(PLOV, 1),
+            new CreateOrderRequest.Line(PLOV, 1),
+            new CreateOrderRequest.Line(TEA, 1)));
+
+        assertThat(dto.status()).isEqualTo(OrderStatus.CREATED);
+        assertThat(dto.customerId()).isEqualTo(CUSTOMER_ID);
+        assertThat(dto.items()).hasSize(2);
+        assertThat(dto.itemsTotalMinor()).isEqualTo(2 * 320_000 + 80_000);
+        assertThat(dto.deliveryFeeMinor()).isEqualTo(50_000);
+        assertThat(dto.totalMinor()).isEqualTo(2 * 320_000 + 80_000 + 50_000);
+        assertThat(dto.restaurantName()).isEqualTo("Plov Republic");
+        assertThat(dto.prepMinutes()).isEqualTo(20);
+        verify(orders).save(any(Order.class));
+    }
+
+    @Test
+    void rejectsItemFromAnotherRestaurant() {
+        when(restaurants.lookup(eq(RESTAURANT), any())).thenReturn(menu(true, true));
+        assertThatThrownBy(() -> service.create(CUSTOMER, request(new CreateOrderRequest.Line(UUID.randomUUID(), 1))))
+            .isInstanceOf(ApiException.class)
+            .hasMessageContaining("does not exist");
+        verify(orders, never()).save(any());
+    }
+
+    @Test
+    void rejectsSoldOutItem() {
+        when(restaurants.lookup(eq(RESTAURANT), any())).thenReturn(menu(true, false));
+        assertThatThrownBy(() -> service.create(CUSTOMER, request(new CreateOrderRequest.Line(PLOV, 1))))
+            .hasMessageContaining("sold out");
+    }
+
+    @Test
+    void rejectsInactiveRestaurant() {
+        when(restaurants.lookup(eq(RESTAURANT), any())).thenReturn(menu(false, true));
+        assertThatThrownBy(() -> service.create(CUSTOMER, request(new CreateOrderRequest.Line(PLOV, 1))))
+            .hasMessageContaining("not accepting");
+    }
+
+    @Test
+    void hidesOtherCustomersOrdersAsNotFound() {
+        when(restaurants.lookup(eq(RESTAURANT), any())).thenReturn(menu(true, true));
+        OrderDto dto = service.create(CUSTOMER, request(new CreateOrderRequest.Line(PLOV, 1)));
+        var captor = org.mockito.ArgumentCaptor.forClass(Order.class);
+        verify(orders).save(captor.capture());
+        when(orders.findById(dto.id())).thenReturn(Optional.of(captor.getValue()));
+
+        CurrentUser stranger = new CurrentUser(UUID.randomUUID().toString(), Roles.CUSTOMER, null, null);
+        assertThatThrownBy(() -> service.get(dto.id(), stranger))
+            .isInstanceOf(ApiException.class)
+            .hasMessageContaining("not found");
+        assertThat(service.get(dto.id(), CUSTOMER).id()).isEqualTo(dto.id());
+    }
+
+    @Test
+    void staffGetNoFinancialData() {
+        when(restaurants.lookup(eq(RESTAURANT), any())).thenReturn(menu(true, true));
+        OrderDto created = service.create(CUSTOMER, request(new CreateOrderRequest.Line(PLOV, 1)));
+        var captor = org.mockito.ArgumentCaptor.forClass(Order.class);
+        verify(orders).save(captor.capture());
+        when(orders.findById(created.id())).thenReturn(Optional.of(captor.getValue()));
+
+        CurrentUser staff = new CurrentUser(UUID.randomUUID().toString(), Roles.RESTAURANT_STAFF, RESTAURANT, null);
+        OrderDto seen = service.get(created.id(), staff);
+        assertThat(seen.totalMinor()).isNull();
+        assertThat(seen.itemsTotalMinor()).isNull();
+        assertThat(seen.items()).allSatisfy(i -> assertThat(i.unitPriceMinor()).isNull());
+        assertThat(seen.items().getFirst().name()).isEqualTo("Wedding plov"); // still sees what to cook
+    }
+
+    @Test
+    void staffSeesOnlyOwnRestaurantQueue() {
+        CurrentUser otherStaff = new CurrentUser(UUID.randomUUID().toString(), Roles.RESTAURANT_STAFF,
+            UUID.randomUUID(), null);
+        assertThatThrownBy(() -> service.restaurantOrders(RESTAURANT, true, otherStaff))
+            .hasMessageContaining("own restaurant");
+    }
+}

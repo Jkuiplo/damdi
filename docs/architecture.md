@@ -1,0 +1,266 @@
+# Architecture
+
+## Overview
+
+```
+                    browser / future mobile app
+                               │  HTTPS (one origin)
+                               ▼
+                    ┌──────────────────────┐
+                    │ gateway (nginx)      │  routes /api/** by path, adds X-Request-Id,
+                    │ :8088 on the host    │  login rate limit, hides /internal & /actuator
+                    └──┬─────┬──────┬───┬──┘
+      /api/restaurants │     │      │   │ everything else
+          ┌────────────┘     │      │   └──────────────┐
+          ▼                  ▼      ▼                  ▼
+ ┌─────────────────┐ ┌──────────────┐ ┌─────────────────┐ ┌──────────────┐
+ │restaurant-service│ │order-service │ │courier-service  │ │frontend      │
+ │restaurants, menus│ │auth, users,  │ │couriers, live   │ │static SPA    │
+ │                  │◄┤orders, status│◄┤positions,       │ │(nginx)       │
+ │                  │ │analytics,    │►│assignments,     │ └──────────────┘
+ │                  │ │admin         │ │routes, photos   │
+ └───────┬──────────┘ └──────┬───────┘ └───┬─────────┬───┘
+         │                   │             │         │ presigned URLs
+         ▼                   ▼             ▼         ▼
+   ┌───────────────────── PostgreSQL ──────────┐  ┌─────────────── MinIO (S3 API) ─┐
+   │ damdi_restaurant │ damdi_order │ damdi_courier│  │ raw-uploads   processed-data │
+   └────────────────────────────────────────────┘  └──────┬──────────────────▲──────┘
+                                                          │ "object created" │
+                                                          ▼  webhook event   │ result JSON
+                                                   ┌──────────────────────┐  │
+                                                   │ photo-verifier       ├──┘
+                                                   │ (the "function")     ├──► courier-service /internal
+                                                   └──────────────────────┘
+```
+
+Arrows between services are synchronous REST calls with a short-lived service token
+(see [Auth](#auth)). The browser never calls a service directly, only the gateway.
+
+## The three services
+
+| Service | Owns (its own database) | Main jobs |
+|---|---|---|
+| **restaurant-service** | restaurants, menu categories, menu items | catalogue and search (public), menu editing (owner/admin), price lookup for order-service |
+| **order-service** | users, orders, order items, status history | login/register, placing orders, the order status machine, kitchen queue, analytics, admin |
+| **courier-service** | couriers, last known locations, assignments, delivery photos | courier availability, claiming orders, live position, routing, photo upload URLs and results |
+
+Why this split: each service matches one team-sized part of the business and one part of
+the UI. Orders are the core and the only place money is counted. Couriers change very often
+(positions every few seconds) and must scale apart from the rest. Restaurants change rarely
+and are read a lot, so that service is easy to cache.
+
+### Data ownership, no cross-service joins
+One Postgres server, **three databases with three different login roles**. A service cannot
+read another's tables even by mistake (`REVOKE ALL ... FROM PUBLIC` in `postgres-init.sh`).
+In the cloud this becomes three databases in one managed cluster, or three clusters, and
+the code does not change.
+
+Data that another service needs is **copied at the moment it matters**, not joined later:
+- An order stores the restaurant name, address and coordinates, plus each item's name and
+  **price at the time of ordering**. If the menu price changes tomorrow, old orders and
+  revenue charts stay correct.
+- An assignment (courier-service) stores the order's pickup/drop-off coordinates and the
+  customer/restaurant ids, so tracking and access checks need no call to order-service.
+
+### Calls between services
+| Caller → callee | When | If the callee is down |
+|---|---|---|
+| order → restaurant `POST /internal/menu-items/lookup` | placing an order (prices, availability) | order is refused with 503; nothing saved |
+| order → courier `POST /internal/couriers` | admin creates a courier user | user is not created (same transaction) |
+| courier → order `POST /internal/orders/{id}/assign-courier` | courier claims an order | claim fails, courier can retry; idempotent |
+| courier → order `GET /internal/orders/{id}` | before issuing a photo upload URL | upload URL refused, retry |
+| courier → order `POST /internal/orders/{id}/status` (DELIVERED) | photo verified | the result is not saved and the call fails; storage re-sends the event until it works |
+
+All calls have connect/read timeouts and forward the `X-Request-Id`.
+
+## Auth
+
+**Simple JWT, HS256, one shared secret** (`JWT_SECRET`), as agreed before implementation.
+
+- `POST /api/auth/login` (order-service) checks the BCrypt password and returns a token
+  valid for 2 h. Claims: `sub` (user id), `role`, and `restaurantId` or `courierId` when
+  the role needs one.
+- **Every service validates the token itself** (Spring Security resource server with
+  `NimbusJwtDecoder.withSecretKey`). No call to an auth service per request: fast, and
+  services stay independent.
+- Roles become Spring authorities (`ROLE_ADMIN`, ...). URL rules sit in each `SecurityConfig`.
+  Row-level rules ("staff only for their own restaurant", "a customer only sees their own
+  orders") sit in small plain classes (`OrderAccess`, `RestaurantAccess`, `DeliveryAccess`)
+  with unit tests.
+- **Service-to-service**: the caller signs a 60-second token with role `SERVICE`. `/internal/**`
+  accepts only that role, and the gateway does not route `/internal/**` at all.
+
+### Why auth lives in order-service
+The brief asks for exactly three services, so a separate identity service was not an option.
+Users sit next to orders because order-service is the service that most needs "who is this
+customer", and the admin's user management lives on the same screen family as order
+management. The code is in its own `AuthService`/`AuthController`/`User` classes, so it can be
+moved into its own service later without touching the other two. They only ever see the JWT.
+
+### Known trade-offs (fine for phase 1, listed on purpose)
+- **Shared secret.** Any service holding it could mint tokens. Upgrade path: RS256 with the
+  private key only in the auth part, and services verifying through a public JWKS URL (a
+  config change in Spring, not a rewrite).
+- **No refresh token, no server-side logout.** Tokens simply expire after 2 h. Disabling a
+  user blocks new logins immediately; an existing token works until it expires.
+- **Token in `localStorage`.** Simple and works the same for the future mobile app. The risk
+  is XSS reading it. Mitigations: React escapes output, no third-party scripts, and the
+  gateway sets `X-Content-Type-Options`. A cookie (HttpOnly + SameSite) would be the next
+  step for the web app.
+- **Login brute force**: limited to 30 attempts per minute per IP at the gateway. Wrong
+  email and wrong password give the same answer and take the same time.
+
+## Order life cycle
+
+```
+CREATED ──► ACCEPTED ──► PREPARING ──► READY ──► PICKED_UP ──► DELIVERED
+   │            │            │           │
+   └────────────┴────────────┴───────────┴──► CANCELLED
+```
+
+| Step | Who may do it |
+|---|---|
+| CREATED → ACCEPTED → PREPARING → READY | staff of **that** restaurant |
+| → CANCELLED before pickup | staff of that restaurant (**reason required**), or the customer while still CREATED |
+| READY → PICKED_UP | the courier **assigned** to the order |
+| PICKED_UP → DELIVERED | only `SERVICE`, i.e. after the delivery photo is verified |
+| anything → anything | admin via *force status*, **reason required**, marked `forced` in history |
+
+All of this is one plain class, `OrderTransitions`, with no Spring and no database, tested
+with the full 7 × 7 status matrix for every role (`OrderTransitionsTest`). Each change writes
+a row in `order_status_history` (who, which role, when, reason, forced), which is the audit
+trail the admin sees.
+
+Two people acting at once (e.g. a customer cancels while the kitchen accepts) is solved by
+**optimistic locking** (`@Version` on the order). The second writer gets `409 Conflict` and
+the UI reloads. A courier can only claim an order once (unique `order_id` in assignments).
+
+Restaurant staff never receive money fields: `OrderDto.forViewer` sets them to `null` for
+that role, on the server.
+
+## Delivery photo flow
+
+This is the local stand-in for the cloud chain
+*Object Storage → trigger → Cloud Function → Vision API → database*.
+
+1. The courier (status PICKED_UP) asks courier-service for an upload URL. It checks the order
+   status with order-service, creates a `delivery_photos` row (PENDING) and returns a
+   **presigned PUT URL** for `raw-uploads/deliveries/{orderId}/{photoId}.jpg`, valid for 5 minutes
+   and bound to the content type.
+2. The browser uploads **directly to object storage**. The photo never passes through our
+   services, so they stay small and stateless.
+3. MinIO is configured (`minio-init.sh`) to send an **event for every new object** under
+   `deliveries/` to the `photo-verifier` webhook. The event is queued on disk and retried if
+   the function is down. In Yandex Cloud this is an Object Storage trigger.
+4. `photo-verifier` (Node + TypeScript) downloads the object and calls a `PhotoVerifier`:
+   - `mock` (local): checks the file is really a JPEG/PNG (magic bytes) and between 10 KB and 10 MB.
+   - In the cloud, a Yandex Vision implementation plugs in behind the same interface.
+
+   The result JSON is written to `processed-data/verifications/...`, then reported to
+   courier-service `/internal/photos/result` with a service token.
+5. courier-service stores the result. If the photo is VERIFIED, it moves the order to
+   DELIVERED. If REJECTED, the courier sees the reason and uploads another photo.
+
+Everything is **idempotent**: a repeated event (at-least-once delivery) changes nothing the
+second time. The function's handler (`src/handler.ts`) takes the event, not an HTTP request.
+The small `local-server.ts` wraps it for MinIO webhooks, and a cloud entry point will wrap
+the same handler. `events.ts` already understands both the MinIO and the Yandex event format.
+
+Buckets are private. Anyone viewing a photo gets a presigned GET URL valid for 10 minutes.
+
+## Live tracking
+
+- The courier app sends its position every **4 s** (`PUT /api/couriers/me/location`). Only the
+  latest position is kept (one row per courier, an upsert), so the table never grows.
+- The customer page polls `GET /api/deliveries/{orderId}/tracking` every **3 s** and moves the
+  marker **smoothly** between two positions (`useAnimatedPosition`, requestAnimationFrame).
+  It doesn't jump.
+- The road route comes from `GET /api/routes` and is refreshed every ~15 s or when the courier
+  has moved. ETA = route duration (+ remaining cooking time before pickup).
+
+**Why polling and not WebSockets:** with a 3–4 s update rate, polling is a plain HTTP GET that
+works through every proxy and load balancer and needs no sticky sessions or connection state,
+which keeps the services stateless. The cost is a little more traffic. Server-sent events are the
+upgrade if it ever matters.
+
+## Maps and routing (adapters)
+
+- **Map tiles** (browser): MapLibre GL via `react-map-gl`, a real map component, not an iframe.
+  Tile source comes from `/config.json`, which the frontend container generates from env vars
+  (`MAP_PROVIDER`, `MAP_TILE_URL`). The same image can use OSM or 2GIS tiles.
+- **Routing** (server): `RoutingProvider` interface in courier-service with `OsrmRoutingProvider`
+  (default) and `TwoGisRoutingProvider`, chosen by `ROUTING_PROVIDER`. Keys stay on the server.
+  If the provider fails, `RoutingService` returns a straight line marked `approximate`, which
+  the map draws dashed, so tracking never breaks because of a third party.
+- **OSRM note:** the default `OSRM_URL` is the public demo server (`router.project-osrm.org`). It is
+  fine for a demo but rate-limited and with no uptime guarantee. For production, self-host
+  OSRM with the Kazakhstan extract or use 2GIS.
+- The courier simulator uses the same `/api/routes` as the app, so the courier drives along
+  the line the customer sees.
+
+## Storage (adapter)
+
+`FileStorage` interface; `S3FileStorage` uses the **AWS SDK v2 with a configurable endpoint**,
+so it talks to MinIO locally and Yandex Object Storage or AWS S3 in the cloud with only env
+changes (`S3_ENDPOINT`, `S3_REGION`, keys). Presigned URLs are signed for `S3_PUBLIC_ENDPOINT`:
+inside Docker, MinIO is `http://minio:9000`, but the browser must use `http://localhost:9000`.
+
+**MinIO image note:** the official `minio/minio` and `minio/mc` images are no longer
+published. Compose uses the community rebuild `pgsty/minio` / `pgsty/mc` with **pinned tags**.
+It only matters locally, because in the cloud this is the provider's object storage.
+
+## 12-factor checklist
+
+| Rule | How |
+|---|---|
+| Config from env | every URL, port, key and secret; `application.yml` only has `${VAR:default}` |
+| No secrets in git | `.env` is git-ignored; `.env.example` holds clearly local-only values |
+| Profiles | `dev` (seed data) / `prod` (no seed); same image for both |
+| One image per service | multi-stage Dockerfiles; JVM images run as user `damdi`, nginx images unprivileged |
+| Stateless | no sessions, no local files; positions in DB, photos in object storage |
+| Health | liveness + readiness (readiness includes the DB) on management port 8081 |
+| Metrics | `/actuator/prometheus` on 8081 |
+| Logs | one JSON object per line on stdout (ECS format) with `requestId`; **ids only, no names, emails, phones or addresses** |
+| Graceful shutdown | `server.shutdown=graceful`; in-flight requests finish |
+| DB starts late | Flyway retries the connection (`connect-retries: 30`); compose restarts on failure |
+| Backing services as attached resources | DB, storage, routing, verifier all behind URLs/adapters |
+
+## Correlation id
+The gateway keeps an incoming `X-Request-Id` or creates one, and logs it. Each service's
+`CorrelationIdFilter` puts it in the logging context (`requestId` field) and returns it in
+the response. The outgoing REST clients forward it. One `grep <id>` follows a request through
+every service. The photo flow crosses an asynchronous boundary (storage event), so it is
+followed by object key and order id instead.
+
+## Errors
+All services return **RFC 9457 problem details** (`application/problem+json`): `status`,
+`title`, `detail`, and for validation errors an `errors` list of `{field, message}`.
+Status codes: 400 validation, 401 no/bad token, 403 role not allowed, 404 not found *or not
+yours* (so ids of other people's orders are not confirmed to exist), 409 illegal transition or
+concurrent change, 503 a dependency is down.
+
+## Money
+Amounts are **integers in tiyn** (1 ₸ = 100 tiyn), with names ending in `Minor`. Integers avoid
+floating-point rounding, and the price is always computed **on the server** from
+restaurant-service data. The client never sends prices.
+
+## Phase 2 (cloud): what maps to what
+Nothing is built for this yet (no Terraform/Kubernetes/CI, as agreed); this is the map.
+
+| Local | Yandex Cloud |
+|---|---|
+| nginx gateway | Application Load Balancer (or API Gateway); same path rules |
+| 3 service containers | Serverless Containers or Managed Kubernetes, one image each |
+| frontend container | Object Storage static website + CDN (or the same container) |
+| Postgres with 3 databases | Managed PostgreSQL |
+| MinIO + webhook | Object Storage + trigger |
+| photo-verifier container | Cloud Function (same handler) + Yandex Vision verifier |
+| `.env` | Lockbox secrets → env vars |
+| JSON logs on stdout | Cloud Logging |
+| `/actuator/prometheus` | Monitoring (Prometheus remote write) |
+
+## Known limitations (phase 1)
+- Payments are not part of the brief: orders are paid "on delivery".
+- One cart = one restaurant (like most delivery apps).
+- The courier's GPS needs HTTPS in real browsers (except on localhost); use the simulator for demos.
+- The public OSRM server can be slow or rate-limited (see above).

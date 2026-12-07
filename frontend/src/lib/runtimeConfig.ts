@@ -1,0 +1,36 @@
+// Settings that differ per environment are read at runtime from /config.json
+// (written by the nginx container from env vars at start-up), so one frontend
+// image works everywhere: nothing environment-specific is baked into the build.
+
+export interface RuntimeConfig {
+  mapProvider: string;
+  mapTileUrl: string;
+  mapAttribution: string;
+  mapCenter: [number, number]; // [lng, lat]
+  mapZoom: number;
+}
+
+const defaults: RuntimeConfig = {
+  mapProvider: "osm",
+  mapTileUrl: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  mapAttribution: "© OpenStreetMap contributors",
+  mapCenter: [76.9286, 43.2389],
+  mapZoom: 12,
+};
+
+let current: RuntimeConfig = defaults;
+
+export async function loadRuntimeConfig(): Promise<void> {
+  try {
+    const res = await fetch("/config.json", { cache: "no-store" });
+    if (res.ok) {
+      current = { ...defaults, ...(await res.json()) };
+    }
+  } catch {
+    // keep defaults: the app still works with OSM tiles
+  }
+}
+
+export function runtimeConfig(): RuntimeConfig {
+  return current;
+}

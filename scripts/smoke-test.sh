@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# End-to-end smoke test: drives one order through its whole life cycle using only
+# the public API behind the gateway (the same calls the web app makes).
+#
+#   ./scripts/smoke-test.sh                    # against http://localhost:8088
+#   BASE_URL=https://staging.example ./scripts/smoke-test.sh
+#
+# Needs: bash, curl, jq. Uses the demo accounts from the dev seed (password demo1234).
+set -euo pipefail
+
+BASE_URL="${BASE_URL:-http://localhost:8088}"
+PASSWORD="${DEMO_PASSWORD:-demo1234}"
+RESTAURANT_ID="11111111-0000-4000-8000-000000000001"   # Tandyr & Co (seed)
+RUN_ID="smoke-$(date +%s)"                              # correlation id prefix: grep the logs for it
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+pass=0
+ok()   { pass=$((pass + 1)); printf '  \033[32m✓\033[0m %s\n' "$*"; }
+fail() { printf '  \033[31m✗ %s\033[0m\n' "$*" >&2; exit 1; }
+step() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+
+# call METHOD PATH TOKEN [JSON_BODY] -> body in $TMP/body, HTTP code in $STATUS
+call() {
+  local method=$1 path=$2 token=${3:-} body=${4:-}
+  local args=(-sS -o "$TMP/body" -w '%{http_code}' -X "$method" "$BASE_URL$path"
+              -H "X-Request-Id: $RUN_ID-$RANDOM")
+  [[ -n $token ]] && args+=(-H "Authorization: Bearer $token")
+  [[ -n $body ]]  && args+=(-H 'Content-Type: application/json' --data "$body")
+  STATUS=$(curl "${args[@]}")
+}
+
+# expect CODE METHOD PATH TOKEN [BODY] -> prints the body; stops the test on any other status
+expect() {
+  local want=$1; shift
+  call "$@"
+  [[ $STATUS == "$want" ]] || fail "$1 $2: expected HTTP $want, got $STATUS: $(cat "$TMP/body")"
+  cat "$TMP/body"
+}
+
+# check MESSAGE JQ_FILTER JSON -> passes if the filter is true for the JSON, otherwise stops the test
+check() {
+  jq -e "$2" <<<"$3" >/dev/null || fail "$1 (filter $2 on: ${3:0:300})"
+  ok "$1"
+}
+
+login() {
+  expect 200 POST /api/auth/login "" "{\"email\":\"$1\",\"password\":\"$PASSWORD\"}" | jq -r .token
+}
+
+step "1. Gateway and services are up"
+expect 200 GET /health "" >/dev/null && ok "gateway healthy"
+R=$(expect 200 GET /api/restaurants ""); check "restaurant-service reachable (public list)" 'length > 0' "$R"
+expect 401 GET /api/orders/my "" >/dev/null && ok "order-service rejects calls without a token"
+expect 404 POST /internal/photos/result "" '{}' >/dev/null && ok "/internal/** is not exposed by the gateway"
+
+step "2. Log in as every role"
+CUSTOMER=$(login customer@damdi.kz); STAFF=$(login staff@damdi.kz); COURIER=$(login courier@damdi.kz)
+OWNER=$(login owner@damdi.kz); ADMIN=$(login admin@damdi.kz); OTHER_STAFF=$(login staff2@damdi.kz)
+ok "customer, staff, courier, owner, admin tokens issued"
+expect 401 POST /api/auth/login "" '{"email":"customer@damdi.kz","password":"wrong-password"}' >/dev/null && ok "wrong password -> 401"
+
+step "3. Customer places an order"
+MENU=$(expect 200 GET "/api/restaurants/$RESTAURANT_ID/menu" "")
+ITEMS=$(jq -c '[.categories[].items[] | select(.available)][:2] | map({menuItemId: .id, quantity: 2})' <<<"$MENU")
+EXPECTED_FOOD=$(jq '[.categories[].items[] | select(.available)][:2] | map(.priceMinor * 2) | add' <<<"$MENU")
+ORDER=$(expect 201 POST /api/orders "$CUSTOMER" "{\"restaurantId\":\"$RESTAURANT_ID\",\"items\":$ITEMS,
+  \"dropoffAddress\":\"Smoke test, Kabanbay Batyr 50\",\"dropoffLat\":43.2330,\"dropoffLng\":76.9560}")
+ORDER_ID=$(jq -r .id <<<"$ORDER")
+[[ $(jq -r .status <<<"$ORDER") == CREATED ]] || fail "new order is not CREATED"
+[[ $(jq .itemsTotalMinor <<<"$ORDER") == "$EXPECTED_FOOD" ]] || fail "server-side price mismatch"
+ok "order ${ORDER_ID:0:8} created, prices computed by the server ($(jq .totalMinor <<<"$ORDER") tiyn)"
+expect 400 POST /api/orders "$CUSTOMER" "{\"restaurantId\":\"$RESTAURANT_ID\",\"items\":[]}" >/dev/null && ok "invalid order -> 400"
+
+step "4. Restaurant staff works the order"
+expect 403 POST "/api/orders/$ORDER_ID/transitions" "$CUSTOMER" '{"to":"ACCEPTED"}' >/dev/null && ok "customer cannot accept (403)"
+STAFF_VIEW=$(expect 200 GET "/api/orders/$ORDER_ID" "$STAFF")
+check "staff sees the order without financial data" '.totalMinor == null and .itemsTotalMinor == null' "$STAFF_VIEW"
+for s in ACCEPTED PREPARING READY; do
+  expect 200 POST "/api/orders/$ORDER_ID/transitions" "$STAFF" "{\"to\":\"$s\"}" >/dev/null
+done
+ok "CREATED -> ACCEPTED -> PREPARING -> READY"
+expect 409 POST "/api/orders/$ORDER_ID/transitions" "$STAFF" '{"to":"PREPARING"}' >/dev/null && ok "going backwards -> 409"
+
+step "5. Courier takes and picks up the order"
+expect 200 PATCH /api/couriers/me/availability "$COURIER" '{"available":true}' >/dev/null && ok "courier online"
+R=$(expect 200 GET /api/orders/available "$COURIER"); check "order listed as available" "any(.id == \"$ORDER_ID\")" "$R"
+expect 200 POST "/api/deliveries/$ORDER_ID/claim" "$COURIER" >/dev/null && ok "claimed"
+expect 204 PUT /api/couriers/me/location "$COURIER" '{"lat":43.2560,"lng":76.9450,"heading":90}' >/dev/null && ok "position sent"
+expect 200 POST "/api/orders/$ORDER_ID/transitions" "$COURIER" '{"to":"PICKED_UP"}' >/dev/null && ok "READY -> PICKED_UP"
+TRACK=$(expect 200 GET "/api/deliveries/$ORDER_ID/tracking" "$CUSTOMER")
+check "customer sees the courier's live position" '.courierLocation.lat == 43.256' "$TRACK"
+expect 404 GET "/api/deliveries/$ORDER_ID/tracking" "$OTHER_STAFF" >/dev/null && ok "staff of another restaurant cannot track it (404: existence not revealed)"
+R=$(expect 200 GET "/api/routes?fromLat=43.2560&fromLng=76.9450&toLat=43.2330&toLng=76.9560" "$CUSTOMER")
+check "road route available ($(jq -r .provider <<<"$R"))" '.coordinates | length > 1' "$R"
+
+step "6. Delivery photo -> storage event -> verifier -> DELIVERED"
+# Mock verifier accepts JPEG/PNG between 10 KB and 10 MB (checks the magic bytes).
+{ printf '\xff\xd8\xff\xe0'; head -c 40000 /dev/zero; } > "$TMP/photo.jpg"
+UPLOAD=$(expect 200 POST "/api/deliveries/$ORDER_ID/photos/upload-url" "$COURIER" '{"contentType":"image/jpeg"}')
+mapfile -t HEADERS < <(jq -r '.headers | to_entries[] | "-H\n\(.key): \(.value)"' <<<"$UPLOAD")
+PUT_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' -X "$(jq -r .method <<<"$UPLOAD")" "${HEADERS[@]}" \
+  --data-binary "@$TMP/photo.jpg" "$(jq -r .url <<<"$UPLOAD")")
+[[ $PUT_STATUS == 200 ]] || fail "upload to storage failed: HTTP $PUT_STATUS"
+ok "photo uploaded straight to object storage (presigned PUT)"
+for _ in $(seq 1 30); do
+  STATUS_NOW=$(expect 200 GET "/api/orders/$ORDER_ID" "$CUSTOMER" | jq -r .status)
+  [[ $STATUS_NOW == DELIVERED ]] && break
+  sleep 1
+done
+[[ $STATUS_NOW == DELIVERED ]] || fail "order not DELIVERED after 30 s (status $STATUS_NOW)"
+ok "photo verified asynchronously, order DELIVERED"
+R=$(expect 200 GET "/api/deliveries/$ORDER_ID/photos" "$CUSTOMER"); check "customer sees the verified photo" '.[0].status == "VERIFIED"' "$R"
+
+step "7. Reporting and admin"
+TODAY=$(date +%F)
+R=$(expect 200 GET "/api/analytics/restaurants/$RESTAURANT_ID?from=$TODAY&to=$TODAY" "$OWNER")
+check "owner analytics include today's delivery" '.ordersDelivered >= 1' "$R"
+expect 403 GET "/api/analytics/restaurants/11111111-0000-4000-8000-000000000002?from=$TODAY&to=$TODAY" "$OWNER" >/dev/null \
+  && ok "owner cannot read another restaurant (403)"
+expect 403 GET /api/admin/orders "$STAFF" >/dev/null && ok "admin API closed to staff (403)"
+HISTORY=$(expect 200 GET "/api/orders/$ORDER_ID" "$ADMIN" | jq -r '[.history[].to] | join(" -> ")')
+ok "audit trail: $HISTORY"
+
+printf '\n\033[32mAll %d checks passed.\033[0m Logs: grep %s across services.\n' "$pass" "$RUN_ID"

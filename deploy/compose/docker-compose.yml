@@ -1,0 +1,213 @@
+# Dämdi local stack. Run from this folder:  cp .env.example .env && docker compose up --build
+# Every value comes from .env. The same images run in the cloud; only env vars change.
+name: damdi
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:17-alpine}
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD}
+      RESTAURANT_DB_USER: ${RESTAURANT_DB_USER}
+      RESTAURANT_DB_PASSWORD: ${RESTAURANT_DB_PASSWORD}
+      COURIER_DB_USER: ${COURIER_DB_USER}
+      COURIER_DB_PASSWORD: ${COURIER_DB_PASSWORD}
+      ORDER_DB_USER: ${ORDER_DB_USER}
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres-init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+    ports:
+      - "${POSTGRES_HOST_PORT:-5432}:5432"   # for local tools only (psql, IDE)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  minio:
+    # Official minio/minio images are no longer published on Docker Hub;
+    # pgsty/minio is a community build of the same MinIO server (same S3 API).
+    image: ${MINIO_IMAGE:-pgsty/minio:RELEASE.2026-08-04T00-00-00Z}
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY}
+      # Webhook target "PHOTOVERIFIER": the local stand-in for an Object Storage trigger.
+      # With a queue dir, events are kept and retried while the function is down.
+      MINIO_NOTIFY_WEBHOOK_ENABLE_PHOTOVERIFIER: "on"
+      MINIO_NOTIFY_WEBHOOK_ENDPOINT_PHOTOVERIFIER: http://photo-verifier:8090/events
+      MINIO_NOTIFY_WEBHOOK_AUTH_TOKEN_PHOTOVERIFIER: ${WEBHOOK_TOKEN}
+      MINIO_NOTIFY_WEBHOOK_QUEUE_DIR_PHOTOVERIFIER: /queue
+    volumes:
+      - minio-data:/data
+      - minio-queue:/queue
+    ports:
+      - "${MINIO_HOST_PORT:-9000}:9000"     # browsers use presigned URLs on this port
+      - "${MINIO_CONSOLE_HOST_PORT:-9001}:9001"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  minio-init:
+    image: ${MC_IMAGE:-pgsty/mc:RELEASE.2026-12-07T07-00-00Z}
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      S3_BUCKET_RAW: ${S3_BUCKET_RAW}
+      S3_BUCKET_PROCESSED: ${S3_BUCKET_PROCESSED}
+    volumes:
+      - ./minio-init.sh:/minio-init.sh:ro
+    entrypoint: ["/bin/sh", "/minio-init.sh"]
+    restart: "no"
+
+  restaurant-service:
+    build: ../../services/restaurant-service
+    image: damdi/restaurant-service:${IMAGE_TAG:-dev}
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      DB_URL: jdbc:postgresql://postgres:5432/damdi_restaurant
+      DB_USER: ${RESTAURANT_DB_USER}
+      DB_PASSWORD: ${RESTAURANT_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${RESTAURANT_HOST_PORT:-8101}:8080"   # direct access for Swagger UI in dev
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8081/actuator/health/readiness"]
+      interval: 10s
+      timeout: 3s
+      start_period: 60s
+      retries: 6
+    restart: on-failure
+
+  order-service:
+    build: ../../services/order-service
+    image: damdi/order-service:${IMAGE_TAG:-dev}
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      DB_URL: jdbc:postgresql://postgres:5432/damdi_order
+      DB_USER: ${ORDER_DB_USER}
+      DB_PASSWORD: ${ORDER_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      RESTAURANT_SERVICE_URL: http://restaurant-service:8080
+      COURIER_SERVICE_URL: http://courier-service:8080
+      DELIVERY_FEE_MINOR: ${DELIVERY_FEE_MINOR:-50000}
+      ANALYTICS_TIMEZONE: ${ANALYTICS_TIMEZONE:-Asia/Almaty}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${ORDER_HOST_PORT:-8102}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8081/actuator/health/readiness"]
+      interval: 10s
+      timeout: 3s
+      start_period: 60s
+      retries: 6
+    restart: on-failure
+
+  courier-service:
+    build: ../../services/courier-service
+    image: damdi/courier-service:${IMAGE_TAG:-dev}
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      DB_URL: jdbc:postgresql://postgres:5432/damdi_courier
+      DB_USER: ${COURIER_DB_USER}
+      DB_PASSWORD: ${COURIER_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      ORDER_SERVICE_URL: http://order-service:8080
+      S3_ENDPOINT: http://minio:9000
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      S3_BUCKET_RAW: ${S3_BUCKET_RAW}
+      ROUTING_PROVIDER: ${ROUTING_PROVIDER:-osrm}
+      OSRM_URL: ${OSRM_URL:-https://router.project-osrm.org}
+      TWOGIS_API_KEY: ${TWOGIS_API_KEY:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${COURIER_HOST_PORT:-8103}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8081/actuator/health/readiness"]
+      interval: 10s
+      timeout: 3s
+      start_period: 60s
+      retries: 6
+    restart: on-failure
+
+  photo-verifier:
+    build: ../../functions/photo-verifier
+    image: damdi/photo-verifier:${IMAGE_TAG:-dev}
+    environment:
+      PORT: "8090"
+      WEBHOOK_TOKEN: ${WEBHOOK_TOKEN}
+      VERIFIER_PROVIDER: ${VERIFIER_PROVIDER:-mock}
+      COURIER_SERVICE_URL: http://courier-service:8080
+      JWT_SECRET: ${JWT_SECRET}
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      S3_BUCKET_PROCESSED: ${S3_BUCKET_PROCESSED}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8090/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    restart: on-failure
+
+  frontend:
+    build: ../../frontend
+    image: damdi/frontend:${IMAGE_TAG:-dev}
+    environment:
+      MAP_PROVIDER: ${MAP_PROVIDER:-osm}
+      MAP_TILE_URL: ${MAP_TILE_URL:-https://tile.openstreetmap.org/{z}/{x}/{y}.png}
+      MAP_ATTRIBUTION: ${MAP_ATTRIBUTION:-© OpenStreetMap contributors}
+      MAP_CENTER_LNG: ${MAP_CENTER_LNG:-76.9286}
+      MAP_CENTER_LAT: ${MAP_CENTER_LAT:-43.2389}
+      MAP_ZOOM: ${MAP_ZOOM:-12}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  # The single entry point: open http://localhost:${GATEWAY_HOST_PORT:-8088}
+  gateway:
+    image: ${GATEWAY_IMAGE:-nginxinc/nginx-unprivileged:1.29-alpine}
+    environment:
+      RESTAURANT_SERVICE_URL: http://restaurant-service:8080
+      ORDER_SERVICE_URL: http://order-service:8080
+      COURIER_SERVICE_URL: http://courier-service:8080
+      FRONTEND_URL: http://frontend:8080
+    volumes:
+      - ./gateway/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+    depends_on:
+      - frontend
+      - restaurant-service
+      - order-service
+      - courier-service
+    ports:
+      - "${GATEWAY_HOST_PORT:-8088}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+volumes:
+  postgres-data:
+  minio-data:
+  minio-queue:
