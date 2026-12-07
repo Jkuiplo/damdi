@@ -1,0 +1,7 @@
+{
+  "mapProvider": "osm",
+  "mapTileUrl": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  "mapAttribution": "© OpenStreetMap contributors",
+  "mapCenter": [76.9286, 43.2389],
+  "mapZoom": 12
+}

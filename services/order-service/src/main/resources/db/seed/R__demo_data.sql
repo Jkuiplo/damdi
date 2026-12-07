@@ -1,0 +1,117 @@
+-- Demo data for the dev profile only (see application-dev.yml). Idempotent.
+-- All demo users have the password "demo1234" (BCrypt hash below).
+-- Fixed ids match the other services' seeds:
+--   restaurants 11111111-...-01..05 (restaurant-service), couriers 44444444-...-01..02 (courier-service).
+
+INSERT INTO users (id, email, password_hash, full_name, phone, role, restaurant_id, courier_id) VALUES
+ ('55555555-0000-4000-8000-000000000001', 'admin@damdi.kz',    '$2a$10$HV6bVgXfhIqLRrFwaCjjWeHrnJDw3yOaXRVqeAF7W04KRp3BlViTC', 'Platform Admin',   NULL,            'ADMIN',            NULL, NULL),
+ ('55555555-0000-4000-8000-000000000002', 'customer@damdi.kz', '$2a$10$HV6bVgXfhIqLRrFwaCjjWeHrnJDw3yOaXRVqeAF7W04KRp3BlViTC', 'Aigerim Customer', '+77010000002',  'CUSTOMER',         NULL, NULL),
+ ('55555555-0000-4000-8000-000000000003', 'staff@damdi.kz',    '$2a$10$HV6bVgXfhIqLRrFwaCjjWeHrnJDw3yOaXRVqeAF7W04KRp3BlViTC', 'Daniyar Staff',    NULL,            'RESTAURANT_STAFF', '11111111-0000-4000-8000-000000000001', NULL),
+ ('55555555-0000-4000-8000-000000000004', 'owner@damdi.kz',    '$2a$10$HV6bVgXfhIqLRrFwaCjjWeHrnJDw3yOaXRVqeAF7W04KRp3BlViTC', 'Saule Owner',      NULL,            'RESTAURANT_OWNER', '11111111-0000-4000-8000-000000000001', NULL),
+ ('55555555-0000-4000-8000-000000000005', 'courier@damdi.kz',  '$2a$10$HV6bVgXfhIqLRrFwaCjjWeHrnJDw3yOaXRVqeAF7W04KRp3BlViTC', 'Timur Courier',    '+77010000005',  'COURIER',          NULL, '44444444-0000-4000-8000-000000000001'),
+ ('55555555-0000-4000-8000-000000000006', 'courier2@damdi.kz', '$2a$10$HV6bVgXfhIqLRrFwaCjjWeHrnJDw3yOaXRVqeAF7W04KRp3BlViTC', 'Asel Courier',     '+77010000006',  'COURIER',          NULL, '44444444-0000-4000-8000-000000000002'),
+ ('55555555-0000-4000-8000-000000000007', 'staff2@damdi.kz',   '$2a$10$HV6bVgXfhIqLRrFwaCjjWeHrnJDw3yOaXRVqeAF7W04KRp3BlViTC', 'Nurlan Staff',     NULL,            'RESTAURANT_STAFF', '11111111-0000-4000-8000-000000000002', NULL)
+ON CONFLICT (id) DO NOTHING;
+
+-- ---------------------------------------------------------------------------
+-- ~30 days of finished orders so the owner/admin charts are not empty.
+-- Generated deterministically: ids are md5 hashes of a counter, so re-running
+-- this script inserts nothing new (ON CONFLICT DO NOTHING).
+-- ---------------------------------------------------------------------------
+
+CREATE TEMP TABLE seed_restaurant (idx INT, id UUID, name TEXT, address TEXT, lat FLOAT8, lng FLOAT8) ON COMMIT DROP;
+INSERT INTO seed_restaurant VALUES
+ (0, '11111111-0000-4000-8000-000000000001', 'Tandyr & Co',   'Abylai Khan Ave 62, Almaty', 43.2567, 76.9456),
+ (1, '11111111-0000-4000-8000-000000000002', 'Plov Republic', 'Tole Bi St 101, Almaty',     43.2539, 76.9218),
+ (2, '11111111-0000-4000-8000-000000000003', 'Green Bowl',    'Dostyk Ave 89, Almaty',      43.2372, 76.9572),
+ (3, '11111111-0000-4000-8000-000000000004', 'Sakura Roll',   'Al-Farabi Ave 77/8, Almaty', 43.2185, 76.9286),
+ (4, '11111111-0000-4000-8000-000000000005', 'Burger Lab',    'Satpayev St 30A, Almaty',    43.2409, 76.9145);
+
+CREATE TEMP TABLE seed_item (r_idx INT, k INT, id UUID, name TEXT, price BIGINT) ON COMMIT DROP;
+INSERT INTO seed_item VALUES
+ (0, 0, '33333333-0000-4000-8000-000000000101', 'Beef samsa',          90000),
+ (0, 1, '33333333-0000-4000-8000-000000000102', 'Chicken samsa',       85000),
+ (0, 2, '33333333-0000-4000-8000-000000000103', 'Pumpkin samsa',       75000),
+ (0, 3, '33333333-0000-4000-8000-000000000104', 'Ayran 0.5 l',         60000),
+ (1, 0, '33333333-0000-4000-8000-000000000201', 'Wedding plov',       320000),
+ (1, 1, '33333333-0000-4000-8000-000000000202', 'Lagman',             280000),
+ (1, 2, '33333333-0000-4000-8000-000000000203', 'Manty (5 pcs)',      260000),
+ (1, 3, '33333333-0000-4000-8000-000000000204', 'Achichuk',            90000),
+ (2, 0, '33333333-0000-4000-8000-000000000301', 'Chicken quinoa bowl',310000),
+ (2, 1, '33333333-0000-4000-8000-000000000302', 'Falafel bowl',       270000),
+ (2, 2, '33333333-0000-4000-8000-000000000303', 'Green detox juice',  150000),
+ (2, 3, '33333333-0000-4000-8000-000000000304', 'Orange juice',       130000),
+ (3, 0, '33333333-0000-4000-8000-000000000401', 'Philadelphia roll',  390000),
+ (3, 1, '33333333-0000-4000-8000-000000000402', 'California roll',    340000),
+ (3, 2, '33333333-0000-4000-8000-000000000403', 'Chicken ramen',      290000),
+ (3, 3, '33333333-0000-4000-8000-000000000404', 'Salmon poke',        360000),
+ (4, 0, '33333333-0000-4000-8000-000000000501', 'Classic smash',      290000),
+ (4, 1, '33333333-0000-4000-8000-000000000502', 'Spicy chicken',      270000),
+ (4, 2, '33333333-0000-4000-8000-000000000503', 'Fries',               90000),
+ (4, 3, '33333333-0000-4000-8000-000000000504', 'Cola 0.5 l',          60000);
+
+-- n = 1..240 going back in time. The gap between orders is a pseudo-random 1-5 hours
+-- (from md5, so still deterministic): ~3 h on average, but busy and quiet days differ.
+-- Every 13th order was cancelled; every 40th belongs to the demo customer.
+CREATE TEMP TABLE seed_order ON COMMIT DROP AS
+SELECT n,
+       md5('seed-order-' || n)::uuid                                    AS id,
+       n % 5                                                            AS r_idx,
+       CASE WHEN n % 40 = 0 THEN '55555555-0000-4000-8000-000000000002'::uuid
+            ELSE md5('seed-customer-' || (n % 25))::uuid END            AS customer_id,
+       CASE WHEN n % 13 = 0 THEN 'CANCELLED' ELSE 'DELIVERED' END       AS status,
+       CASE WHEN n % 2 = 0 THEN '44444444-0000-4000-8000-000000000001'::uuid
+            ELSE '44444444-0000-4000-8000-000000000002'::uuid END       AS courier_id,
+       date_trunc('hour', now())
+         - sum(1 + ('x' || substr(md5('seed-gap-' || n), 1, 4))::bit(16)::int % 5) OVER (ORDER BY n) * interval '1 hour'
+         - ((n * 37) % 60) * interval '1 minute'                         AS created_at
+FROM generate_series(1, 240) AS n;
+
+INSERT INTO orders (id, customer_id, restaurant_id, restaurant_name, restaurant_address, pickup_lat, pickup_lng,
+                    dropoff_address, dropoff_lat, dropoff_lng, comment, courier_id, status,
+                    items_total_minor, delivery_fee_minor, total_minor, prep_minutes, created_at, updated_at)
+SELECT o.id, o.customer_id, r.id, r.name, r.address, r.lat, r.lng,
+       'Demo street ' || (o.n % 90 + 1) || ', Almaty',
+       43.2400 + ((o.n * 7) % 40 - 20) / 1000.0,
+       76.9300 + ((o.n * 11) % 50 - 25) / 1000.0,
+       NULL,
+       CASE WHEN o.status = 'DELIVERED' THEN o.courier_id END,
+       o.status,
+       0, 50000, 0, 15, o.created_at, o.created_at + interval '45 minutes'
+FROM seed_order o JOIN seed_restaurant r ON r.idx = o.r_idx
+ON CONFLICT (id) DO NOTHING;
+
+-- 1 or 2 lines per order.
+INSERT INTO order_items (id, order_id, menu_item_id, name, unit_price_minor, quantity)
+SELECT md5('seed-item-' || o.n || '-' || line)::uuid, o.id, i.id, i.name, i.price,
+       CASE WHEN line = 1 THEN 1 + o.n % 2 ELSE 1 END
+FROM seed_order o
+CROSS JOIN LATERAL (VALUES (1, o.n % 4), (2, (o.n + 1) % 4)) AS l(line, k)
+JOIN seed_item i ON i.r_idx = o.r_idx AND i.k = l.k
+WHERE line = 1 OR o.n % 3 = 0
+ON CONFLICT (id) DO NOTHING;
+
+-- Totals from the lines (only for seed orders).
+UPDATE orders o
+SET items_total_minor = t.sum_items,
+    total_minor = t.sum_items + o.delivery_fee_minor
+FROM (SELECT order_id, sum(unit_price_minor * quantity) AS sum_items FROM order_items GROUP BY order_id) t
+WHERE t.order_id = o.id AND o.id IN (SELECT id FROM seed_order) AND o.items_total_minor = 0;
+
+-- Status history: the full path for delivered orders, CREATED -> CANCELLED for cancelled ones.
+INSERT INTO order_status_history (id, order_id, from_status, to_status, actor_id, actor_role, reason, forced, changed_at)
+SELECT md5('seed-h-' || o.n || '-' || s.step)::uuid, o.id, s.from_status, s.to_status, 'seed', s.role, s.reason, FALSE,
+       o.created_at + s.step * interval '8 minutes'
+FROM seed_order o
+JOIN (VALUES
+        (0, NULL,        'CREATED',   'CUSTOMER',         NULL,          FALSE),
+        (1, 'CREATED',   'ACCEPTED',  'RESTAURANT_STAFF', NULL,          FALSE),
+        (2, 'ACCEPTED',  'PREPARING', 'RESTAURANT_STAFF', NULL,          FALSE),
+        (3, 'PREPARING', 'READY',     'RESTAURANT_STAFF', NULL,          FALSE),
+        (4, 'READY',     'PICKED_UP', 'COURIER',          NULL,          FALSE),
+        (5, 'PICKED_UP', 'DELIVERED', 'SERVICE',          NULL,          FALSE),
+        (1, 'CREATED',   'CANCELLED', 'RESTAURANT_STAFF', 'Out of stock', TRUE)
+     ) AS s(step, from_status, to_status, role, reason, for_cancelled)
+  ON (o.status = 'DELIVERED' AND NOT s.for_cancelled)
+  OR (o.status = 'CANCELLED' AND (s.step = 0 OR s.for_cancelled))
+ON CONFLICT (id) DO NOTHING;

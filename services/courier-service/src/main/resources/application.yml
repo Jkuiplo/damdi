@@ -1,0 +1,84 @@
+# Shared settings for every environment. Anything environment-specific is an
+# env var placeholder; values for local runs live in application-dev.yml / .env.
+spring:
+  application:
+    name: courier-service
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate        # Flyway owns the schema; Hibernate only checks it
+  flyway:
+    locations: classpath:db/migration
+    connect-retries: 30         # tolerate a database that starts after us
+    connect-retries-interval: 2s
+  mvc:
+    problemdetails:
+      enabled: true             # errors as RFC 9457 application/problem+json
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful            # finish in-flight requests on SIGTERM
+
+management:
+  server:
+    port: ${MANAGEMENT_PORT:8081}   # probes + metrics on their own port, not exposed by the gateway
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true           # /actuator/health/liveness and /readiness
+      group:
+        readiness:
+          include: readinessState,db
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+logging:
+  structured:
+    format:
+      console: ecs              # one JSON object per line on stdout
+  level:
+    root: INFO
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+damdi:
+  jwt:
+    secret: ${JWT_SECRET}       # HS256 key shared by the three services, >= 32 bytes
+    issuer: ${JWT_ISSUER:damdi}
+    service-token-ttl: 60s      # short-lived tokens for calls to order-service
+  services:
+    order-url: ${ORDER_SERVICE_URL}
+    connect-timeout: 2s
+    read-timeout: 5s
+  storage:
+    # Any S3-compatible API. Locally MinIO; in the cloud Yandex Object Storage or AWS S3.
+    endpoint: ${S3_ENDPOINT}                  # used by this service (inside the network)
+    public-endpoint: ${S3_PUBLIC_ENDPOINT}    # put into presigned URLs handed to browsers/apps
+    region: ${S3_REGION:us-east-1}
+    access-key: ${S3_ACCESS_KEY}
+    secret-key: ${S3_SECRET_KEY}
+    path-style: ${S3_PATH_STYLE:true}         # MinIO needs path-style URLs
+    bucket-raw: ${S3_BUCKET_RAW:raw-uploads}
+    upload-url-ttl: 5m
+    download-url-ttl: 10m
+  routing:
+    provider: ${ROUTING_PROVIDER:osrm}        # osrm | 2gis
+    osrm-url: ${OSRM_URL:https://router.project-osrm.org}
+    twogis-url: ${TWOGIS_ROUTING_URL:https://routing.api.2gis.com}
+    twogis-key: ${TWOGIS_API_KEY:}
+    timeout: 4s

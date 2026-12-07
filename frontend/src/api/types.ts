@@ -1,0 +1,162 @@
+// Mirrors of the backend DTOs (services/*/api/dto). Money is in minor units.
+
+export type Role = "CUSTOMER" | "RESTAURANT_STAFF" | "RESTAURANT_OWNER" | "COURIER" | "ADMIN";
+
+export type OrderStatus = "CREATED" | "ACCEPTED" | "PREPARING" | "READY" | "PICKED_UP" | "DELIVERED" | "CANCELLED";
+
+export interface User {
+  id: string;
+  email: string;
+  fullName: string;
+  phone: string | null;
+  role: Role;
+  restaurantId: string | null;
+  courierId: string | null;
+  enabled: boolean;
+  createdAt: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  expiresAt: string;
+  user: User;
+}
+
+export interface Restaurant {
+  id: string;
+  name: string;
+  description: string | null;
+  cuisine: string;
+  address: string;
+  lat: number;
+  lng: number;
+  imageUrl: string | null;
+  avgPrepMinutes: number;
+  active: boolean;
+}
+
+export interface MenuItem {
+  id: string;
+  categoryId: string;
+  name: string;
+  description: string | null;
+  priceMinor: number;
+  imageUrl: string | null;
+  available: boolean;
+}
+
+export interface Menu {
+  restaurant: Restaurant;
+  categories: { id: string; name: string; position: number; items: MenuItem[] }[];
+}
+
+export interface StatusChange {
+  from: OrderStatus | null;
+  to: OrderStatus;
+  actorRole: string;
+  reason: string | null;
+  forced: boolean;
+  at: string;
+}
+
+export interface Order {
+  id: string;
+  customerId: string;
+  restaurantId: string;
+  restaurantName: string;
+  restaurantAddress: string;
+  pickupLat: number;
+  pickupLng: number;
+  dropoffAddress: string;
+  dropoffLat: number;
+  dropoffLng: number;
+  comment: string | null;
+  courierId: string | null;
+  status: OrderStatus;
+  /** null for restaurant staff (no financial data) */
+  itemsTotalMinor: number | null;
+  deliveryFeeMinor: number | null;
+  totalMinor: number | null;
+  prepMinutes: number;
+  createdAt: string;
+  updatedAt: string;
+  items: { menuItemId: string; name: string; unitPriceMinor: number | null; quantity: number }[];
+  history: StatusChange[];
+}
+
+export interface Page<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface Location {
+  lat: number;
+  lng: number;
+  heading: number | null;
+  updatedAt: string;
+}
+
+export interface Courier {
+  id: string;
+  userId: string;
+  name: string;
+  phone: string | null;
+  vehicle: string;
+  active: boolean;
+  available: boolean;
+  location: Location | null;
+}
+
+export interface Tracking {
+  orderId: string;
+  courierId: string;
+  courierName: string;
+  vehicle: string;
+  courierLocation: Location | null;
+  pickup: { lat: number; lng: number };
+  dropoff: { lat: number; lng: number };
+}
+
+export interface Route {
+  distanceMeters: number;
+  durationSeconds: number;
+  coordinates: [number, number][]; // [lng, lat]
+  provider: string;
+  approximate: boolean;
+}
+
+export interface Photo {
+  id: string;
+  orderId: string;
+  status: "PENDING" | "VERIFIED" | "REJECTED";
+  confidence: number | null;
+  reason: string | null;
+  createdAt: string;
+  verifiedAt: string | null;
+  downloadUrl: string | null;
+}
+
+export interface UploadUrl {
+  photoId: string;
+  method: string;
+  url: string;
+  headers: Record<string, string>;
+  expiresAt: string;
+}
+
+export interface Analytics {
+  from: string;
+  to: string;
+  ordersTotal: number;
+  ordersDelivered: number;
+  ordersCancelled: number;
+  revenueMinor: number;
+  averageOrderValueMinor: number;
+  deliveryFeesMinor: number;
+  daily: { day: string; orders: number; delivered: number; revenueMinor: number }[];
+  topItems: { menuItemId: string; name: string; quantity: number; revenueMinor: number }[];
+  restaurants: { restaurantId: string; name: string; orders: number; revenueMinor: number }[];
+}

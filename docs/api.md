@@ -1,0 +1,95 @@
+# API
+
+The full, always-current reference is the **OpenAPI spec of each service**
+(generated from the code with springdoc):
+
+| Service | Swagger UI (dev, direct port) | Spec |
+|---|---|---|
+| restaurant-service | http://localhost:8101/swagger-ui.html | `/v3/api-docs` |
+| order-service | http://localhost:8102/swagger-ui.html | `/v3/api-docs` |
+| courier-service | http://localhost:8103/swagger-ui.html | `/v3/api-docs` |
+
+In Swagger UI, call `POST /api/auth/login` on order-service, then paste the token into
+*Authorize*. The same token works on all three services.
+
+## Conventions
+- **One entry point**: clients call `http://<gateway>/api/...`; the gateway routes by path prefix
+  (`/api/restaurants` → restaurant, `/api/auth|orders|analytics|admin` → order,
+  `/api/couriers|deliveries|routes` → courier).
+- **Auth**: `Authorization: Bearer <JWT>`. Public endpoints: login, register, restaurant list/details/menu.
+- **JSON** everywhere; ids are UUIDs; times are ISO-8601 UTC; dates `yyyy-MM-dd`.
+- **Money**: integers in tiyn (`...Minor`, 1 ₸ = 100). Staff responses have money fields set to `null`.
+- **Coordinates**: `lat`/`lng` fields; route geometry is GeoJSON order `[lng, lat]`.
+- **Errors**: RFC 9457 `application/problem+json` (`status`, `title`, `detail`, optional `errors[{field,message}]`).
+  404 also means "exists but is not yours".
+- **Tracing**: send `X-Request-Id` to choose the correlation id; it is echoed back.
+- `/internal/**`: service-to-service only (role `SERVICE`), never routed by the gateway.
+
+## Endpoints
+
+### restaurant-service
+| Method & path | Who | What |
+|---|---|---|
+| GET `/api/restaurants?q=&cuisine=&includeInactive=` | public | list / search (`includeInactive` for admin) |
+| GET `/api/restaurants/{id}` | public | one restaurant |
+| GET `/api/restaurants/{id}/menu` | public | restaurant + menu grouped by category |
+| POST `/api/restaurants` | admin | create |
+| PUT `/api/restaurants/{id}` | admin, owner (own) | update details |
+| PATCH `/api/restaurants/{id}/active` | admin | show / hide |
+| POST, PUT, DELETE `/api/restaurants/{rid}/categories[/{cid}]` | admin, owner (own) | menu categories |
+| POST, PUT, DELETE `/api/restaurants/{rid}/items[/{itemId}]` | admin, owner (own) | menu items |
+| PATCH `/api/restaurants/{rid}/items/{itemId}/availability` | admin, owner, staff (own) | sold out / back |
+| POST `/internal/menu-items/lookup` | SERVICE | current names and prices for an order |
+
+### order-service
+| Method & path | Who | What |
+|---|---|---|
+| POST `/api/auth/login` | public | email + password → `{token, user}` |
+| POST `/api/auth/register` | public | new customer account (+ token) |
+| GET `/api/auth/me` | any | own profile |
+| POST `/api/orders` | customer | place order; prices from restaurant-service |
+| GET `/api/orders/my` | customer | own orders |
+| GET `/api/orders/{id}` | involved users, admin | one order with items and history |
+| POST `/api/orders/{id}/transitions` `{to, reason?}` | depends on step (see [life cycle](architecture.md#order-life-cycle)) | change status |
+| GET `/api/orders/restaurant/{rid}?active=` | staff, owner (own) | kitchen queue / history |
+| GET `/api/orders/available` | courier | orders that can be claimed |
+| GET `/api/orders/courier?active=` | courier | own deliveries |
+| GET `/api/analytics/restaurants/{rid}?from=&to=` | owner (own), admin | KPIs, per day, top items |
+| GET `/api/analytics/platform?from=&to=` | admin | same + per restaurant, delivery fees |
+| GET `/api/admin/orders?status=&restaurantId=&page=&size=` | admin | all orders, paged |
+| GET `/api/admin/orders/active-counts` | admin | open orders per status |
+| POST `/api/admin/orders/{id}/force-status` `{status, reason}` | admin | override (audited) |
+| GET, POST `/api/admin/users`, PATCH `/api/admin/users/{id}` | admin | user management |
+| POST `/internal/orders/{id}/assign-courier` | SERVICE | courier claimed the order |
+| GET `/internal/orders/{id}` | SERVICE | read an order |
+| POST `/internal/orders/{id}/status` | SERVICE | DELIVERED after photo check |
+
+### courier-service
+| Method & path | Who | What |
+|---|---|---|
+| GET `/api/couriers/me` | courier | profile, availability, last position |
+| PATCH `/api/couriers/me/availability` `{available}` | courier | online / offline |
+| PUT `/api/couriers/me/location` `{lat, lng, heading?}` | courier | position, every 3–5 s |
+| GET `/api/couriers` | admin | all couriers with positions |
+| PATCH `/api/couriers/{id}/active` | admin | (de)activate |
+| POST `/api/deliveries/{orderId}/claim` | courier (online) | take an order |
+| GET `/api/deliveries/{orderId}/tracking` | customer, courier, restaurant of the order; admin | live position + pickup/drop-off |
+| POST `/api/deliveries/{orderId}/photos/upload-url` `{contentType}` | assigned courier, PICKED_UP | presigned PUT |
+| GET `/api/deliveries/{orderId}/photos` | involved users, admin | photos + status + presigned GET |
+| GET `/api/routes?fromLat&fromLng&toLat&toLng` | any logged-in user | road route, distance, duration, `approximate` flag |
+| POST `/internal/couriers` | SERVICE | courier profile for a new courier user |
+| POST `/internal/photos/result` | SERVICE | verification result from the function |
+
+## Example: place and follow an order with curl
+```bash
+G=http://localhost:8088
+TOKEN=$(curl -s $G/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"customer@damdi.kz","password":"demo1234"}' | jq -r .token)
+
+curl -s $G/api/orders -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{
+  "restaurantId": "11111111-0000-4000-8000-000000000001",
+  "items": [{"menuItemId": "33333333-0000-4000-8000-000000000101", "quantity": 2}],
+  "dropoffAddress": "Kabanbay Batyr 50", "dropoffLat": 43.233, "dropoffLng": 76.956
+}' | jq '{id, status, totalMinor}'
+```
+`scripts/smoke-test.sh` is a complete, commented example of every role's calls.

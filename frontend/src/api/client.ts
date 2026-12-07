@@ -1,0 +1,63 @@
+// Thin fetch wrapper: adds the JWT, parses JSON, turns problem+json errors into ApiError.
+// All calls go to relative /api/... paths, i.e. through the single gateway.
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly fieldErrors: { field: string; message: string }[] = [],
+  ) {
+    super(message);
+  }
+}
+
+let token: string | null = null;
+let onUnauthorized: () => void = () => {};
+
+export function setToken(t: string | null) {
+  token = t;
+}
+
+export function setUnauthorizedHandler(fn: () => void) {
+  onUnauthorized = fn;
+}
+
+export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "application/json");
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  let body = init.body;
+  if (init.json !== undefined) {
+    headers.set("Content-Type", "application/json");
+    body = JSON.stringify(init.json);
+  }
+  const res = await fetch(path, { ...init, headers, body });
+  if (res.status === 401 && token) {
+    onUnauthorized(); // expired or invalid token: back to login
+  }
+  if (!res.ok) {
+    let detail = res.statusText || "Request failed";
+    let fieldErrors: { field: string; message: string }[] = [];
+    try {
+      const problem = await res.json();
+      detail = problem.detail ?? detail;
+      fieldErrors = problem.errors ?? [];
+    } catch {
+      // not JSON
+    }
+    throw new ApiError(res.status, detail, fieldErrors);
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+/** Human-readable message for any error thrown by api(). */
+export function errorMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.fieldErrors.length) {
+      return err.fieldErrors.map((e) => `${e.field} ${e.message}`).join(", ");
+    }
+    return err.message;
+  }
+  return "Something went wrong. Please try again.";
+}

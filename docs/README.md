@@ -1,0 +1,108 @@
+# Running Dämdi locally
+
+## Requirements
+Docker with Compose v2. Nothing else for running the app. For development:
+Java 21, Node 24+, `jq` (smoke test).
+
+## Start
+```bash
+cd deploy/compose
+cp .env.example .env          # git-ignored; the example holds local-only demo values
+docker compose up -d --build  # first build takes a few minutes (Maven + npm downloads)
+docker compose ps             # wait until everything is (healthy); minio-init exits with 0
+```
+Open **http://localhost:8088**. If port 8088 is taken, set `GATEWAY_HOST_PORT` in `.env`.
+
+Stop: `docker compose down`. Reset all data (database, photos): `docker compose down -v`.
+
+## Demo accounts (dev seed, password `demo1234`)
+| Email | Role | Sees |
+|---|---|---|
+| customer@damdi.kz | Customer | restaurants, cart, checkout, live tracking, history |
+| staff@damdi.kz | Restaurant staff (Tandyr & Co) | live order queue, no money |
+| staff2@damdi.kz | Restaurant staff (Plov Republic) | — |
+| owner@damdi.kz | Restaurant owner (Tandyr & Co) | analytics (read-only) |
+| courier@damdi.kz | Courier (Timur) | available/assigned orders, map, photo |
+| courier2@damdi.kz | Courier (Asel) | — |
+| admin@damdi.kz | Admin | everything |
+
+The login page has one-click buttons for the first account of each role. The seed also contains 5 Almaty restaurants
+with menus and ~30 days of past orders, so the charts are not empty. Seed data is loaded
+**only with the `dev` profile** (`SPRING_PROFILES_ACTIVE=dev`).
+
+## Demo script (about 5 minutes)
+1. **Customer** (phone-sized window): pick *Tandyr & Co*, add items, open the cart, click the
+   drop-off point on the map, place the order. The tracking page opens.
+2. **Staff** (another browser profile or private window): the new order flashes in *New*.
+   Accept → Start cooking → Mark ready. The customer timeline updates within ~3 s.
+3. **Courier**: start the simulator, which plays a courier phone through the public API:
+   ```bash
+   node scripts/courier-sim/sim.ts            # takes the order, drives the real road route
+   ```
+   The customer map shows the courier moving along the route with ETA and distance.
+   (Or log in as courier in the UI: *Go online*, *Take order*, *I picked up the order*.)
+4. At the door the simulator uploads a photo; the storage event triggers the verifier,
+   and the order becomes **Delivered** about a second later. In the UI, use *Take delivery photo*.
+5. **Admin**: dashboard (live pipeline, courier map, platform KPIs), *Orders* → click any order
+   → audit trail and *Override status* (reason required). Users / couriers / restaurants management.
+6. **Owner**: revenue, orders, average order, top items, 7/30/90 days; every chart has a table view.
+
+Simulator options: `--order <id>` (only that order), `--no-claim`, `--no-pickup`, `--no-photo`
+(leave those steps to a human in the UI), `--speed 40` (km/h), `--interval 3` (s),
+`--email courier2@damdi.kz`, `--base http://host:port`.
+
+## Smoke test
+```bash
+./scripts/smoke-test.sh                       # BASE_URL=... to point elsewhere
+```
+27 checks through the gateway: login for every role, order → kitchen → courier → photo →
+DELIVERED, plus the important "must NOT work" cases (wrong role, other restaurant, money hidden
+from staff, `/internal` not exposed, illegal status jump). Every request carries an
+`X-Request-Id` starting with `smoke-<timestamp>`, so you can find the run in the logs:
+`docker compose logs | grep smoke-<timestamp>` (the script prints the id at the end).
+
+## Unit tests
+```bash
+cd services/order-service && ./mvnw test     # 44 tests: the full status-transition matrix, access rules
+cd services/restaurant-service && ./mvnw test
+cd services/courier-service && ./mvnw test
+cd functions/photo-verifier && npm ci && npm test
+cd frontend && npm ci && npm test && npm run build
+```
+
+## Useful local URLs
+| URL | What |
+|---|---|
+| http://localhost:8088 | the app (gateway) |
+| http://localhost:8101/swagger-ui.html | restaurant-service API (dev only, direct port) |
+| http://localhost:8102/swagger-ui.html | order-service API |
+| http://localhost:8103/swagger-ui.html | courier-service API |
+| http://localhost:9001 | MinIO console (`S3_ACCESS_KEY` / `S3_SECRET_KEY` from `.env`) |
+
+Health and metrics stay on each container's management port 8081 (`/actuator/health/liveness`,
+`/actuator/health/readiness`, `/actuator/prometheus`). They are not published and not routed
+by the gateway.
+
+## Configuration
+Everything is an environment variable; `deploy/compose/.env.example` lists them all with comments.
+The ones you are most likely to change:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `JWT_SECRET` | demo value | HS256 key shared by the 3 services and the function, ≥ 32 bytes. **Change outside local.** |
+| `SPRING_PROFILES_ACTIVE` | `dev` | `prod` = no seed data |
+| `ROUTING_PROVIDER` | `osrm` | `osrm` or `2gis` (needs `TWOGIS_API_KEY`) |
+| `OSRM_URL` | public demo server | for production, run your own OSRM or use 2GIS |
+| `MAP_PROVIDER` / `MAP_TILE_URL` | OpenStreetMap | map tiles shown in the browser, changed without rebuilding |
+| `VERIFIER_PROVIDER` | `mock` | photo check implementation (`mock` locally) |
+| `DELIVERY_FEE_MINOR` | `50000` | 500 ₸ (amounts are stored in tiyn, 1 ₸ = 100 tiyn) |
+| `ANALYTICS_TIMEZONE` | `Asia/Almaty` | which "day" a chart bar means |
+| `*_HOST_PORT` | 8088, 8101–8103, 5432, 9000, 9001 | host ports, if something else uses them |
+
+## Troubleshooting
+- **Port already allocated**: change the matching `*_HOST_PORT` in `.env`.
+- **A route is drawn dashed**: the routing provider was unreachable, so the app fell back to a
+  straight line and marks it `approximate`. The public OSRM demo server is rate-limited.
+- **Map is grey**: the browser cannot reach the tile server (offline?). Everything else works.
+- **Photo stays "checking"**: `docker compose logs photo-verifier minio`. MinIO queues events
+  on disk (`minio-queue` volume) and retries when the verifier is back.
