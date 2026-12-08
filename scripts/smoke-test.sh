@@ -144,4 +144,17 @@ expect 400 POST /api/auth/password "$CUSTOMER" '{"newPassword":"new-password-1"}
 R=$(expect 200 GET "/api/admin/audit?targetType=USER&size=5" "$ADMIN"); check "admin reads the audit log" '.content | length > 0' "$R"
 expect 403 GET /api/admin/audit "$STAFF" >/dev/null && ok "audit log closed to staff (403)"
 
+step "9. Restaurant management"
+R=$(expect 200 GET "/api/restaurants/$RESTAURANT_ID" ""); check "restaurant shows whether it is open" '.openNow == true' "$R"
+R=$(expect 200 PATCH "/api/restaurants/$RESTAURANT_ID/accepting-orders" "$OWNER" '{"acceptingOrders":false}')
+check "owner pauses taking orders" '.acceptingOrders == false and .openNow == false' "$R"
+ORDER_BODY="{\"restaurantId\":\"$RESTAURANT_ID\",\"items\":$ITEMS,\"dropoffAddress\":\"smoke $RUN_ID\",\"dropoffLat\":51.15,\"dropoffLng\":71.43}"
+R=$(expect 400 POST /api/orders "$CUSTOMER" "$ORDER_BODY"); check "no orders while paused (400)" '.detail | test("not taking orders")' "$R"
+expect 200 PATCH "/api/restaurants/$RESTAURANT_ID/accepting-orders" "$OWNER" '{"acceptingOrders":true}' >/dev/null && ok "owner resumes"
+expect 403 PATCH "/api/restaurants/$RESTAURANT_ID/accepting-orders" "$STAFF" '{"acceptingOrders":false}' >/dev/null \
+  && ok "staff cannot pause (403)"
+R=$(expect 200 GET "/api/admin/restaurant-audit?restaurantId=$RESTAURANT_ID&size=5" "$ADMIN")
+check "the pause is in the restaurant audit log" '[.content[].action] | index("RESTAURANT_PAUSED") != null' "$R"
+expect 403 GET /api/admin/restaurant-audit "$OWNER" >/dev/null && ok "restaurant audit log closed to owners (403)"
+
 printf '\n\033[32mAll %d checks passed.\033[0m Logs: grep %s across services.\n' "$pass" "$RUN_ID"

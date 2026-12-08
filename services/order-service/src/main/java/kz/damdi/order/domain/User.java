@@ -110,6 +110,17 @@ public class User {
         this.updatedAt = now;
     }
 
+    /** Staff or owner moved to another restaurant: tokens carry restaurantId, so the old ones must go. */
+    public void moveToRestaurant(UUID restaurantId, Instant now) {
+        this.restaurantId = restaurantId;
+        revokeTokens(now);
+    }
+
+    /** Roles that can change something in restaurant-service: their revocations are pushed there. */
+    public boolean canChangeRestaurantData() {
+        return Roles.ADMIN.equals(role) || Roles.RESTAURANT_OWNER.equals(role) || Roles.RESTAURANT_STAFF.equals(role);
+    }
+
     public void touch(Instant now) {
         this.updatedAt = now;
     }

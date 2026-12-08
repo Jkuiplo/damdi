@@ -2,6 +2,10 @@ package kz.damdi.order.service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -64,7 +68,20 @@ public class OrderService {
         this.clock = clock;
     }
 
-    // ---- customer ----
+/** "Tandyr & Co is closed now. It opens at 10:00." (the day too, when it is not today) */
+    String closedMessage(String restaurant, Instant opensAt) {
+        if (opensAt == null) {                            // paused by the owner: no time to promise
+            return restaurant + " is not taking orders right now. Please try again later.";
+        }
+        ZoneId zone = ZoneId.of(props.analytics().timezone());
+        ZonedDateTime opens = opensAt.atZone(zone);
+        boolean today = opens.toLocalDate().equals(now().atZone(zone).toLocalDate());
+        String time = opens.toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm"));
+        String day = opens.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH);
+        return restaurant + " is closed now. It opens " + (today ? "at " + time : "on " + day + " at " + time) + ".";
+    }
+
+        // ---- customer ----
 
     @Transactional
     public OrderDto create(CurrentUser customer, CreateOrderRequest req) {
@@ -75,6 +92,9 @@ public class OrderService {
         RestaurantClient.LookupResponse menu = restaurantClient.lookup(req.restaurantId(), List.copyOf(quantities.keySet()));
         if (!menu.active()) {
             throw ApiException.badRequest("This restaurant is not accepting orders right now");
+        }
+        if (Boolean.FALSE.equals(menu.openNow())) {      // null: restaurant-service before phase 2
+            throw ApiException.badRequest(closedMessage(menu.restaurantName(), menu.opensAt()));
         }
         double km = Geo.distanceKm(menu.lat(), menu.lng(), req.dropoffLat(), req.dropoffLng());
         if (km > props.orders().maxDeliveryKm()) {
@@ -89,7 +109,9 @@ public class OrderService {
         for (var entry : quantities.entrySet()) {
             var item = byId.get(entry.getKey());
             if (item == null) {
-                throw ApiException.badRequest("Menu item " + entry.getKey() + " does not exist in this restaurant");
+                // deleted from the menu while it sat in the cart
+                throw ApiException.badRequest("An item in your cart is no longer on the menu of " + menu.restaurantName()
+                    + ". Please remove it and try again.");
             }
             if (!item.available()) {
                 throw ApiException.conflict(item.name() + " is sold out");

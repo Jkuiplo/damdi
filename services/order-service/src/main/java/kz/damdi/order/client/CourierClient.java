@@ -1,11 +1,10 @@
 package kz.damdi.order.client;
 
 import java.util.UUID;
-import kz.damdi.order.api.ApiException;
+import kz.damdi.order.api.ServiceUnavailableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -38,7 +37,7 @@ public class CourierClient {
             return r.id();
         } catch (RestClientException e) {
             log.error("courier-service call failed: {}", e.getMessage());
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Courier service is temporarily unavailable");
+            throw new ServiceUnavailableException("Courier service is temporarily unavailable");
         }
     }
 
@@ -58,7 +57,7 @@ public class CourierClient {
                 .toBodilessEntity();
         } catch (RestClientException e) {
             log.error("courier-service call failed: {}", e.getMessage());
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Courier service is temporarily unavailable");
+            throw new ServiceUnavailableException("Courier service is temporarily unavailable");
         }
     }
 }

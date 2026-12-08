@@ -60,3 +60,6 @@ damdi:
   jwt:
     secret: ${JWT_SECRET}       # HS256 key shared by the three services, >= 32 bytes
     issuer: ${JWT_ISSUER:damdi}
+  # The city's time zone: opening hours and "today" in the audit filter are local times.
+  # Asia/Almaty is the IANA zone for all of Kazakhstan, Astana included.
+  timezone: ${PLATFORM_TIMEZONE:Asia/Almaty}

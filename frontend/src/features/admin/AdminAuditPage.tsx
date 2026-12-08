@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
-import { listAudit } from "../../api/endpoints";
+import type { ReactNode } from "react";
+import { listAudit, listRestaurantAudit, listUsers } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
-import type { AuditAction, AuditEntry } from "../../api/types";
+import type { AuditAction, RestaurantAuditAction } from "../../api/types";
 import { Button, Card, EmptyState, ErrorBox, Input, PageHeader, Select, Spinner } from "../../components/ui";
-import { dateTime, shortId } from "../../lib/format";
+import { dateTime, money, shortId } from "../../lib/format";
 
 const ACTIONS: Record<AuditAction, string> = {
   USER_CREATED: "User created",
@@ -19,7 +20,33 @@ const ACTIONS: Record<AuditAction, string> = {
   ORDER_FORCE_STATUS: "Order status overridden",
 };
 
-const FIELD_NAMES: Record<string, string> = { fullName: "name", phone: "phone", restaurantId: "restaurant" };
+const RESTAURANT_ACTIONS: Record<RestaurantAuditAction, string> = {
+  RESTAURANT_CREATED: "Restaurant created",
+  RESTAURANT_UPDATED: "Restaurant edited",
+  RESTAURANT_ACTIVATED: "Restaurant activated",
+  RESTAURANT_DEACTIVATED: "Restaurant deactivated",
+  RESTAURANT_PAUSED: "Orders paused",
+  RESTAURANT_RESUMED: "Orders resumed",
+  OPENING_HOURS_CHANGED: "Opening hours changed",
+  CATEGORY_CREATED: "Category added",
+  CATEGORY_UPDATED: "Category edited",
+  CATEGORY_DELETED: "Category deleted",
+  ITEM_CREATED: "Dish added",
+  ITEM_UPDATED: "Dish edited",
+  ITEM_DELETED: "Dish deleted",
+  ITEM_SOLD_OUT: "Dish sold out",
+  ITEM_BACK_IN_STOCK: "Dish back in stock",
+};
+
+const FIELD_NAMES: Record<string, string> = {
+  fullName: "name", phone: "phone", restaurantId: "restaurant", avgPrepMinutes: "preparation time", imageUrl: "picture",
+};
+
+/** One table row, whichever service the entry came from. */
+type Row = {
+  id: string; at: string; actorRole: string; actorName: string | null; action: string;
+  about: ReactNode; details: Record<string, unknown>;
+};
 
 /**
  * Who did what, newest first. The filters live in the URL, so "History" on the Users page
@@ -27,10 +54,13 @@ const FIELD_NAMES: Record<string, string> = { fullName: "name", phone: "phone", 
  */
 export function AdminAuditPage() {
   const [params, setParams] = useSearchParams();
+  // two logs: accounts and orders (order-service), restaurants and menus (restaurant-service)
+  const source = params.get("source") === "restaurants" ? "restaurants" : "accounts";
   const filter = {
     action: params.get("action") ?? "",
     targetType: params.get("targetType") ?? "",
     targetId: params.get("targetId") ?? "",
+    restaurantId: params.get("restaurantId") ?? "",
     from: params.get("from") ?? "",
     to: params.get("to") ?? "",
     page: Number(params.get("page") ?? 0),
@@ -43,30 +73,81 @@ export function AdminAuditPage() {
     setParams(next);
   };
   const set = (key: string, value: string) => update({ [key]: value });
-  const audit = useQuery({ queryKey: ["audit", filter], queryFn: () => listAudit(filter) });
-  const page = audit.data;
+  // Another log: its actions and target types mean nothing here, so start clean.
+  const switchSource = (to: string) => setParams(to === "restaurants" ? { source: to } : {});
+
+  const accounts = useQuery({ queryKey: ["audit", filter], queryFn: () => listAudit(filter), enabled: source === "accounts" });
+  const restaurants = useQuery({
+    queryKey: ["restaurant-audit", filter], queryFn: () => listRestaurantAudit(filter), enabled: source === "restaurants",
+  });
+  // restaurant-service has no users table: names come from the admin's user list
+  const users = useQuery({ queryKey: ["users", "all"], queryFn: () => listUsers(), enabled: source === "restaurants" });
+  const names = new Map((users.data ?? []).map((u) => [u.id, u.fullName]));
+
+  const query = source === "accounts" ? accounts : restaurants;
+  const page = query.data;
+  const rows: Row[] = source === "accounts"
+    ? (accounts.data?.content ?? []).map((e) => ({
+        id: e.id, at: e.at, actorRole: e.actorRole, actorName: e.actorName, action: ACTIONS[e.action] ?? e.action,
+        details: e.details,
+        about: (
+          <button className="hover:underline" title="Show only this" onClick={() => update({ targetType: e.targetType, targetId: e.targetId })}>
+            {e.targetType === "USER" ? (e.targetName ?? "Deleted user") : `Order #${shortId(e.targetId)}`}
+          </button>
+        ),
+      }))
+    : (restaurants.data?.content ?? []).map((e) => ({
+        id: e.id, at: e.at, actorRole: e.actorRole, actorName: e.actorId ? names.get(e.actorId) ?? null : null,
+        action: RESTAURANT_ACTIONS[e.action] ?? e.action, details: e.details,
+        about: (
+          <>
+            {e.targetType !== "RESTAURANT" && (
+              <button className="hover:underline" title="Show only this" onClick={() => update({ targetType: e.targetType, targetId: e.targetId })}>
+                {e.targetName}
+              </button>
+            )}
+            {e.targetType !== "RESTAURANT" && <span className="text-ink-muted"> · </span>}
+            <button className="hover:underline" title="Show only this restaurant" onClick={() => update({ restaurantId: e.restaurantId })}>
+              {e.restaurantName ?? "Deleted restaurant"}
+            </button>
+          </>
+        ),
+      }));
+  const actions: Record<string, string> = source === "accounts" ? ACTIONS : RESTAURANT_ACTIONS;
+  const about: [string, string][] = source === "accounts"
+    ? [["", "Users and orders"], ["USER", "Users"], ["ORDER", "Orders"]]
+    : [["", "Restaurants and menus"], ["RESTAURANT", "Restaurants"], ["CATEGORY", "Categories"], ["MENU_ITEM", "Dishes"]];
 
   return (
     <div>
       <PageHeader title="Audit log" subtitle="Who did what and when. Entries cannot be changed or deleted." />
+      <div role="tablist" aria-label="Log" className="mb-3 flex gap-1">
+        {[["accounts", "Accounts & orders"], ["restaurants", "Restaurants & menus"]].map(([id, label]) => (
+          <button key={id} role="tab" aria-selected={source === id} onClick={() => switchSource(id)}
+            className={`rounded-xl px-4 py-2 text-sm font-semibold ${source === id ? "bg-primary-soft" : "text-ink-muted hover:bg-primary-soft/60"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
       <div className="mb-4 flex flex-wrap items-end gap-2">
         <Select aria-label="Action" value={filter.action} onChange={(e) => set("action", e.target.value)} className="sm:max-w-64">
           <option value="">All actions</option>
-          {Object.entries(ACTIONS).map(([a, label]) => <option key={a} value={a}>{label}</option>)}
+          {Object.entries(actions).map(([a, label]) => <option key={a} value={a}>{label}</option>)}
         </Select>
-        <Select aria-label="About" value={filter.targetType} onChange={(e) => set("targetType", e.target.value)} className="sm:max-w-40">
-          <option value="">Users and orders</option>
-          <option value="USER">Users</option>
-          <option value="ORDER">Orders</option>
+        <Select aria-label="About" value={filter.targetType} onChange={(e) => set("targetType", e.target.value)} className="sm:max-w-48">
+          {about.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </Select>
         <Input aria-label="From" type="date" value={filter.from} onChange={(e) => set("from", e.target.value)} className="sm:max-w-44" />
         <Input aria-label="To" type="date" value={filter.to} onChange={(e) => set("to", e.target.value)} className="sm:max-w-44" />
         {filter.targetId && (
           <Button variant="secondary" onClick={() => set("targetId", "")}>One {filter.targetType === "ORDER" ? "order" : "item"} only ✕</Button>
         )}
+        {filter.restaurantId && (
+          <Button variant="secondary" onClick={() => set("restaurantId", "")}>One restaurant only ✕</Button>
+        )}
       </div>
-      {audit.error && <ErrorBox>{errorMessage(audit.error)}</ErrorBox>}
-      {audit.isLoading && <Spinner />}
+      {query.error && <ErrorBox>{errorMessage(query.error)}</ErrorBox>}
+      {query.isLoading && <Spinner />}
       {page && page.content.length === 0 && <EmptyState title="Nothing logged for these filters" />}
       {page && page.content.length > 0 && (
         <Card className="overflow-x-auto">
@@ -75,22 +156,17 @@ export function AdminAuditPage() {
               <tr>{["When", "Who", "What", "About", "Details"].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {page.content.map((e) => (
+              {rows.map((e) => (
                 <tr key={e.id}>
                   <td className="whitespace-nowrap px-4 py-3 text-ink-muted">{dateTime(e.at)}</td>
                   <td className="px-4 py-3">
                     {e.actorRole === "SYSTEM" ? <span className="text-ink-muted">System</span> : (
-                      <>{e.actorName ?? "Deleted user"} <span className="text-xs text-ink-muted">{e.actorRole.replace("_", " ").toLowerCase()}</span></>
+                      <>{e.actorName ?? "Unknown user"} <span className="text-xs text-ink-muted">{e.actorRole.replace("_", " ").toLowerCase()}</span></>
                     )}
                   </td>
-                  <td className="px-4 py-3 font-semibold">{ACTIONS[e.action] ?? e.action}</td>
-                  <td className="px-4 py-3">
-                    <button className="hover:underline" title="Show only this"
-                      onClick={() => update({ targetType: e.targetType, targetId: e.targetId })}>
-                      {e.targetType === "USER" ? (e.targetName ?? "Deleted user") : `Order #${shortId(e.targetId)}`}
-                    </button>
-                  </td>
-                  <td className="px-4 py-3 text-ink-muted">{details(e)}</td>
+                  <td className="px-4 py-3 font-semibold">{e.action}</td>
+                  <td className="px-4 py-3">{e.about}</td>
+                  <td className="px-4 py-3 text-ink-muted">{details(e.details)}</td>
                 </tr>
               ))}
             </tbody>
@@ -108,9 +184,8 @@ export function AdminAuditPage() {
   );
 }
 
-/** The details object in words. It only ever holds field names, statuses, ids and reasons. */
-function details(e: AuditEntry): string {
-  const d = e.details;
+/** The details object in words: field names, statuses, reasons, dish prices and hours. Never personal data. */
+function details(d: Record<string, unknown>): string {
   const parts: string[] = [];
   if (Array.isArray(d.fields)) parts.push("changed " + d.fields.map((f) => FIELD_NAMES[String(f)] ?? f).join(", "));
   if (d.role) parts.push(`role ${String(d.role).replace("_", " ").toLowerCase()}`);
@@ -118,5 +193,7 @@ function details(e: AuditEntry): string {
   if (d.reason) parts.push(`“${d.reason}”`);
   if (d.minutes) parts.push(`for ${d.minutes} min`);
   if (d.afterReset) parts.push("after a reset");
+  if (typeof d.priceFrom === "number" && typeof d.priceTo === "number") parts.push(`${money(d.priceFrom)} → ${money(d.priceTo)}`);
+  else if (typeof d.price === "number") parts.push(money(d.price));
   return parts.join(" · ") || "—";
 }

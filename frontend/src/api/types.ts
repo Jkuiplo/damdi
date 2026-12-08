@@ -36,7 +36,24 @@ export interface Restaurant {
   lng: number;
   imageUrl: string | null;
   avgPrepMinutes: number;
+  /** admin: on the platform at all (inactive = hidden from customers) */
   active: boolean;
+  phone: string | null;
+  /** empty = no fixed hours (always open) */
+  openingHours: OpeningHours[];
+  /** the owner's pause button */
+  acceptingOrders: boolean;
+  /** active AND accepting orders AND within today's hours: decided by restaurant-service */
+  openNow: boolean;
+  /** next opening (when closed by the hours); null when open, paused or inactive */
+  opensAt: string | null;
+}
+
+/** One open weekday. day: 1 = Monday ... 7 = Sunday; "HH:mm"; closes <= opens = past midnight. */
+export interface OpeningHours {
+  day: number;
+  opens: string;
+  closes: string;
 }
 
 export interface MenuItem {
@@ -174,6 +191,27 @@ export interface Address {
 export type AuditAction =
   | "USER_CREATED" | "USER_UPDATED" | "USER_BLOCKED" | "USER_UNBLOCKED" | "PASSWORD_RESET"
   | "PROFILE_UPDATED" | "PASSWORD_CHANGED" | "ACCOUNT_LOCKED" | "ORDER_CANCELLED" | "ORDER_FORCE_STATUS";
+
+/** restaurant-service's audit log (restaurants and menus) */
+export type RestaurantAuditAction =
+  | "RESTAURANT_CREATED" | "RESTAURANT_UPDATED" | "RESTAURANT_ACTIVATED" | "RESTAURANT_DEACTIVATED"
+  | "RESTAURANT_PAUSED" | "RESTAURANT_RESUMED" | "OPENING_HOURS_CHANGED"
+  | "CATEGORY_CREATED" | "CATEGORY_UPDATED" | "CATEGORY_DELETED"
+  | "ITEM_CREATED" | "ITEM_UPDATED" | "ITEM_DELETED" | "ITEM_SOLD_OUT" | "ITEM_BACK_IN_STOCK";
+
+export interface RestaurantAuditEntry {
+  id: string;
+  at: string;
+  actorId: string | null;          // a user of order-service: the page looks the name up
+  actorRole: string;
+  action: RestaurantAuditAction;
+  targetType: "RESTAURANT" | "CATEGORY" | "MENU_ITEM";
+  targetId: string;
+  targetName: string | null;
+  restaurantId: string;
+  restaurantName: string | null;
+  details: Record<string, unknown>;
+}
 
 export interface AuditEntry {
   id: string;

@@ -8,7 +8,7 @@ server {
     location = /config.json {
         default_type application/json;
         add_header Cache-Control "no-store";
-        return 200 '{"mapProvider":"${MAP_PROVIDER}","mapTileUrl":"${MAP_TILE_URL}","mapAttribution":"${MAP_ATTRIBUTION}","mapCenter":[${MAP_CENTER_LNG},${MAP_CENTER_LAT}],"mapZoom":${MAP_ZOOM},"city":"${CITY_NAME}","maxDeliveryKm":${MAX_DELIVERY_KM}}';
+        return 200 '{"mapProvider":"${MAP_PROVIDER}","mapTileUrl":"${MAP_TILE_URL}","mapAttribution":"${MAP_ATTRIBUTION}","mapCenter":[${MAP_CENTER_LNG},${MAP_CENTER_LAT}],"mapZoom":${MAP_ZOOM},"city":"${CITY_NAME}","maxDeliveryKm":${MAX_DELIVERY_KM},"timezone":"${PLATFORM_TIMEZONE}"}';
     }
 
     # Hashed build assets never change: cache them for a year.

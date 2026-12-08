@@ -46,15 +46,21 @@ class OrderServiceTest {
 
     @BeforeEach
     void setUp() {
-        var props = new DamdiProperties(null, null, new DamdiProperties.Orders(50_000, 15), null, null);
+        var props = new DamdiProperties(null, null, new DamdiProperties.Orders(50_000, 15),
+            new DamdiProperties.Analytics("Asia/Almaty"), null);
         Clock clock = Clock.fixed(Instant.parse("2026-01-01T10:00:00Z"), ZoneOffset.UTC);
         service = new OrderService(orders, restaurants, audit, props, clock);
     }
 
     private static LookupResponse menu(boolean active, boolean plovAvailable) {
+        return menu(active, plovAvailable, 320_000, Boolean.TRUE, null);
+    }
+
+    private static LookupResponse menu(boolean active, boolean plovAvailable, long plovPrice, Boolean openNow,
+                                       Instant opensAt) {
         return new LookupResponse(RESTAURANT, "Plov Republic", "Tole Bi 101", 43.25, 76.92, active, 20, List.of(
-            new LookupResponse.Item(PLOV, "Wedding plov", 320_000, plovAvailable),
-            new LookupResponse.Item(TEA, "Tea", 80_000, true)));
+            new LookupResponse.Item(PLOV, "Wedding plov", plovPrice, plovAvailable),
+            new LookupResponse.Item(TEA, "Tea", 80_000, true)), openNow, opensAt);
     }
 
     private static CreateOrderRequest request(CreateOrderRequest.Line... lines) {
@@ -86,7 +92,7 @@ class OrderServiceTest {
         when(restaurants.lookup(eq(RESTAURANT), any())).thenReturn(menu(true, true));
         assertThatThrownBy(() -> service.create(CUSTOMER, request(new CreateOrderRequest.Line(UUID.randomUUID(), 1))))
             .isInstanceOf(ApiException.class)
-            .hasMessageContaining("does not exist");
+            .hasMessageContaining("no longer on the menu");
         verify(orders, never()).save(any());
     }
 
@@ -100,6 +106,46 @@ class OrderServiceTest {
             .isInstanceOf(ApiException.class)
             .hasMessageContaining("too far");
         verify(orders, never()).save(any());
+    }
+
+    @Test
+    void closedRestaurantSaysWhenItOpens() {
+        // the clock is 2026-01-01 10:00 UTC = 15:00 in Almaty, a Thursday
+        when(restaurants.lookup(eq(RESTAURANT), any()))
+            .thenReturn(menu(true, true, 320_000, false, Instant.parse("2026-01-01T13:00:00Z")));
+        assertThatThrownBy(() -> service.create(CUSTOMER, request(new CreateOrderRequest.Line(PLOV, 1))))
+            .hasMessage("400 BAD_REQUEST \"Plov Republic is closed now. It opens at 18:00.\"");
+
+        when(restaurants.lookup(eq(RESTAURANT), any()))
+            .thenReturn(menu(true, true, 320_000, false, Instant.parse("2026-01-02T05:00:00Z")));
+        assertThatThrownBy(() -> service.create(CUSTOMER, request(new CreateOrderRequest.Line(PLOV, 1))))
+            .hasMessageContaining("It opens on Friday at 10:00.");
+
+        when(restaurants.lookup(eq(RESTAURANT), any())).thenReturn(menu(true, true, 320_000, false, null));
+        assertThatThrownBy(() -> service.create(CUSTOMER, request(new CreateOrderRequest.Line(PLOV, 1))))
+            .hasMessageContaining("not taking orders right now");
+        verify(orders, never()).save(any());
+    }
+
+    @Test
+    void olderRestaurantServiceWithoutOpenNowCountsAsOpen() {
+        when(restaurants.lookup(eq(RESTAURANT), any())).thenReturn(menu(true, true, 320_000, null, null));
+        assertThat(service.create(CUSTOMER, request(new CreateOrderRequest.Line(PLOV, 1))).status())
+            .isEqualTo(OrderStatus.CREATED);
+    }
+
+    @Test
+    void anOrderKeepsThePriceItWasPlacedWith() {
+        when(restaurants.lookup(eq(RESTAURANT), any())).thenReturn(menu(true, true));
+        OrderDto first = service.create(CUSTOMER, request(new CreateOrderRequest.Line(PLOV, 1)));
+
+        // the owner raises the price afterwards: only new orders see it
+        when(restaurants.lookup(eq(RESTAURANT), any())).thenReturn(menu(true, true, 350_000, true, null));
+        OrderDto second = service.create(CUSTOMER, request(new CreateOrderRequest.Line(PLOV, 1)));
+
+        assertThat(first.items().getFirst().unitPriceMinor()).isEqualTo(320_000);
+        assertThat(first.itemsTotalMinor()).isEqualTo(320_000);
+        assertThat(second.items().getFirst().unitPriceMinor()).isEqualTo(350_000);
     }
 
     @Test

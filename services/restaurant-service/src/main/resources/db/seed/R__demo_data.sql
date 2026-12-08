@@ -48,3 +48,42 @@ INSERT INTO menu_items (id, restaurant_id, category_id, name, description, price
  ('33333333-0000-4000-8000-000000000503', '11111111-0000-4000-8000-000000000005', '22222222-0000-4000-8000-000000000052', 'Fries',             'Hand-cut, sea salt.',               90000),
  ('33333333-0000-4000-8000-000000000504', '11111111-0000-4000-8000-000000000005', '22222222-0000-4000-8000-000000000052', 'Cola 0.5 l',        'Chilled.',                          60000)
 ON CONFLICT (id) DO NOTHING;
+
+-- Phase 2: phones, opening hours, a paused restaurant, a few audit entries.
+-- Tandyr & Co and Plov Republic are open at any hour (the automated tests order there, at any
+-- time of day): Tandyr has no fixed hours, Plov is open 24 hours every day.
+UPDATE restaurants SET phone = '+7 7172 40 40 01' WHERE id = '11111111-0000-4000-8000-000000000001' AND phone IS NULL;
+UPDATE restaurants SET phone = '+7 7172 40 40 02' WHERE id = '11111111-0000-4000-8000-000000000002' AND phone IS NULL;
+UPDATE restaurants SET phone = '+7 7172 40 40 03' WHERE id = '11111111-0000-4000-8000-000000000003' AND phone IS NULL;
+UPDATE restaurants SET phone = '+7 7172 40 40 04' WHERE id = '11111111-0000-4000-8000-000000000004' AND phone IS NULL;
+UPDATE restaurants SET phone = '+7 7172 40 40 05' WHERE id = '11111111-0000-4000-8000-000000000005' AND phone IS NULL;
+
+-- Green Bowl is paused by its owner, so "closed" can be seen at any time of day.
+-- (updated_at IS NULL: only until someone changes the restaurant by hand)
+UPDATE restaurants SET accepting_orders = FALSE
+ WHERE id = '11111111-0000-4000-8000-000000000003' AND updated_at IS NULL;
+
+INSERT INTO opening_hours (restaurant_id, day_of_week, opens_at, closes_at)
+SELECT '11111111-0000-4000-8000-000000000002'::uuid, d, '00:00'::time, '00:00'::time FROM generate_series(1, 7) d   -- Plov: 24 hours
+UNION ALL
+SELECT '11111111-0000-4000-8000-000000000003'::uuid, d, '08:00'::time, '20:00'::time FROM generate_series(1, 7) d   -- Green Bowl
+UNION ALL
+SELECT '11111111-0000-4000-8000-000000000004'::uuid, d, '11:00'::time, '23:00'::time FROM generate_series(2, 7) d   -- Sakura: closed Mondays
+UNION ALL
+SELECT '11111111-0000-4000-8000-000000000005'::uuid, d, '12:00'::time, '03:00'::time FROM generate_series(1, 7) d   -- Burger Lab: late night
+ON CONFLICT (restaurant_id, day_of_week) DO NOTHING;
+
+-- actor ids are order-service's demo users: 55...04 = owner@ (Tandyr), 55...03 = staff@, 55...01 = admin@
+INSERT INTO audit_log (id, at, actor_id, actor_role, action, target_type, target_id, restaurant_id, details) VALUES
+ ('77777777-0000-4000-8000-000000000001', now() - interval '3 days', '55555555-0000-4000-8000-000000000001', 'ADMIN',
+  'RESTAURANT_CREATED', 'RESTAURANT', '11111111-0000-4000-8000-000000000001', '11111111-0000-4000-8000-000000000001', '{}'),
+ ('77777777-0000-4000-8000-000000000002', now() - interval '2 days', '55555555-0000-4000-8000-000000000004', 'RESTAURANT_OWNER',
+  'ITEM_UPDATED', 'MENU_ITEM', '33333333-0000-4000-8000-000000000101', '11111111-0000-4000-8000-000000000001',
+  '{"name": "Beef samsa", "fields": ["price"], "priceFrom": 85000, "priceTo": 90000}'),
+ ('77777777-0000-4000-8000-000000000003', now() - interval '1 day', '55555555-0000-4000-8000-000000000003', 'RESTAURANT_STAFF',
+  'ITEM_SOLD_OUT', 'MENU_ITEM', '33333333-0000-4000-8000-000000000103', '11111111-0000-4000-8000-000000000001',
+  '{"name": "Pumpkin samsa"}'),
+ ('77777777-0000-4000-8000-000000000004', now() - interval '20 hours', '55555555-0000-4000-8000-000000000003', 'RESTAURANT_STAFF',
+  'ITEM_BACK_IN_STOCK', 'MENU_ITEM', '33333333-0000-4000-8000-000000000103', '11111111-0000-4000-8000-000000000001',
+  '{"name": "Pumpkin samsa"}')
+ON CONFLICT (id) DO NOTHING;

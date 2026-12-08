@@ -15,7 +15,9 @@ import java.util.List;
 import java.util.UUID;
 import kz.damdi.restaurant.config.CurrentUser;
 import kz.damdi.restaurant.config.SecurityConfig;
+import kz.damdi.restaurant.config.TokenVersions;
 import kz.damdi.restaurant.service.MenuService;
+import kz.damdi.restaurant.service.OpenStatus;
 import kz.damdi.restaurant.service.RestaurantService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,6 +48,10 @@ class RestaurantSecurityTest {
     RestaurantService restaurantService;
     @MockitoBean
     MenuService menuService;
+    @MockitoBean
+    OpenStatus openStatus;
+    @MockitoBean
+    TokenVersions tokenVersions;
 
     private static RequestPostProcessor as(String role, UUID restaurantId) {
         return jwt()

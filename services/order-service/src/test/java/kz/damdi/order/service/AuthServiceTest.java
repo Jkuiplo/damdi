@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import kz.damdi.order.api.ApiException;
+import kz.damdi.order.api.ServiceUnavailableException;
 import kz.damdi.order.api.dto.ChangePasswordRequest;
 import kz.damdi.order.api.dto.LoginRequest;
 import kz.damdi.order.api.dto.UpdateProfileRequest;
@@ -39,6 +40,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
 
 class AuthServiceTest {
 
@@ -49,6 +51,7 @@ class AuthServiceTest {
     TokenService tokens = mock(TokenService.class);
     AuditService audit = mock(AuditService.class);
     CourierClient courierClient = mock(CourierClient.class);
+    TokenRevocations revocations = mock(TokenRevocations.class);
     PasswordEncoder encoder = new BCryptPasswordEncoder(4);   // low cost: fast tests
     AuthService service;
     User user;
@@ -56,7 +59,7 @@ class AuthServiceTest {
     @BeforeEach
     void setUp() {
         var props = new DamdiProperties(null, null, null, null, new DamdiProperties.Accounts(5, Duration.ofMinutes(15)));
-        service = new AuthService(users, encoder, tokens, audit, courierClient, props,
+        service = new AuthService(users, encoder, tokens, audit, courierClient, revocations, props,
             Clock.fixed(NOW, ZoneOffset.UTC));
         user = new User("a@damdi.kz", encoder.encode(PASSWORD), "Aigerim", Roles.CUSTOMER, NOW.minusSeconds(3600));
         when(users.findByEmail("a@damdi.kz")).thenReturn(Optional.of(user));
@@ -172,8 +175,20 @@ class AuthServiceTest {
             assertThat(user.getTokenVersion()).isEqualTo(before + 1);
             assertThat(user.getPasswordChangedAt()).isEqualTo(NOW);
             verify(users).clearFailedLogins(user.getId());
+            verify(revocations).pushToOtherServices(user);
             verify(audit).record(any(), eq(AuditAction.PASSWORD_CHANGED), eq(AuditService.USER), eq(user.getId()),
                 eq(Map.of("afterReset", false)));
+        }
+
+        @Test
+        void isRolledBackWhenRestaurantServiceCannotBeTold() throws Exception {
+            // A wrong password is saved although we answer with an error (noRollbackFor), but a
+            // new password that restaurant-service did not hear about must not be: rollbackFor wins.
+            Transactional tx = AuthService.class.getMethod("changePassword", CurrentUser.class, ChangePasswordRequest.class)
+                .getAnnotation(Transactional.class);
+            assertThat(tx.noRollbackFor()).containsExactly(ApiException.class);
+            assertThat(tx.rollbackFor()).containsExactly(ServiceUnavailableException.class);
+            assertThat(ServiceUnavailableException.class).isAssignableTo(ApiException.class);
         }
 
         @Test

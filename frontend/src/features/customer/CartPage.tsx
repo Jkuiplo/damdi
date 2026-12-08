@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LocateFixed, Minus, Plus, ShoppingBag } from "lucide-react";
-import { createOrder, reverseGeocode } from "../../api/endpoints";
+import { createOrder, getMenu, reverseGeocode } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import { useCart } from "../../cart/CartContext";
 import { Button, Card, EmptyState, ErrorBox, Field, Input, PageHeader } from "../../components/ui";
 import { money } from "../../lib/format";
 import { runtimeConfig } from "../../lib/runtimeConfig";
 import { distanceKm, type LatLng } from "../../lib/geo";
+import { openLabel } from "../../lib/openingHours";
 import { currentPosition, geolocationProblem } from "../../lib/geolocation";
 import { LocationPicker } from "../../map/LocationPicker";
 import { PickupPin } from "../../map/Pins";
@@ -54,6 +55,16 @@ export function CartPage() {
       setLocating(false);
     }
   }
+
+  // The cart keeps a copy of the restaurant from when the first dish was added; whether it is
+  // open is read fresh (and every minute), so "Place order" is not offered for a closed one.
+  const live = useQuery({
+    queryKey: ["menu", cart.restaurant?.id],
+    queryFn: () => getMenu(cart.restaurant!.id),
+    enabled: !!cart.restaurant,
+    refetchInterval: 60_000,
+  });
+  const closedNow = live.data && !live.data.restaurant.openNow ? openLabel(live.data.restaurant) : null;
 
   const { maxDeliveryKm } = runtimeConfig();
   const restaurantAt = cart.restaurant ? { lat: cart.restaurant.lat, lng: cart.restaurant.lng } : null;
@@ -140,8 +151,13 @@ export function CartPage() {
             <div className="flex justify-between"><dt className="text-ink-muted">Delivery</dt><dd>{money(DELIVERY_FEE_HINT)}</dd></div>
             <div className="flex justify-between pt-1 text-base font-bold"><dt>Total</dt><dd>{money(cart.subtotalMinor + DELIVERY_FEE_HINT)}</dd></div>
           </dl>
+          {closedNow && (
+            <div role="status" className="mt-3 rounded-xl border border-accent bg-accent-soft px-4 py-3 text-sm font-semibold">
+              {cart.restaurant?.name}: {closedNow}. Your cart is kept; order when it opens.
+            </div>
+          )}
           {place.error && <div className="mt-3"><ErrorBox>{errorMessage(place.error)}</ErrorBox></div>}
-          <Button className="mt-4 w-full py-3" loading={place.isPending} disabled={!address.trim() || tooFar}
+          <Button className="mt-4 w-full py-3" loading={place.isPending} disabled={!address.trim() || tooFar || !!closedNow}
             onClick={() => place.mutate()}>
             Place order
           </Button>

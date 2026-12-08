@@ -1,10 +1,11 @@
 import { Link, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, MapPin, Minus, Plus } from "lucide-react";
+import { ArrowLeft, Clock, MapPin, Minus, Phone, Plus } from "lucide-react";
 import { getMenu } from "../../api/endpoints";
 import { useCart } from "../../cart/CartContext";
 import { Button, Card, ErrorBox, Monogram, Spinner } from "../../components/ui";
 import { money } from "../../lib/format";
+import { hoursSummary, openLabel, weekRows } from "../../lib/openingHours";
 
 export function MenuPage() {
   const { id = "" } = useParams();
@@ -17,6 +18,8 @@ export function MenuPage() {
   const qty = (itemId: string) => (cart.restaurant?.id === restaurant.id
     ? cart.lines.find((l) => l.item.id === itemId)?.quantity ?? 0 : 0);
   const otherCart = cart.restaurant && cart.restaurant.id !== restaurant.id && cart.count > 0;
+  const closed = !restaurant.openNow;   // browsing is fine; adding to the cart is not
+  const summary = hoursSummary(restaurant.openingHours);
 
   return (
     <div className="pb-24">
@@ -29,8 +32,25 @@ export function MenuPage() {
           <h1 className="text-2xl font-bold">{restaurant.name}</h1>
           <p className="mt-1 text-sm text-ink-muted">{restaurant.description}</p>
           <p className="mt-2 flex items-center gap-1 text-sm text-ink-muted"><MapPin className="size-4" /> {restaurant.address}</p>
+          {restaurant.phone && (
+            <p className="mt-1 flex items-center gap-1 text-sm text-ink-muted"><Phone className="size-4" /> {restaurant.phone}</p>
+          )}
+          <div className="mt-1 flex items-start gap-1 text-sm text-ink-muted">
+            <Clock className="mt-0.5 size-4 shrink-0" />
+            {summary ?? (
+              <details>
+                <summary className="cursor-pointer">Opening hours</summary>
+                <ul className="mt-1">{weekRows(restaurant.openingHours).map((r) => <li key={r.day}>{r.day} {r.text}</li>)}</ul>
+              </details>
+            )}
+          </div>
         </div>
       </Card>
+      {closed && (
+        <div role="status" className="mb-4 rounded-xl border border-accent bg-accent-soft px-4 py-3 text-sm font-semibold">
+          {openLabel(restaurant)}. You can look at the menu, but ordering is possible only while it is open.
+        </div>
+      )}
       {otherCart && (
         <div className="mb-4 rounded-xl bg-accent-soft px-4 py-3 text-sm">
           Your cart has items from <b>{cart.restaurant!.name}</b>. Adding from here starts a new cart.
@@ -58,6 +78,8 @@ export function MenuPage() {
                   <Monogram text={item.name} className="size-16 rounded-xl text-lg" />
                   {!item.available ? (
                     <span className="text-xs font-semibold text-ink-muted">Sold out</span>
+                  ) : closed ? (
+                    <span className="text-xs font-semibold text-ink-muted">Closed</span>
                   ) : qty(item.id) === 0 ? (
                     <Button className="px-3 py-1.5" onClick={() => cart.add(restaurant, item)} aria-label={`Add ${item.name}`}>
                       <Plus className="size-4" /> Add
