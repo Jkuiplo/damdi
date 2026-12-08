@@ -30,8 +30,12 @@ export function Button({
   );
 }
 
-export function Card({ className = "", children }: { className?: string; children: ReactNode }) {
-  return <div className={`rounded-[var(--radius-card)] bg-white border border-line ${className}`}>{children}</div>;
+/** A white box. With a label it becomes a named <article> (screen readers and tests can find it by name). */
+export function Card({ className = "", label, children }: { className?: string; label?: string; children: ReactNode }) {
+  const cls = `rounded-[var(--radius-card)] bg-white border border-line ${className}`;
+  return label
+    ? <article aria-label={label} className={cls}>{children}</article>
+    : <div className={cls}>{children}</div>;
 }
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {

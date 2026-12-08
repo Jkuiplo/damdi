@@ -1,7 +1,8 @@
 -- Demo data for the dev profile only (see application-dev.yml). Idempotent.
 -- All demo users have the password "demo1234" (BCrypt hash below).
 -- Fixed ids match the other services' seeds:
---   restaurants 11111111-...-01..05 (restaurant-service), couriers 44444444-...-01..02 (courier-service).
+--   restaurants 11111111-...-01..05 (restaurant-service), couriers 44444444-...-01..03 (courier-service).
+-- Every role exists twice (A/B) so tests can prove one tenant cannot see another's data.
 
 INSERT INTO users (id, email, password_hash, full_name, phone, role, restaurant_id, courier_id) VALUES
  ('55555555-0000-4000-8000-000000000001', 'admin@damdi.kz',    '$2a$10$HV6bVgXfhIqLRrFwaCjjWeHrnJDw3yOaXRVqeAF7W04KRp3BlViTC', 'Platform Admin',   NULL,            'ADMIN',            NULL, NULL),
@@ -10,7 +11,10 @@ INSERT INTO users (id, email, password_hash, full_name, phone, role, restaurant_
  ('55555555-0000-4000-8000-000000000004', 'owner@damdi.kz',    '$2a$10$HV6bVgXfhIqLRrFwaCjjWeHrnJDw3yOaXRVqeAF7W04KRp3BlViTC', 'Saule Owner',      NULL,            'RESTAURANT_OWNER', '11111111-0000-4000-8000-000000000001', NULL),
  ('55555555-0000-4000-8000-000000000005', 'courier@damdi.kz',  '$2a$10$HV6bVgXfhIqLRrFwaCjjWeHrnJDw3yOaXRVqeAF7W04KRp3BlViTC', 'Timur Courier',    '+77010000005',  'COURIER',          NULL, '44444444-0000-4000-8000-000000000001'),
  ('55555555-0000-4000-8000-000000000006', 'courier2@damdi.kz', '$2a$10$HV6bVgXfhIqLRrFwaCjjWeHrnJDw3yOaXRVqeAF7W04KRp3BlViTC', 'Asel Courier',     '+77010000006',  'COURIER',          NULL, '44444444-0000-4000-8000-000000000002'),
- ('55555555-0000-4000-8000-000000000007', 'staff2@damdi.kz',   '$2a$10$HV6bVgXfhIqLRrFwaCjjWeHrnJDw3yOaXRVqeAF7W04KRp3BlViTC', 'Nurlan Staff',     NULL,            'RESTAURANT_STAFF', '11111111-0000-4000-8000-000000000002', NULL)
+ ('55555555-0000-4000-8000-000000000007', 'staff2@damdi.kz',   '$2a$10$HV6bVgXfhIqLRrFwaCjjWeHrnJDw3yOaXRVqeAF7W04KRp3BlViTC', 'Nurlan Staff',     NULL,            'RESTAURANT_STAFF', '11111111-0000-4000-8000-000000000002', NULL),
+ ('55555555-0000-4000-8000-000000000008', 'customer2@damdi.kz','$2a$10$HV6bVgXfhIqLRrFwaCjjWeHrnJDw3yOaXRVqeAF7W04KRp3BlViTC', 'Bauyrzhan Customer','+77010000008', 'CUSTOMER',         NULL, NULL),
+ ('55555555-0000-4000-8000-000000000009', 'owner2@damdi.kz',   '$2a$10$HV6bVgXfhIqLRrFwaCjjWeHrnJDw3yOaXRVqeAF7W04KRp3BlViTC', 'Gulnara Owner',    NULL,            'RESTAURANT_OWNER', '11111111-0000-4000-8000-000000000002', NULL),
+ ('55555555-0000-4000-8000-000000000010', 'courier3@damdi.kz', '$2a$10$HV6bVgXfhIqLRrFwaCjjWeHrnJDw3yOaXRVqeAF7W04KRp3BlViTC', 'Yerlan Courier',   '+77010000010',  'COURIER',          NULL, '44444444-0000-4000-8000-000000000003')
 ON CONFLICT (id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------

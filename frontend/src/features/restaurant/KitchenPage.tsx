@@ -98,7 +98,7 @@ function TicketCard({ order, busy, onNext, onCancel }: {
   const readyBy = new Date(new Date(order.createdAt).getTime() + order.prepMinutes * 60_000);
   const late = order.status !== "READY" && readyBy < new Date();
   return (
-    <Card className={`p-3 ${order.status === "CREATED" ? "ring-2 ring-accent" : ""}`}>
+    <Card label={`Order #${shortId(order.id)}`} className={`p-3 ${order.status === "CREATED" ? "ring-2 ring-accent" : ""}`}>
       <p className="font-mono text-sm font-bold">#{shortId(order.id)}</p>
       <p className={`mt-0.5 flex items-center gap-1 text-xs ${late ? "font-semibold text-danger" : "text-ink-muted"}`}>
         <Clock className="size-3 shrink-0" /> {shortTime(order.createdAt)} · ready by {shortTime(readyBy.toISOString())}{late && " (late)"}

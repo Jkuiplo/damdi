@@ -17,24 +17,32 @@ proxy_set_header X-Forwarded-Proto $scheme;
 proxy_connect_timeout 3s;
 proxy_read_timeout 30s;
 
+# Upstreams in variables: that is what makes nginx use the resolver (see default.conf)
+# for every request. Without a path in the URL, nginx forwards the request URI unchanged.
+set $restaurant_service ${RESTAURANT_SERVICE_URL};
+set $order_service      ${ORDER_SERVICE_URL};
+set $courier_service    ${COURIER_SERVICE_URL};
+set $frontend           ${FRONTEND_URL};
+set $storage            http://${S3_INTERNAL_HOST};
+
 location = /api/auth/login {
     limit_req zone=login burst=20 nodelay;
     limit_req_status 429;
     error_page 429 = @too_many;
-    proxy_pass ${ORDER_SERVICE_URL};
+    proxy_pass $order_service;
 }
 
-location /api/restaurants  { proxy_pass ${RESTAURANT_SERVICE_URL}; }
+location /api/restaurants  { proxy_pass $restaurant_service; }
 
-location /api/auth         { proxy_pass ${ORDER_SERVICE_URL}; }
-location /api/orders       { proxy_pass ${ORDER_SERVICE_URL}; }
-location /api/analytics    { proxy_pass ${ORDER_SERVICE_URL}; }
-location /api/admin        { proxy_pass ${ORDER_SERVICE_URL}; }
+location /api/auth         { proxy_pass $order_service; }
+location /api/orders       { proxy_pass $order_service; }
+location /api/analytics    { proxy_pass $order_service; }
+location /api/admin        { proxy_pass $order_service; }
 
-location /api/couriers     { proxy_pass ${COURIER_SERVICE_URL}; }
-location /api/deliveries   { proxy_pass ${COURIER_SERVICE_URL}; }
-location /api/routes       { proxy_pass ${COURIER_SERVICE_URL}; }
-location /api/geocode      { proxy_pass ${COURIER_SERVICE_URL}; }
+location /api/couriers     { proxy_pass $courier_service; }
+location /api/deliveries   { proxy_pass $courier_service; }
+location /api/routes       { proxy_pass $courier_service; }
+location /api/geocode      { proxy_pass $courier_service; }
 
 # Presigned photo URLs (local mode, S3_PUBLIC_ENDPOINT empty): the URL was signed for
 # the internal storage host, so we must arrive there with exactly that Host header.
@@ -44,7 +52,7 @@ location /${S3_BUCKET_RAW}/ {
     client_max_body_size 10m;   # the verifier accepts photos up to 10 MB
     proxy_set_header Host ${S3_INTERNAL_HOST};
     proxy_request_buffering off;
-    proxy_pass http://${S3_INTERNAL_HOST};
+    proxy_pass $storage;
 }
 
 # Unknown API paths: a JSON 404 instead of the SPA's index.html.
@@ -69,5 +77,5 @@ location = /health {
 }
 
 location / {
-    proxy_pass ${FRONTEND_URL};
+    proxy_pass $frontend;
 }

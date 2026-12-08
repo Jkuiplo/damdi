@@ -100,4 +100,13 @@ class OrderSecurityTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"to\":\"DELIVERED\"}"))
             .andExpect(status().isForbidden());
     }
+
+    @Test
+    void ownerSeesOnlyOwnRestaurantAnalytics() throws Exception {
+        // RoleMatrix tokens carry restaurantId = RoleMatrix.RESTAURANT
+        mvc.perform(get("/api/analytics/restaurants/" + RoleMatrix.RESTAURANT).with(RoleMatrix.as("RESTAURANT_OWNER")))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/analytics/restaurants/" + UUID.randomUUID()).with(RoleMatrix.as("RESTAURANT_OWNER")))
+            .andExpect(status().isForbidden());
+    }
 }

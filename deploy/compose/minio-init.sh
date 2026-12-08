@@ -13,8 +13,10 @@ done
 
 # New photos under deliveries/ in raw-uploads -> webhook -> photo-verifier.
 # (In the cloud: an Object Storage trigger on the same bucket and prefix.)
-# Remove first so re-running does not fail on an existing rule.
-mc event remove "local/$S3_BUCKET_RAW" arn:minio:sqs::PHOTOVERIFIER:webhook --force >/dev/null 2>&1 || true
+# Remove the bucket's rules first so re-running does not fail on an existing rule.
+# (Removing by ARN alone does not match a rule that has a prefix, so remove them all:
+# this is the only rule on the bucket.)
+mc event remove "local/$S3_BUCKET_RAW" --force >/dev/null
 mc event add "local/$S3_BUCKET_RAW" arn:minio:sqs::PHOTOVERIFIER:webhook --event put --prefix deliveries/
 mc event list "local/$S3_BUCKET_RAW"
 
