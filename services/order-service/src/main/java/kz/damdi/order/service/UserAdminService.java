@@ -38,15 +38,17 @@ public class UserAdminService {
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final CourierClient courierClient;
+    private final TokenRevocations revocations;
     private final AuditService audit;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public UserAdminService(UserRepository users, PasswordEncoder passwordEncoder, CourierClient courierClient,
-                            AuditService audit, Clock clock) {
+                            TokenRevocations revocations, AuditService audit, Clock clock) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.courierClient = courierClient;
+        this.revocations = revocations;
         this.audit = audit;
         this.clock = clock;
     }
@@ -96,8 +98,9 @@ public class UserAdminService {
     }
 
     /**
-     * Name, phone, restaurant, and block/unblock (enabled). Blocking ends the user's sessions in
-     * order-service at once (token version) and deactivates a courier in courier-service.
+     * Name, phone, restaurant, and block/unblock (enabled). Blocking or moving to another
+     * restaurant ends the user's sessions at once (token version, pushed to restaurant-service);
+     * blocking also deactivates a courier in courier-service.
      * Audit: one USER_UPDATED with the changed field names, plus USER_BLOCKED / USER_UNBLOCKED.
      */
     @Transactional
@@ -117,7 +120,7 @@ public class UserAdminService {
             if (!Roles.RESTAURANT_STAFF.equals(user.getRole()) && !Roles.RESTAURANT_OWNER.equals(user.getRole())) {
                 throw ApiException.badRequest("Only restaurant staff and owners belong to a restaurant");
             }
-            user.setRestaurantId(req.restaurantId());
+            user.moveToRestaurant(req.restaurantId(), now);   // ends sessions: tokens carry the restaurant
             changed.add("restaurantId");
         }
         Boolean blockChange = null;   // true = block, false = unblock, null = no change
@@ -145,6 +148,9 @@ public class UserAdminService {
             audit.record(admin, blockChange ? AuditAction.USER_BLOCKED : AuditAction.USER_UNBLOCKED,
                 AuditService.USER, id, Map.of());
         }
+        if (Boolean.TRUE.equals(blockChange) || changed.contains("restaurantId")) {
+            revocations.pushToOtherServices(user);
+        }
         boolean courierCopyChanged = changed.contains("fullName") || changed.contains("phone");
         if (user.getCourierId() != null && (courierCopyChanged || blockChange != null)) {
             courierClient.sync(id,
@@ -169,6 +175,7 @@ public class UserAdminService {
         String temporary = temporaryPassword();
         user.resetPassword(passwordEncoder.encode(temporary), clock.instant());
         users.clearFailedLogins(id);
+        revocations.pushToOtherServices(user);
         audit.record(admin, AuditAction.PASSWORD_RESET, AuditService.USER, id, Map.of());
         log.info("Password reset by admin userId={}", id);   // never the password itself
         return new ResetPasswordResponse(temporary);

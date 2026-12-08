@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import kz.damdi.order.api.ApiException;
+import kz.damdi.order.api.ServiceUnavailableException;
 import kz.damdi.order.api.dto.AuthResponse;
 import kz.damdi.order.api.dto.ChangePasswordRequest;
 import kz.damdi.order.api.dto.LoginRequest;
@@ -41,18 +42,20 @@ public class AuthService {
     private final TokenService tokens;
     private final AuditService audit;
     private final CourierClient courierClient;
+    private final TokenRevocations revocations;
     private final DamdiProperties.Accounts limits;
     private final Clock clock;
     // Compared against when the email is unknown, so a wrong email takes as long as a wrong password.
     private final String dummyHash;
 
     public AuthService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokens, AuditService audit,
-                       CourierClient courierClient, DamdiProperties props, Clock clock) {
+                       CourierClient courierClient, TokenRevocations revocations, DamdiProperties props, Clock clock) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.tokens = tokens;
         this.audit = audit;
         this.courierClient = courierClient;
+        this.revocations = revocations;
         this.limits = props.accounts();
         this.clock = clock;
         this.dummyHash = passwordEncoder.encode("dummy-password-for-timing");
@@ -138,7 +141,9 @@ public class AuthService {
      * session of this user (e.g. a stolen token) stops working in order-service.
      * A wrong current password counts like a wrong login password.
      */
-    @Transactional(noRollbackFor = ApiException.class)
+    // rollbackFor wins over noRollbackFor for this subclass: no new password if restaurant-service
+    // could not be told to end the old sessions.
+    @Transactional(noRollbackFor = ApiException.class, rollbackFor = ServiceUnavailableException.class)
     public AuthResponse changePassword(CurrentUser me, ChangePasswordRequest req) {
         Instant now = clock.instant();
         User user = find(me.userId());
@@ -158,6 +163,7 @@ public class AuthService {
         boolean wasTemporary = user.isMustChangePassword();
         user.changePassword(passwordEncoder.encode(req.newPassword()), now);
         users.clearFailedLogins(user.getId());
+        revocations.pushToOtherServices(user);
         audit.record(me, AuditAction.PASSWORD_CHANGED, AuditService.USER, user.getId(),
             Map.of("afterReset", wasTemporary));
         log.info("Password changed userId={} afterReset={}", user.getId(), wasTemporary);

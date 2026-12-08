@@ -1,12 +1,13 @@
 package kz.damdi.order.client;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import kz.damdi.order.api.ApiException;
+import kz.damdi.order.api.ServiceUnavailableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
@@ -27,8 +28,10 @@ public class RestaurantClient {
     public record LookupRequest(UUID restaurantId, List<UUID> itemIds) {
     }
 
+    /** openNow/opensAt: null from a restaurant-service older than phase 2, which means "open". */
     public record LookupResponse(UUID restaurantId, String restaurantName, String address, double lat, double lng,
-                                 boolean active, int avgPrepMinutes, List<Item> items) {
+                                 boolean active, int avgPrepMinutes, List<Item> items, Boolean openNow,
+                                 Instant opensAt) {
         public record Item(UUID id, String name, long priceMinor, boolean available) {
         }
     }
@@ -44,7 +47,26 @@ public class RestaurantClient {
             throw ApiException.badRequest("Restaurant not found");
         } catch (RestClientException e) {
             log.error("restaurant-service call failed: {}", e.getMessage());
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Restaurants are temporarily unavailable");
+            throw new ServiceUnavailableException("Restaurants are temporarily unavailable");
+        }
+    }
+
+    public record TokenVersionRequest(int version) {
+    }
+
+    /**
+     * Tells restaurant-service that this user's tokens below this version are revoked. Throws
+     * (503) if it does not answer, so the caller's change rolls back instead of half-applying.
+     */
+    public void raiseTokenVersion(UUID userId, int version) {
+        try {
+            http.put().uri("/internal/users/{userId}/token-version", userId)
+                .body(new TokenVersionRequest(version))
+                .retrieve()
+                .toBodilessEntity();
+        } catch (RestClientException e) {
+            log.error("restaurant-service call failed: {}", e.getMessage());
+            throw new ServiceUnavailableException("Restaurant service is temporarily unavailable");
         }
     }
 }

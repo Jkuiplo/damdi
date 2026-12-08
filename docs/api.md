@@ -36,16 +36,20 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 ### restaurant-service
 | Method & path | Who | What |
 |---|---|---|
-| GET `/api/restaurants?q=&cuisine=&includeInactive=` | public | list / search (`includeInactive` for admin) |
+| GET `/api/restaurants?q=&cuisine=&includeInactive=` | public | list / search (`includeInactive` for admin). Each restaurant has `phone`, `openingHours`, `acceptingOrders`, `openNow`, `opensAt` (see [open or closed](architecture.md#restaurants-open-or-closed)) |
 | GET `/api/restaurants/{id}` | public | one restaurant |
 | GET `/api/restaurants/{id}/menu` | public | restaurant + menu grouped by category |
 | POST `/api/restaurants` | admin | create |
-| PUT `/api/restaurants/{id}` | admin, owner (own) | update details |
+| PUT `/api/restaurants/{id}` | admin, owner (own) | update details; optional fields: missing = unchanged, `""` = cleared |
 | PATCH `/api/restaurants/{id}/active` | admin | show / hide |
+| PATCH `/api/restaurants/{id}/accepting-orders` `{acceptingOrders}` | admin, owner (own) | pause / resume taking orders |
+| PUT `/api/restaurants/{id}/opening-hours` `{days: [{day: 1-7, opens: "HH:mm", closes: "HH:mm"}]}` | admin, owner (own) | the whole week; a missing day = closed, `[]` = always open, closes ≤ opens = past midnight |
 | POST, PUT, DELETE `/api/restaurants/{rid}/categories[/{cid}]` | admin, owner (own) | menu categories |
 | POST, PUT, DELETE `/api/restaurants/{rid}/items[/{itemId}]` | admin, owner (own) | menu items |
 | PATCH `/api/restaurants/{rid}/items/{itemId}/availability` | admin, owner, staff (own) | sold out / back |
-| POST `/internal/menu-items/lookup` | SERVICE | current names and prices for an order |
+| POST `/internal/menu-items/lookup` | SERVICE | current names and prices for an order, plus `openNow`, `opensAt` |
+| PUT `/internal/users/{userId}/token-version` `{version}` | SERVICE | order-service: tokens of this user below `version` are revoked here |
+| GET `/api/admin/restaurant-audit?actorId=&action=&targetType=&targetId=&restaurantId=&from=&to=&page=&size=` | admin | restaurant and menu audit log (the gateway routes this one admin path here) |
 
 ### order-service
 | Method & path | Who | What |
@@ -55,7 +59,7 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 | GET `/api/auth/me` | any (also with a temporary password) | own profile; `mustChangePassword`, `lockedUntil` |
 | PATCH `/api/auth/me` `{fullName?, phone?}` | any | edit own name / phone (`""` removes the phone) |
 | POST `/api/auth/password` `{currentPassword?, newPassword}` | any (also with a temporary password) | new password → new `{token, user}`; other sessions end. `currentPassword` is not needed right after an admin reset |
-| POST `/api/orders` | customer | place order; prices from restaurant-service; 400 if the drop-off is over `MAX_DELIVERY_KM` from the restaurant |
+| POST `/api/orders` | customer | place order; prices from restaurant-service; 400 if the restaurant is closed or paused, or the drop-off is over `MAX_DELIVERY_KM` from it |
 | GET `/api/orders/my` | customer | own orders |
 | GET `/api/orders/{id}` | involved users, admin | one order with items and history |
 | POST `/api/orders/{id}/transitions` `{to, reason?}` | depends on step (see [life cycle](architecture.md#order-life-cycle)) | change status |

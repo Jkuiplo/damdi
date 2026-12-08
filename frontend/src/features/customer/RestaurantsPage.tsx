@@ -36,7 +36,8 @@ export function RestaurantsPage() {
         <EmptyState icon={<UtensilsCrossed />} title="Nothing found">Try another search.</EmptyState>
       )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {data?.map((r) => <RestaurantCard key={r.id} r={r} />)}
+        {/* open ones first; sort is stable, so the server's order stays within each group */}
+        {data && [...data].sort((a, b) => Number(b.openNow) - Number(a.openNow)).map((r) => <RestaurantCard key={r.id} r={r} />)}
       </div>
     </div>
   );

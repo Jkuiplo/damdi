@@ -38,6 +38,8 @@ location /api/auth         { proxy_pass $order_service; }
 location /api/orders       { proxy_pass $order_service; }
 location /api/analytics    { proxy_pass $order_service; }
 location /api/admin        { proxy_pass $order_service; }
+# the one admin path that restaurant-service answers (its own audit log); longest prefix wins
+location /api/admin/restaurant-audit { proxy_pass $restaurant_service; }
 
 location /api/couriers     { proxy_pass $courier_service; }
 location /api/deliveries   { proxy_pass $courier_service; }

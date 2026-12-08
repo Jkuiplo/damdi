@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useNavigate } from "react-router";
-import { BarChart3, Bike, ChefHat, CircleUserRound, LayoutDashboard, LogOut, Receipt, ScrollText, ShoppingBag, Store, Users, UtensilsCrossed } from "lucide-react";
+import { BarChart3, Bike, BookOpen, ChefHat, CircleUserRound, LayoutDashboard, ListX, LogOut, Receipt, ScrollText, ShoppingBag, Store, Users, UtensilsCrossed } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Role } from "../api/types";
 import { homeFor, useAuth } from "../auth/AuthContext";
@@ -18,8 +18,15 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/orders", label: "My orders", icon: <Receipt className="size-4" /> },
   ],
   COURIER: [{ to: "/courier", label: "Deliveries", icon: <Bike className="size-4" /> }],
-  RESTAURANT_STAFF: [{ to: "/kitchen", label: "Order queue", icon: <ChefHat className="size-4" /> }],
-  RESTAURANT_OWNER: [{ to: "/owner", label: "Analytics", icon: <BarChart3 className="size-4" /> }],
+  RESTAURANT_STAFF: [
+    { to: "/kitchen", label: "Order queue", icon: <ChefHat className="size-4" /> },
+    { to: "/kitchen/stop-list", label: "Stop list", icon: <ListX className="size-4" /> },
+  ],
+  RESTAURANT_OWNER: [
+    { to: "/owner", label: "Analytics", icon: <BarChart3 className="size-4" /> },
+    { to: "/owner/restaurant", label: "Restaurant", icon: <Store className="size-4" /> },
+    { to: "/owner/menu", label: "Menu", icon: <BookOpen className="size-4" /> },
+  ],
   ADMIN: [
     { to: "/admin", label: "Dashboard", icon: <LayoutDashboard className="size-4" /> },
     { to: "/admin/orders", label: "Orders", icon: <Receipt className="size-4" /> },

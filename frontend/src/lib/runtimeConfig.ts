@@ -11,6 +11,8 @@ export interface RuntimeConfig {
   city: string;
   /** max straight-line km from restaurant to drop-off; the server enforces the same value */
   maxDeliveryKm: number;
+  /** the city's IANA time zone: opening hours are shown in it, wherever the browser is */
+  timezone: string;
 }
 
 const defaults: RuntimeConfig = {
@@ -21,6 +23,7 @@ const defaults: RuntimeConfig = {
   mapZoom: 12,
   city: "Astana",
   maxDeliveryKm: 15,
+  timezone: "Asia/Almaty",
 };
 
 let current: RuntimeConfig = defaults;

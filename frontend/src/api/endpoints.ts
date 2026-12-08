@@ -1,8 +1,8 @@
 // One function per backend endpoint. The comment says which service answers.
 import { api } from "./client";
 import type {
-  Address, Analytics, AuditEntry, AuthResponse, Courier, Menu, Order, OrderStatus, Page, Photo, Restaurant, Route, Role, Tracking,
-  UploadUrl, User,
+  Address, Analytics, AuditEntry, AuthResponse, Courier, Menu, MenuItem, OpeningHours, Order, OrderStatus, Page, Photo,
+  Restaurant, RestaurantAuditEntry, Route, Role, Tracking, UploadUrl, User,
 } from "./types";
 
 // ---- auth (order-service) ----
@@ -15,12 +15,43 @@ export const register = (body: { email: string; password: string; fullName: stri
 export const listRestaurants = (q = "", includeInactive = false) =>
   api<Restaurant[]>(`/api/restaurants?q=${encodeURIComponent(q)}&includeInactive=${includeInactive}`);
 export const getMenu = (id: string) => api<Menu>(`/api/restaurants/${id}/menu`);
-export const createRestaurant = (body: Partial<Restaurant>) =>
+export type RestaurantDetails = {
+  name: string; cuisine: string; address: string; lat: number; lng: number;
+  description?: string; phone?: string; avgPrepMinutes?: number;
+};
+export const createRestaurant = (body: RestaurantDetails) =>
   api<Restaurant>("/api/restaurants", { method: "POST", json: body });
 export const setRestaurantActive = (id: string, active: boolean) =>
   api<Restaurant>(`/api/restaurants/${id}/active`, { method: "PATCH", json: { active } });
 
 // ---- orders (order-service) ----
+/** Details. Optional fields: undefined = unchanged, "" = cleared. */
+export const updateRestaurant = (id: string, body: RestaurantDetails) =>
+  api<Restaurant>(`/api/restaurants/${id}`, { method: "PUT", json: body });
+export const setAcceptingOrders = (id: string, acceptingOrders: boolean) =>
+  api<Restaurant>(`/api/restaurants/${id}/accepting-orders`, { method: "PATCH", json: { acceptingOrders } });
+export const setOpeningHours = (id: string, days: OpeningHours[]) =>
+  api<Restaurant>(`/api/restaurants/${id}/opening-hours`, { method: "PUT", json: { days } });
+
+export type CategoryBody = { name: string; position: number };
+export const createCategory = (rid: string, body: CategoryBody) =>
+  api<unknown>(`/api/restaurants/${rid}/categories`, { method: "POST", json: body });
+export const updateCategory = (rid: string, id: string, body: CategoryBody) =>
+  api<unknown>(`/api/restaurants/${rid}/categories/${id}`, { method: "PUT", json: body });
+export const deleteCategory = (rid: string, id: string) =>
+  api<unknown>(`/api/restaurants/${rid}/categories/${id}`, { method: "DELETE" });
+
+export type ItemBody = { categoryId: string; name: string; description: string | null; priceMinor: number;
+  imageUrl: string | null; available?: boolean };
+export const createItem = (rid: string, body: ItemBody) =>
+  api<MenuItem>(`/api/restaurants/${rid}/items`, { method: "POST", json: body });
+export const updateItem = (rid: string, id: string, body: ItemBody) =>
+  api<MenuItem>(`/api/restaurants/${rid}/items/${id}`, { method: "PUT", json: body });
+export const deleteItem = (rid: string, id: string) =>
+  api<unknown>(`/api/restaurants/${rid}/items/${id}`, { method: "DELETE" });
+export const setItemAvailable = (rid: string, id: string, available: boolean) =>
+  api<MenuItem>(`/api/restaurants/${rid}/items/${id}/availability`, { method: "PATCH", json: { available } });
+
 export const createOrder = (body: {
   restaurantId: string;
   items: { menuItemId: string; quantity: number }[];
@@ -60,12 +91,17 @@ export const updateUser = (id: string, body: { enabled?: boolean; fullName?: str
   api<User>(`/api/admin/users/${id}`, { method: "PATCH", json: body });
 export const resetUserPassword = (id: string) =>
   api<{ temporaryPassword: string }>(`/api/admin/users/${id}/reset-password`, { method: "POST" });
-export const listAudit = (q: { action?: string; targetType?: string; targetId?: string; actorId?: string;
-                               from?: string; to?: string; page?: number }) => {
+type AuditQuery = { action?: string; targetType?: string; targetId?: string; actorId?: string; restaurantId?: string;
+                   from?: string; to?: string; page?: number };
+const auditParams = (q: AuditQuery) => {
   const params = new URLSearchParams();
   Object.entries(q).forEach(([k, v]) => { if (v !== undefined && v !== "") params.set(k, String(v)); });
-  return api<Page<AuditEntry>>(`/api/admin/audit?${params}`);
+  return params;
 };
+export const listAudit = (q: AuditQuery) => api<Page<AuditEntry>>(`/api/admin/audit?${auditParams(q)}`);
+/** restaurant-service: restaurants and menus (the gateway routes this one admin path there) */
+export const listRestaurantAudit = (q: AuditQuery) =>
+  api<Page<RestaurantAuditEntry>>(`/api/admin/restaurant-audit?${auditParams(q)}`);
 
 // ---- own account (order-service) ----
 export const updateMe = (body: { fullName?: string; phone?: string }) =>

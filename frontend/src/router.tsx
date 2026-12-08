@@ -11,9 +11,13 @@ import { OrderTrackingPage } from "./features/customer/OrderTrackingPage";
 import { CourierPage } from "./features/courier/CourierPage";
 import { KitchenPage } from "./features/restaurant/KitchenPage";
 import { OwnerPage } from "./features/owner/OwnerPage";
+import { OwnerRestaurantPage } from "./features/owner/OwnerRestaurantPage";
+import { OwnerMenuPage } from "./features/owner/OwnerMenuPage";
+import { StopListPage } from "./features/restaurant/StopListPage";
 import { AdminDashboard } from "./features/admin/AdminDashboard";
 import { AdminOrdersPage } from "./features/admin/AdminOrdersPage";
 import { AdminRestaurantsPage } from "./features/admin/AdminRestaurantsPage";
+import { AdminRestaurantPage } from "./features/admin/AdminRestaurantPage";
 import { AdminCouriersPage } from "./features/admin/AdminCouriersPage";
 import { AdminUsersPage } from "./features/admin/AdminUsersPage";
 import { AdminAuditPage } from "./features/admin/AdminAuditPage";
@@ -53,14 +57,28 @@ export const router = createBrowserRouter([
                 ],
               },
               { element: <RequireRole roles={["COURIER"]} />, children: [{ path: "/courier", element: <CourierPage /> }] },
-              { element: <RequireRole roles={["RESTAURANT_STAFF"]} />, children: [{ path: "/kitchen", element: <KitchenPage /> }] },
-              { element: <RequireRole roles={["RESTAURANT_OWNER"]} />, children: [{ path: "/owner", element: <OwnerPage /> }] },
+              {
+                element: <RequireRole roles={["RESTAURANT_STAFF"]} />,
+                children: [
+                  { path: "/kitchen", element: <KitchenPage /> },
+                  { path: "/kitchen/stop-list", element: <StopListPage /> },
+                ],
+              },
+              {
+                element: <RequireRole roles={["RESTAURANT_OWNER"]} />,
+                children: [
+                  { path: "/owner", element: <OwnerPage /> },
+                  { path: "/owner/restaurant", element: <OwnerRestaurantPage /> },
+                  { path: "/owner/menu", element: <OwnerMenuPage /> },
+                ],
+              },
               {
                 element: <RequireRole roles={["ADMIN"]} />,
                 children: [
                   { path: "/admin", element: <AdminDashboard /> },
                   { path: "/admin/orders", element: <AdminOrdersPage /> },
                   { path: "/admin/restaurants", element: <AdminRestaurantsPage /> },
+                  { path: "/admin/restaurants/:id", element: <AdminRestaurantPage /> },
                   { path: "/admin/couriers", element: <AdminCouriersPage /> },
                   { path: "/admin/users", element: <AdminUsersPage /> },
                   { path: "/admin/audit", element: <AdminAuditPage /> },

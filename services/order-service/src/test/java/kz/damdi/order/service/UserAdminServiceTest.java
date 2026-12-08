@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -35,6 +36,7 @@ class UserAdminServiceTest {
 
     UserRepository users = mock(UserRepository.class);
     CourierClient courierClient = mock(CourierClient.class);
+    TokenRevocations revocations = mock(TokenRevocations.class);
     AuditService audit = mock(AuditService.class);
     PasswordEncoder encoder = new BCryptPasswordEncoder(4);
     UserAdminService service;
@@ -43,7 +45,7 @@ class UserAdminServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new UserAdminService(users, encoder, courierClient, audit, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new UserAdminService(users, encoder, courierClient, revocations, audit, Clock.fixed(NOW, ZoneOffset.UTC));
         courier = new User("c@damdi.kz", encoder.encode("demo1234"), "Timur", Roles.COURIER, NOW);
         courier.setCourierId(UUID.randomUUID());
         when(users.findById(courier.getId())).thenReturn(Optional.of(courier));
@@ -88,6 +90,29 @@ class UserAdminServiceTest {
         when(users.findById(me.getId())).thenReturn(Optional.of(me));
         CurrentUser self = new CurrentUser(me.getId().toString(), Roles.ADMIN, null, null);
         assertThatThrownBy(() -> service.update(me.getId(), enabled(false), self)).hasMessageContaining("own account");
+    }
+
+    @Test
+    void blockingAndResettingTellRestaurantServiceToo() {
+        service.update(courier.getId(), enabled(false), admin);
+        verify(revocations).pushToOtherServices(courier);     // TokenRevocations decides by role
+        service.update(courier.getId(), enabled(true), admin);
+        verify(revocations).pushToOtherServices(courier);     // unblocking revokes nothing: still once
+        service.resetPassword(courier.getId(), admin);
+        verify(revocations, times(2)).pushToOtherServices(courier);
+    }
+
+    @Test
+    void movingStaffToAnotherRestaurantEndsTheirSessions() {
+        User staff = new User("s@damdi.kz", encoder.encode("demo1234"), "Daniyar", Roles.RESTAURANT_STAFF, NOW);
+        staff.setRestaurantId(UUID.randomUUID());
+        when(users.findById(staff.getId())).thenReturn(Optional.of(staff));
+        UUID other = UUID.randomUUID();
+        int before = staff.getTokenVersion();
+        service.update(staff.getId(), new UpdateUserRequest(null, null, null, other), admin);
+        assertThat(staff.getRestaurantId()).isEqualTo(other);
+        assertThat(staff.getTokenVersion()).isEqualTo(before + 1);  // old tokens still name the old restaurant
+        verify(revocations).pushToOtherServices(staff);
     }
 
     @Test

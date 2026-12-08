@@ -94,17 +94,25 @@ All calls have connect/read timeouts and forward the `X-Request-Id`.
 
 ### Accounts: block, password change, temporary passwords, lockout
 - **Token version.** `users.token_version` goes up when a user is blocked, changes their
-  password, or gets a password reset. Tokens carry the version they were issued with (`ver`).
+  password, gets a password reset, or (staff, owner) is moved to another restaurant: tokens
+  carry the restaurant, so the old ones must go. Tokens carry the version they were issued with (`ver`).
   order-service's `TokenVersionValidator` checks it, and `enabled`, on every request (one
   primary-key lookup), so in order-service the old tokens stop working **at once**. Tokens
   from before this existed have no `ver` and count as 0, so nobody was logged out by the upgrade.
-- **What the other two services do.** They have no users table, so they cannot check the
-  version. To close the gap where it matters, blocking a courier also deactivates the courier
-  profile (internal call), so they cannot take orders or send positions. Remaining gap, on
-  purpose: a blocked owner or staff member can still edit the menu or toggle stop-list items
-  in restaurant-service until their token expires (at most `JWT_TTL`, 2 h). Closing it fully
-  needs shorter tokens + refresh tokens, or a shared revocation list: more moving parts than
-  this risk is worth now.
+- **restaurant-service** keeps a tiny copy: `user_token_versions (user_id, version)`, only for
+  users whose version went up and only for the roles that can change something there (admin,
+  owner, staff). order-service pushes it in the same request as the change
+  (`PUT /internal/users/{id}/token-version`, `TokenRevocations`), after flushing its own write;
+  restaurant-service refuses tokens whose `ver` is lower (`TokenVersionValidator`, one
+  primary-key lookup). `GREATEST` on the stored value: a repeated or late call can never bring
+  old tokens back. If restaurant-service does not answer, the block / password change fails
+  with 503 and is rolled back, instead of half-applying (same rule as the courier sync). For
+  `changePassword`, which keeps a counted wrong password on other errors (`noRollbackFor`),
+  `rollbackFor = ServiceUnavailableException` makes this one error roll back.
+- **courier-service** has nothing to check: blocking a courier deactivates the courier profile
+  (internal call), so they cannot take orders or send positions; customers and couriers have
+  no write access in restaurant-service. Since phase 2 a blocked user's old token stops
+  working **everywhere at once**.
 - **Temporary password.** An admin reset sets a random 12-character password (no 0/O/1/l/I),
   shown once, stored only as BCrypt, never logged. Logging in with it gives a token with
   `pwdChange: true`. Every service turns that claim into an extra authority, and the
@@ -133,7 +141,47 @@ about what (`target_type` USER/ORDER + `target_id`), when, and `details` (JSONB)
   own profile edits and password changes, automatic locks, order cancellations (anyone) and
   admin status overrides. Normal kitchen/courier steps are not: they are already in
   `order_status_history` and would drown the log.
-- Restaurant-service changes (menus, restaurants) join in phase 2.
+- **restaurant-service has its own `audit_log`** (same columns plus `restaurant_id`, same
+  trigger, same transaction rule) for restaurants and menus: created/edited (field names),
+  activated/deactivated, paused/resumed, opening hours (before → after), categories, dishes
+  (with their name, and old → new price on a price change), sold out / back in stock.
+  Why not send the entries to order-service: either an entry is lost when order-service is
+  down, or menu editing stops when it is down. Two logs, one admin page with a
+  *Accounts & orders / Restaurants & menus* switch; actor names come from the users list.
+
+## Restaurants: open or closed?
+Three separate switches, each with one owner, so "why can't I order?" always has one answer:
+
+| Field | Set by | Meaning |
+|---|---|---|
+| `active` | admin | on the platform at all; inactive restaurants are hidden from customers |
+| `acceptingOrders` | owner, admin | the pause button: closed right now (kitchen overloaded, holiday) |
+| `openingHours` | owner, admin | one time range per weekday, `opening_hours` table; a missing day = closed |
+
+`openNow = active AND acceptingOrders AND within today's hours`, computed by restaurant-service
+(`OpenStatus`, `WeeklySchedule`) in the city's time zone (`PLATFORM_TIMEZONE`). Every
+restaurant response carries `openNow` and `opensAt` (the next opening when closed by the
+hours). The lookup that order-service makes for every new order carries them too, so the
+**server refuses orders** when closed ("Tandyr & Co is closed now. It opens at 10:00."); the
+app's greyed-out cards and disabled buttons are only a convenience.
+
+- A period that ends at or before it starts runs **past midnight**: Friday 18:00–02:00 is open
+  until Saturday 02:00. 00:00–00:00 is the whole day.
+- **No hours at all = always open.** Existing restaurants kept working after the upgrade, and
+  the editor refuses a week with no open day (that would silently mean "always open"); to
+  close for a while, the owner uses the pause.
+- One range per day (no lunch break): enough for the MVP; a second range would be a second row
+  per day.
+
+### Menu changes and past orders
+An order stores the **name and price of every line** when it is placed (`order_items`), and
+analytics read only those. So editing a price, renaming or deleting a dish never changes a
+placed order or past revenue (tested in `OrderServiceTest` and `e2e/tests/restaurants.spec.ts`).
+That is why dishes can simply be deleted; a deleted dish still in someone's cart gives a clear
+error ("no longer on the menu").
+
+`PUT /api/restaurants/{id}`: optional fields that are **missing keep their value**, `""` clears
+them, so an older client that does not send `phone` cannot wipe it.
 
 ### Why auth lives in order-service
 The brief asks for exactly three services, so a separate identity service was not an option.
@@ -147,8 +195,8 @@ moved into its own service later without touching the other two. They only ever 
   private key only in the auth part, and services verifying through a public JWKS URL (a
   config change in Spring, not a rewrite).
 - **No refresh token, no server-side logout.** Tokens simply expire after 2 h. Blocking a
-  user or changing a password ends their tokens at once in order-service (token version), not
-  in the other two services; see *Accounts* above.
+  user or changing a password ends their tokens at once in order-service and restaurant-service
+  (token version); see *Accounts* above.
 - **Token in `localStorage`.** Simple and works the same for the future mobile app. The risk
   is XSS reading it. Mitigations: React escapes output, no third-party scripts, and the
   gateway sets `X-Content-Type-Options`. A cookie (HttpOnly + SameSite) would be the next
@@ -304,7 +352,9 @@ One React app for every role (`frontend/src/router.tsx`):
 | `/` | everyone | landing page with the restaurant list; signed-in users go to their own area |
 | `/login`, `/register` | guests | after login: back to the page that needed it, else the role's home |
 | `/restaurants`, `/cart`, `/orders/...` | customer | |
-| `/kitchen` · `/owner` · `/courier` · `/admin/...` | staff · owner · courier · admin | |
+| `/kitchen`, `/kitchen/stop-list` | staff | order queue; sold out / back in stock |
+| `/owner`, `/owner/restaurant`, `/owner/menu` | owner | analytics; pause, details, hours; menu editor |
+| `/courier` · `/admin/...` | courier · admin | `/admin/restaurants/:id` = the owner's editors for any restaurant |
 | a protected URL while logged out | | → login, then back to that URL |
 | a URL of another role | | **403 page** naming the role it is for, with a link home |
 | unknown URL | | **404 page** |
@@ -357,6 +407,7 @@ restaurant-service data. The client never sends prices.
 | Through the gateway | `e2e/tests/authz.spec.ts` | the same A-vs-B cases with real tokens and seed data |
 | Main flow in browsers | `e2e/tests/order-flow.spec.ts` | customer orders → kitchen cooks → courier delivers with a photo → customer sees *Delivered* |
 | Accounts in browsers | `e2e/tests/accounts.spec.ts` | admin reset → *Set a new password*; block ends a live session; 5 wrong passwords lock; Account page |
+| Restaurants | `e2e/tests/restaurants.spec.ts` | a placed order keeps its price; owner edits menu, staff stop list, customer sees both; pause and hours refuse orders; other owner 403; blocked owner 401 in restaurant-service |
 | Smoke | `scripts/smoke-test.sh` | the whole API flow with curl, in ~5 s |
 
 The seed has every role twice (customer, customer2, staff/staff2, owner/owner2, courier…courier3)
