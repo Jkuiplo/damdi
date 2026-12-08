@@ -43,27 +43,27 @@ class RestaurantRoleMatrixTest {
 
     static Stream<RoleMatrix.Row> endpoints() {
         return Stream.of(
-            //                                                                    anon cust staff own cour admin svc
-            row("GET", "/api/restaurants",                                         "A    A    A     A   A    A     A"),
-            row("GET", R,                                                          "A    A    A     A   A    A     A"),
-            row("GET", R + "/menu",                                                "A    A    A     A   A    A     A"),
+            //                                                                    anon cust staff own cour admin svc temp
+            row("GET", "/api/restaurants",                                         "A    A    A     A   A    A     A  A"),
+            row("GET", R,                                                          "A    A    A     A   A    A     A  A"),
+            row("GET", R + "/menu",                                                "A    A    A     A   A    A     A  A"),
 
-            row("POST", "/api/restaurants", RESTAURANT,                            "U    F    F     F   F    A     F"),
-            row("PUT", R, RESTAURANT,                                              "U    F    F     A   F    A     F"),
-            row("PATCH", R + "/active", "{\"active\":false}",                      "U    F    F     F   F    A     F"),
+            row("POST", "/api/restaurants", RESTAURANT,                            "U    F    F     F   F    A     F  F"),
+            row("PUT", R, RESTAURANT,                                              "U    F    F     A   F    A     F  F"),
+            row("PATCH", R + "/active", "{\"active\":false}",                      "U    F    F     F   F    A     F  F"),
 
-            row("POST", R + "/categories", CATEGORY,                               "U    F    F     A   F    A     F"),
-            row("PUT", R + "/categories/" + ID, CATEGORY,                          "U    F    F     A   F    A     F"),
-            row("DELETE", R + "/categories/" + ID,                                 "U    F    F     A   F    A     F"),
-            row("POST", R + "/items", ITEM,                                        "U    F    F     A   F    A     F"),
-            row("PUT", R + "/items/" + ID, ITEM,                                   "U    F    F     A   F    A     F"),
-            row("DELETE", R + "/items/" + ID,                                      "U    F    F     A   F    A     F"),
+            row("POST", R + "/categories", CATEGORY,                               "U    F    F     A   F    A     F  F"),
+            row("PUT", R + "/categories/" + ID, CATEGORY,                          "U    F    F     A   F    A     F  F"),
+            row("DELETE", R + "/categories/" + ID,                                 "U    F    F     A   F    A     F  F"),
+            row("POST", R + "/items", ITEM,                                        "U    F    F     A   F    A     F  F"),
+            row("PUT", R + "/items/" + ID, ITEM,                                   "U    F    F     A   F    A     F  F"),
+            row("DELETE", R + "/items/" + ID,                                      "U    F    F     A   F    A     F  F"),
             // staff may mark an item sold out (stop-list), nothing else on the menu
-            row("PATCH", R + "/items/" + ID + "/availability", "{\"available\":false}", "U F    A     A   F    A     F"),
+            row("PATCH", R + "/items/" + ID + "/availability", "{\"available\":false}", "U F    A     A   F    A     F  F"),
 
             row("POST", "/internal/menu-items/lookup",
                 "{\"restaurantId\":\"" + RoleMatrix.RESTAURANT + "\",\"itemIds\":[\"" + ID + "\"]}",
-                                                                                   "U    F    F     F   F    F     A"));
+                                                                                   "U    F    F     F   F    F     A  F"));
     }
 
     @ParameterizedTest(name = "{0}")

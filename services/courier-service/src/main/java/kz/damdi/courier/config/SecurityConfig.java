@@ -1,5 +1,7 @@
 package kz.damdi.courier.config;
 
+import java.util.ArrayList;
+import java.util.List;
 import kz.damdi.courier.domain.Roles;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,6 +13,8 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
@@ -22,12 +26,20 @@ import org.springframework.security.web.access.intercept.RequestAuthorizationCon
 public class SecurityConfig {
 
     /**
+     * Given to tokens carrying "pwdChange": true, i.e. issued for a temporary password set by an
+     * admin. Such a token may only read /api/auth/me and set a new password (order-service).
+     */
+    public static final String PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED";
+
+    /**
      * Any logged-in user, but not a service token: those are minted only for the
      * /internal/** calls between our services and have no business on the public API.
+     * Also not a token for a temporary password (see PASSWORD_CHANGE_REQUIRED).
      */
     private static final AuthorizationManager<RequestAuthorizationContext> USER = AuthorizationManagers.allOf(
         AuthenticatedAuthorizationManager.authenticated(),
-        AuthorizationManagers.not(AuthorityAuthorizationManager.hasRole(Roles.SERVICE)));
+        AuthorizationManagers.not(AuthorityAuthorizationManager.hasRole(Roles.SERVICE)),
+        AuthorizationManagers.not(AuthorityAuthorizationManager.hasAuthority(PASSWORD_CHANGE_REQUIRED)));
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -49,7 +61,13 @@ public class SecurityConfig {
         roles.setAuthoritiesClaimName("role");
         roles.setAuthorityPrefix("ROLE_");
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
-        converter.setJwtGrantedAuthoritiesConverter(roles);
+        converter.setJwtGrantedAuthoritiesConverter(jwt -> {
+            List<GrantedAuthority> authorities = new ArrayList<>(roles.convert(jwt));
+            if (Boolean.TRUE.equals(jwt.getClaimAsBoolean("pwdChange"))) {
+                authorities.add(new SimpleGrantedAuthority(PASSWORD_CHANGE_REQUIRED));
+            }
+            return authorities;
+        });
         return converter;
     }
 }

@@ -34,6 +34,12 @@ call() {
 expect() {
   local want=$1; shift
   call "$@"
+  # The gateway allows ~30 logins a minute per IP; when other test runs used them up, wait like a
+  # client would. (An account lock is a different 429, "Too many wrong passwords", and is not retried.)
+  local tries=0
+  while [[ $STATUS == 429 && $want != 429 ]] && grep -q 'Too many login attempts' "$TMP/body" && (( tries++ < 30 )); do
+    sleep 3; call "$@"
+  done
   [[ $STATUS == "$want" ]] || fail "$1 $2: expected HTTP $want, got $STATUS: $(cat "$TMP/body")"
   cat "$TMP/body"
 }
@@ -128,5 +134,14 @@ expect 403 GET "/api/analytics/restaurants/11111111-0000-4000-8000-000000000002?
 expect 403 GET /api/admin/orders "$STAFF" >/dev/null && ok "admin API closed to staff (403)"
 HISTORY=$(expect 200 GET "/api/orders/$ORDER_ID" "$ADMIN" | jq -r '[.history[].to] | join(" -> ")')
 ok "audit trail: $HISTORY"
+
+step "8. Accounts and audit log"
+R=$(expect 403 POST /api/auth/login "" "{\"email\":\"blocked@damdi.kz\",\"password\":\"$PASSWORD\"}")
+check "blocked account -> 403 with a reason" '.detail | test("blocked")' "$R"
+R=$(expect 200 GET /api/auth/me "$CUSTOMER"); check "own profile readable" '.mustChangePassword == false' "$R"
+expect 400 POST /api/auth/password "$CUSTOMER" '{"newPassword":"new-password-1"}' >/dev/null \
+  && ok "password change without the current password -> 400"
+R=$(expect 200 GET "/api/admin/audit?targetType=USER&size=5" "$ADMIN"); check "admin reads the audit log" '.content | length > 0' "$R"
+expect 403 GET /api/admin/audit "$STAFF" >/dev/null && ok "audit log closed to staff (403)"
 
 printf '\n\033[32mAll %d checks passed.\033[0m Logs: grep %s across services.\n' "$pass" "$RUN_ID"

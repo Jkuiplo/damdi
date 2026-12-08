@@ -29,9 +29,12 @@ profile is `dev`. Delete everything including volumes: `docker compose down -v`.
 | courier@damdi.kz | Courier (Timur) | available/assigned orders, map, photo |
 | courier2@damdi.kz | Courier (Asel) | — |
 | courier3@damdi.kz | Courier (Yerlan) | used by the browser E2E test |
-| admin@damdi.kz | Admin | everything |
+| admin@damdi.kz | Admin | everything, incl. *Users* (edit, block, reset password) and *Audit log* |
+| blocked@damdi.kz | Customer, **blocked** | login says the account is blocked |
+| newstaff@damdi.kz | Staff (Tandyr & Co), **temporary password** | after login only *Set a new password* |
 
 Every role except admin exists twice (A and B), so tenant isolation can be tried by hand.
+Everyone can edit their name, phone and password under *Account* (their name, top right).
 The login page has one-click buttons for the first account of each role. The seed also contains 5 Astana restaurants
 with menus and ~30 days of past orders, so the charts are not empty. Seed data is loaded
 **only with the `dev` profile** (`SPRING_PROFILES_ACTIVE=dev`).
@@ -94,12 +97,12 @@ local HTTPS listener: `BASE_URL=https://localhost:8443` (curl must accept the ce
 ```
 | Suite | Tests | What |
 |---|---|---|
-| order-service | 134 | role matrix (every endpoint × every caller), who may see an order, status graph, cancel at every status × every caller |
+| order-service | 173 | role matrix (every endpoint × every caller, incl. temporary-password tokens), who may see an order, status graph, cancel at every status × every caller, login lock, password change/reset, block, token version, audit entries |
 | restaurant-service | 27 | role matrix, owner/staff only for their own restaurant |
-| courier-service | 46 | role matrix (the mobile app's endpoints), who may watch a delivery, claim/photo rules |
+| courier-service | 51 | role matrix (the mobile app's endpoints), who may watch a delivery, claim/photo rules, profile sync from order-service |
 | photo-verifier, frontend | 5, 6 | mock verifier, helpers |
-| `scripts/smoke-test.sh` | 29 checks | the whole flow through the gateway with curl |
-| `e2e/` (Playwright) | 8 | A-vs-B isolation through the gateway; the main flow in three browsers |
+| `scripts/smoke-test.sh` | 34 checks | the whole flow through the gateway with curl, plus blocked login and the audit log |
+| `e2e/` (Playwright) | 13 | A-vs-B isolation through the gateway; the main flow in three browsers; accounts: reset → set a new password, block, lockout, Account page |
 
 Single suites: `cd services/order-service && ./mvnw test`, `cd frontend && npm test`, and so on.
 
@@ -111,7 +114,8 @@ npx playwright test                       # or CHROMIUM_PATH=/usr/bin/chromium n
 npx playwright show-report                # after a failure: screenshots and a trace
 ```
 `BASE_URL` points it elsewhere (default `http://localhost:8080`). The tests leave the demo data
-usable (the API test cancels its order); `./scripts/reset-demo.sh` cleans up completely.
+usable (the API test cancels its order; the accounts test works on throwaway
+`e2e-*@test.damdi.kz` customers and blocks them at the end); `./scripts/reset-demo.sh` cleans up completely.
 
 ## Useful local URLs
 | URL | What |
@@ -143,6 +147,7 @@ The ones you are most likely to change:
 | `CITY_NAME`, `MAP_CENTER_LNG/LAT` | Astana | city shown in the UI, where maps open |
 | `GEOCODING_PROVIDER` | `nominatim` | address lookup for "use my location": `nominatim` or `2gis` |
 | `S3_PUBLIC_ENDPOINT` | empty | empty = photo URLs via the gateway; in the cloud the storage URL |
+| `LOGIN_MAX_FAILURES`, `LOGIN_LOCK_MINUTES` | `5`, `15` | wrong passwords in a row before an account is locked, and for how long |
 | `ANALYTICS_TIMEZONE` | `Asia/Almaty` | which "day" a chart bar means (the IANA zone for all of Kazakhstan, Astana included) |
 | `*_HOST_PORT` | 8080, 8443, 8101–8103, 5432, 9000, 9001 | host ports, if something else uses them |
 

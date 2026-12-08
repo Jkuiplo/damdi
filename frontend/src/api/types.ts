@@ -14,6 +14,10 @@ export interface User {
   courierId: string | null;
   enabled: boolean;
   createdAt: string;
+  /** After an admin password reset: the app shows only the "set a new password" screen. */
+  mustChangePassword: boolean;
+  /** Set while the account is locked after too many wrong passwords. */
+  lockedUntil: string | null;
 }
 
 export interface AuthResponse {
@@ -165,4 +169,21 @@ export interface Address {
   label: string | null; // short street address, null when the provider knows nothing
   full: string | null;
   provider: string;
+}
+
+export type AuditAction =
+  | "USER_CREATED" | "USER_UPDATED" | "USER_BLOCKED" | "USER_UNBLOCKED" | "PASSWORD_RESET"
+  | "PROFILE_UPDATED" | "PASSWORD_CHANGED" | "ACCOUNT_LOCKED" | "ORDER_CANCELLED" | "ORDER_FORCE_STATUS";
+
+export interface AuditEntry {
+  id: string;
+  at: string;
+  actorId: string | null;
+  actorName: string | null;
+  actorRole: string;               // a role, or SYSTEM
+  action: AuditAction;
+  targetType: "USER" | "ORDER";
+  targetId: string;
+  targetName: string | null;       // users only
+  details: Record<string, unknown>;
 }

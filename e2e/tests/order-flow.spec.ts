@@ -1,5 +1,5 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { fakeJpeg, HOME, LOGIN_ATTEMPTS, LOGIN_RETRY_MS, PASSWORD, shortId, sleep, TANDYR } from "./helpers";
+import { expect, test, type Page } from "@playwright/test";
+import { fakeJpeg, HOME, shortId, signIn, TANDYR } from "./helpers";
 
 /**
  * The main flow in real browsers, one per person, all at the same time:
@@ -52,25 +52,3 @@ test("customer orders, kitchen cooks, courier delivers", async ({ browser }) => 
   await expect(card(staff)).toHaveCount(0, { timeout: 20_000 });
   await courier.getByRole("button", { name: "Go offline" }).click();   // leave courier 3 as the seed has it
 });
-
-async function signIn(browser: Browser, email: string, opts: { geolocation?: { latitude: number; longitude: number } } = {}) {
-  const context = await browser.newContext({
-    geolocation: opts.geolocation,
-    permissions: opts.geolocation ? ["geolocation"] : [],
-  });
-  const page = await context.newPage();
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
-  for (let attempt = 1; ; attempt++) {   // same rate-limit handling as login() in helpers.ts
-    await page.getByRole("button", { name: "Log in" }).click();
-    const tooMany = page.getByText(/Too many login attempts/);
-    await expect(tooMany.or(page.getByRole("button", { name: "Log out" }))).toBeVisible();
-    if (!(await tooMany.isVisible()) || attempt >= LOGIN_ATTEMPTS) {
-      break;
-    }
-    await sleep(LOGIN_RETRY_MS);
-  }
-  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
-  return page;
-}

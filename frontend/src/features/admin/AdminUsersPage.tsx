@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createUser, listRestaurants, listUsers, updateUser } from "../../api/endpoints";
+import { createUser, listRestaurants, listUsers, resetUserPassword, updateUser } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
-import type { Role } from "../../api/types";
+import type { Role, User } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
-import { Button, Card, ErrorBox, Field, Input, PageHeader, Select, Spinner } from "../../components/ui";
+import { Button, Card, Dialog, ErrorBox, Field, Input, PageHeader, Select, Spinner } from "../../components/ui";
 import { dateTime } from "../../lib/format";
 
 const ROLES: Role[] = ["CUSTOMER", "RESTAURANT_STAFF", "RESTAURANT_OWNER", "COURIER", "ADMIN"];
@@ -15,12 +16,17 @@ export function AdminUsersPage() {
   const queryClient = useQueryClient();
   const [role, setRole] = useState("");
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<User | null>(null);
+  const [resetting, setResetting] = useState<User | null>(null);
   const users = useQuery({ queryKey: ["users", role], queryFn: () => listUsers(role || undefined) });
   const restaurants = useQuery({ queryKey: ["restaurants-all"], queryFn: () => listRestaurants("", true) });
   const restaurantName = (id: string | null) => restaurants.data?.find((r) => r.id === id)?.name;
-  const toggle = useMutation({
+  const block = useMutation({
     mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => updateUser(id, { enabled }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["users"] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      queryClient.invalidateQueries({ queryKey: ["couriers"] });   // a blocked courier goes inactive
+    },
   });
 
   return (
@@ -31,35 +37,152 @@ export function AdminUsersPage() {
         <option value="">All roles</option>
         {ROLES.map((r) => <option key={r} value={r}>{roleName(r)}</option>)}
       </Select>
-      {toggle.error && <ErrorBox>{errorMessage(toggle.error)}</ErrorBox>}
+      {block.error && <ErrorBox>{errorMessage(block.error)}</ErrorBox>}
       {users.isLoading && <Spinner />}
       <Card className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-sm">
+        <table className="w-full min-w-[820px] text-sm">
           <thead className="border-b border-line text-left text-xs text-ink-muted">
-            <tr>{["Name", "Email", "Role", "Restaurant", "Created", ""].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr>
+            <tr>{["Name", "Email", "Role", "Restaurant", "Status", "Created", ""].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr>
           </thead>
           <tbody className="divide-y divide-line">
             {users.data?.map((u) => (
-              <tr key={u.id} className={u.enabled ? "" : "opacity-50"}>
+              <tr key={u.id} aria-label={u.email} className={u.enabled ? "" : "bg-line/30"}>
                 <td className="px-4 py-3 font-semibold">{u.fullName}</td>
                 <td className="px-4 py-3 text-ink-muted">{u.email}</td>
                 <td className="px-4 py-3">{roleName(u.role)}</td>
                 <td className="px-4 py-3 text-ink-muted">{restaurantName(u.restaurantId) ?? "—"}</td>
-                <td className="px-4 py-3 text-ink-muted">{dateTime(u.createdAt)}</td>
-                <td className="px-4 py-3 text-right">
-                  {u.id !== me?.id && (
-                    <Button variant={u.enabled ? "danger" : "secondary"} className="py-1.5"
-                      onClick={() => toggle.mutate({ id: u.id, enabled: !u.enabled })}>
-                      {u.enabled ? "Disable" : "Enable"}
-                    </Button>
-                  )}
+                <td className="px-4 py-3"><UserStatus user={u} /></td>
+                <td className="whitespace-nowrap px-4 py-3 text-ink-muted">{dateTime(u.createdAt)}</td>
+                <td className="px-4 py-3">
+                  <div className="flex justify-end gap-1.5 whitespace-nowrap">
+                    <Link to={`/admin/audit?targetId=${u.id}`} className="rounded-lg px-2 py-1.5 text-xs font-semibold text-ink-muted hover:bg-primary-soft">
+                      History
+                    </Link>
+                    <Button variant="secondary" className="px-2.5 py-1.5 text-xs" onClick={() => setEditing(u)}>Edit</Button>
+                    {u.id !== me?.id && (
+                      <>
+                        <Button variant="secondary" className="px-2.5 py-1.5 text-xs" onClick={() => setResetting(u)}>Reset password</Button>
+                        <Button variant={u.enabled ? "danger" : "secondary"} className="px-2.5 py-1.5 text-xs"
+                          loading={block.isPending && block.variables?.id === u.id}
+                          onClick={() => block.mutate({ id: u.id, enabled: !u.enabled })}>
+                          {u.enabled ? "Block" : "Unblock"}
+                        </Button>
+                      </>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </Card>
+      {editing && <EditUser user={editing} onClose={() => setEditing(null)} />}
+      {resetting && <ResetPassword user={resetting} onClose={() => setResetting(null)} />}
     </div>
+  );
+}
+
+function UserStatus({ user }: { user: User }) {
+  const locked = user.lockedUntil && new Date(user.lockedUntil) > new Date();
+  const badges: [string, string, string?][] = [];
+  if (!user.enabled) badges.push(["Blocked", "bg-danger-soft text-danger"]);
+  if (locked) badges.push(["Locked", "bg-accent-soft", `Too many wrong passwords, until ${dateTime(user.lockedUntil!)}`]);
+  if (user.mustChangePassword) badges.push(["New password due", "bg-primary-soft", "Logged in with a temporary password"]);
+  if (badges.length === 0) return <span className="text-ink-muted">Active</span>;
+  return (
+    <span className="flex flex-wrap gap-1">
+      {badges.map(([text, cls, title]) => (
+        <span key={text} title={title} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${cls}`}>{text}</span>
+      ))}
+    </span>
+  );
+}
+
+function EditUser({ user, onClose }: { user: User; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const restaurants = useQuery({ queryKey: ["restaurants-all"], queryFn: () => listRestaurants("", true) });
+  const [fullName, setFullName] = useState(user.fullName);
+  const [phone, setPhone] = useState(user.phone ?? "");
+  const [restaurantId, setRestaurantId] = useState(user.restaurantId ?? "");
+  const hasRestaurant = user.role === "RESTAURANT_STAFF" || user.role === "RESTAURANT_OWNER";
+  const save = useMutation({
+    mutationFn: () => updateUser(user.id, {
+      fullName: fullName.trim(),
+      phone: phone.trim(),
+      restaurantId: hasRestaurant && restaurantId ? restaurantId : undefined,
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      queryClient.invalidateQueries({ queryKey: ["couriers"] });
+      onClose();
+    },
+  });
+  const submit = (e: FormEvent) => { e.preventDefault(); save.mutate(); };
+
+  return (
+    <Dialog title={`Edit ${user.email}`} onClose={onClose} busy={save.isPending}>
+      <form onSubmit={submit} className="space-y-4">
+        <Field label="Full name"><Input required maxLength={120} autoFocus value={fullName} onChange={(e) => setFullName(e.target.value)} /></Field>
+        <Field label="Phone" hint="Leave empty to remove it"><Input type="tel" maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
+        {hasRestaurant && (
+          <Field label="Restaurant">
+            <Select required value={restaurantId} onChange={(e) => setRestaurantId(e.target.value)}>
+              {restaurants.data?.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </Select>
+          </Field>
+        )}
+        {save.error && <ErrorBox>{errorMessage(save.error)}</ErrorBox>}
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose} disabled={save.isPending}>Cancel</Button>
+          <Button type="submit" loading={save.isPending}>Save</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** Asks first; then shows the temporary password once (it is not stored in plain text anywhere). */
+function ResetPassword({ user, onClose }: { user: User; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [copied, setCopied] = useState(false);
+  const reset = useMutation({
+    mutationFn: () => resetUserPassword(user.id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["users"] }),
+  });
+  const temporary = reset.data?.temporaryPassword;
+  const copy = async () => {
+    await navigator.clipboard?.writeText(temporary!);
+    setCopied(true);
+  };
+
+  return (
+    <Dialog title={temporary ? `Temporary password for ${user.fullName}` : `Reset the password of ${user.fullName}?`}
+      onClose={onClose} busy={reset.isPending}>
+      {!temporary ? (
+        <>
+          <p className="mb-4 text-sm text-ink-muted">
+            They get a temporary password and must choose a new one at the next login. They are logged out
+            everywhere now, and a login lock is lifted.
+          </p>
+          {reset.error && <ErrorBox>{errorMessage(reset.error)}</ErrorBox>}
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="secondary" onClick={onClose}>Cancel</Button>
+            <Button variant="danger" loading={reset.isPending} onClick={() => reset.mutate()}>Reset password</Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="mb-3 text-sm">Give it to them in person or by phone. <b>It is shown only once.</b></p>
+          <div className="flex items-center gap-2">
+            <code aria-label="Temporary password" className="flex-1 rounded-xl bg-primary-soft px-4 py-3 text-center font-mono text-lg tracking-wider">
+              {temporary}
+            </code>
+            <Button variant="secondary" onClick={copy}>{copied ? "Copied" : "Copy"}</Button>
+          </div>
+          <div className="mt-5 flex justify-end"><Button onClick={onClose}>Done</Button></div>
+        </>
+      )}
+    </Dialog>
   );
 }
 

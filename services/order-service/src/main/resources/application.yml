@@ -75,3 +75,6 @@ damdi:
     max-delivery-km: ${MAX_DELIVERY_KM:15}            # straight line, restaurant -> drop-off
   analytics:
     timezone: ${ANALYTICS_TIMEZONE:Asia/Almaty}       # what "a day" means in daily charts
+  accounts:
+    max-failed-logins: ${LOGIN_MAX_FAILURES:5}        # wrong passwords in a row before a lock
+    lock-duration: ${LOGIN_LOCK_MINUTES:15}m          # then the account is locked this long

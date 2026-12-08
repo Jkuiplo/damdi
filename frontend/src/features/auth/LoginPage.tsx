@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { login } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import { homeFor, useAuth } from "../../auth/AuthContext";
+import { SET_PASSWORD_PATH } from "../../auth/RequireRole";
 import { Button, Card, ErrorBox, Field, Input } from "../../components/ui";
 import { Logo } from "../../components/AppShell";
 
@@ -35,7 +36,8 @@ export function LoginPage() {
     try {
       const auth = await login(creds.email, creds.password);
       signIn(auth);
-      navigate(from ?? homeFor(auth.user.role), { replace: true });
+      // a temporary password from the admin: straight to "set a new password"
+      navigate(auth.user.mustChangePassword ? SET_PASSWORD_PATH : from ?? homeFor(auth.user.role), { replace: true });
     } catch (err) {
       setError(errorMessage(err));
     } finally {

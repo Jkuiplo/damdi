@@ -17,6 +17,25 @@ INSERT INTO users (id, email, password_hash, full_name, phone, role, restaurant_
  ('55555555-0000-4000-8000-000000000010', 'courier3@damdi.kz', '$2a$10$HV6bVgXfhIqLRrFwaCjjWeHrnJDw3yOaXRVqeAF7W04KRp3BlViTC', 'Yerlan Courier',   '+77010000010',  'COURIER',          NULL, '44444444-0000-4000-8000-000000000003')
 ON CONFLICT (id) DO NOTHING;
 
+-- Account states for trying phase 1 by hand (same password, demo1234):
+--   blocked@   is blocked: login says so (403) once the password is right.
+--   newstaff@  was given a "temporary password" by the admin: after login the app shows only
+--              the "set a new password" screen.
+INSERT INTO users (id, email, password_hash, full_name, phone, role, restaurant_id, courier_id,
+                   enabled, must_change_password, token_version) VALUES
+ ('55555555-0000-4000-8000-000000000011', 'blocked@damdi.kz',  '$2a$10$HV6bVgXfhIqLRrFwaCjjWeHrnJDw3yOaXRVqeAF7W04KRp3BlViTC', 'Blocked Customer', NULL, 'CUSTOMER',         NULL, NULL, FALSE, FALSE, 1),
+ ('55555555-0000-4000-8000-000000000012', 'newstaff@damdi.kz', '$2a$10$HV6bVgXfhIqLRrFwaCjjWeHrnJDw3yOaXRVqeAF7W04KRp3BlViTC', 'Aruzhan Staff',    NULL, 'RESTAURANT_STAFF', '11111111-0000-4000-8000-000000000001', NULL, TRUE, TRUE, 1)
+ON CONFLICT (id) DO NOTHING;
+
+-- What the admin did to them, so the audit log page is not empty. (Inserting is allowed;
+-- the table refuses UPDATE and DELETE.)
+INSERT INTO audit_log (id, at, actor_id, actor_role, action, target_type, target_id, details) VALUES
+ ('66666666-0000-4000-8000-000000000001', now() - interval '3 days',  '55555555-0000-4000-8000-000000000001', 'ADMIN', 'USER_CREATED',   'USER', '55555555-0000-4000-8000-000000000011', '{"role":"CUSTOMER"}'),
+ ('66666666-0000-4000-8000-000000000002', now() - interval '2 days',  '55555555-0000-4000-8000-000000000001', 'ADMIN', 'USER_BLOCKED',   'USER', '55555555-0000-4000-8000-000000000011', '{}'),
+ ('66666666-0000-4000-8000-000000000003', now() - interval '1 day',   '55555555-0000-4000-8000-000000000001', 'ADMIN', 'USER_CREATED',   'USER', '55555555-0000-4000-8000-000000000012', '{"role":"RESTAURANT_STAFF","restaurantId":"11111111-0000-4000-8000-000000000001"}'),
+ ('66666666-0000-4000-8000-000000000004', now() - interval '1 day' + interval '1 minute', '55555555-0000-4000-8000-000000000001', 'ADMIN', 'PASSWORD_RESET', 'USER', '55555555-0000-4000-8000-000000000012', '{}')
+ON CONFLICT (id) DO NOTHING;
+
 -- ---------------------------------------------------------------------------
 -- ~30 days of finished orders so the owner/admin charts are not empty.
 -- Generated deterministically: ids are md5 hashes of a counter, so re-running

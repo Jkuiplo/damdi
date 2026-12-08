@@ -1,5 +1,5 @@
 // Small design-system building blocks. Everything else is composed from these.
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import { cloneElement, isValidElement, useEffect, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { LoaderCircle } from "lucide-react";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "accent";
@@ -38,13 +38,23 @@ export function Card({ className = "", label, children }: { className?: string; 
     : <div className={cls}>{children}</div>;
 }
 
+/**
+ * A labelled form control. The hint is linked with aria-describedby, so screen readers read it
+ * as a description; the field's name stays just the label.
+ */
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+  const hintId = useId();
+  const control = hint && isValidElement<{ "aria-describedby"?: string }>(children)
+    ? cloneElement(children, { "aria-describedby": hintId })
+    : children;
   return (
-    <label className="block">
-      <span className="mb-1 block text-sm font-medium text-ink">{label}</span>
-      {children}
-      {hint && <span className="mt-1 block text-xs text-ink-muted">{hint}</span>}
-    </label>
+    <div>
+      <label className="block">
+        <span className="mb-1 block text-sm font-medium text-ink">{label}</span>
+        {control}
+      </label>
+      {hint && <span id={hintId} className="mt-1 block text-xs text-ink-muted">{hint}</span>}
+    </div>
   );
 }
 
@@ -111,6 +121,27 @@ export function Monogram({ text, className = "" }: { text: string; className?: s
       } ${className}`}
     >
       {initials}
+    </div>
+  );
+}
+
+/** A modal box with a title. Escape or the backdrop closes it (unless busy). */
+export function Dialog({ title, onClose, children, busy = false }: {
+  title: string; onClose: () => void; children: ReactNode; busy?: boolean;
+}) {
+  const titleId = useId();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy) onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, busy]);
+  return (
+    <div className="fixed inset-0 z-30 flex items-end justify-center bg-ink/40 p-4 sm:items-center"
+      role="dialog" aria-modal aria-labelledby={titleId} onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+      <Card className="w-full max-w-md p-5">
+        <h2 id={titleId} className="mb-3 text-lg font-bold">{title}</h2>
+        {children}
+      </Card>
     </div>
   );
 }

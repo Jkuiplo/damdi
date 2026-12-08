@@ -25,6 +25,9 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 - **Tracing**: send `X-Request-Id` to choose the correlation id; it is echoed back.
 - `/internal/**`: service-to-service only (role `SERVICE`), never routed by the gateway.
   A `SERVICE` token is refused (403) on every `/api/**` endpoint.
+- **Tokens** carry `ver` (token version) and, after an admin password reset, `pwdChange: true`.
+  A `pwdChange` token is refused (403) everywhere except `GET /api/auth/me` and
+  `POST /api/auth/password`. Mobile clients: check `user.mustChangePassword` after login.
 - 403 vs 404: see [architecture.md](architecture.md#errors). Short version: 404 for a single
   order/delivery that is not yours, 403 for an endpoint or restaurant you may not use.
 
@@ -47,9 +50,11 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 ### order-service
 | Method & path | Who | What |
 |---|---|---|
-| POST `/api/auth/login` | public | email + password → `{token, user}` |
+| POST `/api/auth/login` | public | email + password → `{token, user}`; 401 wrong, 403 blocked, 429 locked (5 wrong in a row → 15 min) |
 | POST `/api/auth/register` | public | new customer account (+ token) |
-| GET `/api/auth/me` | any | own profile |
+| GET `/api/auth/me` | any (also with a temporary password) | own profile; `mustChangePassword`, `lockedUntil` |
+| PATCH `/api/auth/me` `{fullName?, phone?}` | any | edit own name / phone (`""` removes the phone) |
+| POST `/api/auth/password` `{currentPassword?, newPassword}` | any (also with a temporary password) | new password → new `{token, user}`; other sessions end. `currentPassword` is not needed right after an admin reset |
 | POST `/api/orders` | customer | place order; prices from restaurant-service; 400 if the drop-off is over `MAX_DELIVERY_KM` from the restaurant |
 | GET `/api/orders/my` | customer | own orders |
 | GET `/api/orders/{id}` | involved users, admin | one order with items and history |
@@ -62,7 +67,9 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 | GET `/api/admin/orders?status=&restaurantId=&page=&size=` | admin | all orders, paged |
 | GET `/api/admin/orders/active-counts` | admin | open orders per status |
 | POST `/api/admin/orders/{id}/force-status` `{status, reason}` | admin | override (audited) |
-| GET, POST `/api/admin/users`, PATCH `/api/admin/users/{id}` | admin | user management |
+| GET, POST `/api/admin/users`, PATCH `/api/admin/users/{id}` | admin | user management; PATCH `{enabled:false}` blocks (sessions end at once) |
+| POST `/api/admin/users/{id}/reset-password` | admin | → `{temporaryPassword}`, shown once; user must set a new one at next login |
+| GET `/api/admin/audit?actorId=&action=&targetType=&targetId=&from=&to=&page=&size=` | admin | audit log, newest first |
 | POST `/internal/orders/{id}/assign-courier` | SERVICE | courier claimed the order |
 | GET `/internal/orders/{id}` | SERVICE | read an order |
 | POST `/internal/orders/{id}/status` | SERVICE | DELIVERED after photo check |
@@ -82,6 +89,7 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 | GET `/api/routes?fromLat&fromLng&toLat&toLng` | any logged-in user | road route, distance, duration, `approximate` flag |
 | GET `/api/geocode/reverse?lat&lng` | any logged-in user | street address for a point (`label` null if unknown) |
 | POST `/internal/couriers` | SERVICE | courier profile for a new courier user |
+| PATCH `/internal/couriers/by-user/{userId}` `{name?, phone?, active?}` | SERVICE | order-service keeps name/phone in step; `active:false` when the user is blocked |
 | POST `/internal/photos/result` | SERVICE | verification result from the function |
 
 ## Example: place and follow an order with curl

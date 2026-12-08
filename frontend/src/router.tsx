@@ -1,5 +1,5 @@
 import { createBrowserRouter } from "react-router";
-import { RequireAuth, RequireRole } from "./auth/RequireRole";
+import { RequireAuth, RequireRole, SET_PASSWORD_PATH } from "./auth/RequireRole";
 import { AppShell } from "./components/AppShell";
 import { LoginPage } from "./features/auth/LoginPage";
 import { RegisterPage } from "./features/auth/RegisterPage";
@@ -16,6 +16,9 @@ import { AdminOrdersPage } from "./features/admin/AdminOrdersPage";
 import { AdminRestaurantsPage } from "./features/admin/AdminRestaurantsPage";
 import { AdminCouriersPage } from "./features/admin/AdminCouriersPage";
 import { AdminUsersPage } from "./features/admin/AdminUsersPage";
+import { AdminAuditPage } from "./features/admin/AdminAuditPage";
+import { AccountPage } from "./features/account/AccountPage";
+import { SetPasswordPage } from "./features/account/SetPasswordPage";
 
 import { LandingPage } from "./features/public/LandingPage";
 import { NotFoundPage, RouteErrorPage } from "./features/public/StatusPages";
@@ -23,6 +26,7 @@ import { NotFoundPage, RouteErrorPage } from "./features/public/StatusPages";
 // One SPA, role-based areas. Guards are for navigation only; the API enforces access.
 //   public:     /  /login  /register
 //   signed in:  everything inside AppShell; wrong role -> 403 page, unknown URL -> 404 page
+//   temporary password (admin reset): only /set-password, without the app's navigation
 export const router = createBrowserRouter([
   {
     errorElement: <RouteErrorPage />, // a crash in any page shows an error page, not a blank screen
@@ -33,9 +37,11 @@ export const router = createBrowserRouter([
       {
         element: <RequireAuth />,
         children: [
+          { path: SET_PASSWORD_PATH, element: <SetPasswordPage /> },
           {
             element: <AppShell />,
             children: [
+              { path: "/account", element: <AccountPage /> },   // every role
               {
                 element: <RequireRole roles={["CUSTOMER"]} />,
                 children: [
@@ -57,6 +63,7 @@ export const router = createBrowserRouter([
                   { path: "/admin/restaurants", element: <AdminRestaurantsPage /> },
                   { path: "/admin/couriers", element: <AdminCouriersPage /> },
                   { path: "/admin/users", element: <AdminUsersPage /> },
+                  { path: "/admin/audit", element: <AdminAuditPage /> },
                 ],
               },
             ],

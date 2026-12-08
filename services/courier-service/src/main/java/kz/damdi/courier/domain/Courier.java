@@ -52,6 +52,8 @@ public class Courier {
     public boolean isAvailable() { return available; }
     public Instant getCreatedAt() { return createdAt; }
 
+    public void setName(String name) { this.name = name; }
+    public void setPhone(String phone) { this.phone = phone; }
     public void setActive(boolean active) { this.active = active; }
     public void setAvailable(boolean available) { this.available = available; }
 }

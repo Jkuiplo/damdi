@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -15,6 +16,8 @@ import kz.damdi.order.api.ApiException;
 import kz.damdi.order.api.dto.CreateOrderRequest;
 import kz.damdi.order.api.dto.OrderDto;
 import kz.damdi.order.api.dto.PageDto;
+import kz.damdi.order.audit.AuditAction;
+import kz.damdi.order.audit.AuditService;
 import kz.damdi.order.client.RestaurantClient;
 import kz.damdi.order.config.CurrentUser;
 import kz.damdi.order.config.DamdiProperties;
@@ -49,11 +52,14 @@ public class OrderService {
     private final OrderRepository orders;
     private final RestaurantClient restaurantClient;
     private final DamdiProperties props;
+    private final AuditService audit;
     private final Clock clock;
 
-    public OrderService(OrderRepository orders, RestaurantClient restaurantClient, DamdiProperties props, Clock clock) {
+    public OrderService(OrderRepository orders, RestaurantClient restaurantClient, AuditService audit,
+                        DamdiProperties props, Clock clock) {
         this.orders = orders;
         this.restaurantClient = restaurantClient;
+        this.audit = audit;
         this.props = props;
         this.clock = clock;
     }
@@ -128,6 +134,9 @@ public class OrderService {
         OrderStatus from = order.getStatus();
         order.transition(to, user.toActor(), reason, now());
         log.info("Order status changed orderId={} from={} to={} byRole={}", id, from, to, user.role());
+        if (to == OrderStatus.CANCELLED) {   // the normal steps are in the order history only
+            audit.record(user, AuditAction.ORDER_CANCELLED, AuditService.ORDER, id, statusDetails(from, to, reason));
+        }
         return OrderDto.forViewer(order, user.role());
     }
 
@@ -192,7 +201,18 @@ public class OrderService {
         order.force(to, admin.toActor(), reason, now());
         // WARN: not an error, but an override worth noticing in the logs.
         log.warn("Order status forced by admin orderId={} from={} to={}", id, from, to);
+        audit.record(admin, AuditAction.ORDER_FORCE_STATUS, AuditService.ORDER, id, statusDetails(from, to, reason));
         return OrderDto.from(order);
+    }
+
+    private static Map<String, Object> statusDetails(OrderStatus from, OrderStatus to, String reason) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("from", from);
+        details.put("to", to);
+        if (reason != null && !reason.isBlank()) {
+            details.put("reason", reason);
+        }
+        return details;
     }
 
     // ---- helpers ----

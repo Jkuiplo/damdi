@@ -41,4 +41,24 @@ public class CourierClient {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Courier service is temporarily unavailable");
         }
     }
+
+    public record SyncCourierRequest(String name, String phone, Boolean active) {
+    }
+
+    /**
+     * Keeps courier-service's copy (name/phone shown while tracking) in step with the login, and
+     * deactivates the courier when the user is blocked. Null fields are not changed. Called inside
+     * our transaction: if it fails, our change is rolled back too (503), so both stay the same.
+     */
+    public void sync(UUID userId, String name, String phone, Boolean active) {
+        try {
+            http.patch().uri("/internal/couriers/by-user/{userId}", userId)
+                .body(new SyncCourierRequest(name, phone, active))
+                .retrieve()
+                .toBodilessEntity();
+        } catch (RestClientException e) {
+            log.error("courier-service call failed: {}", e.getMessage());
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Courier service is temporarily unavailable");
+        }
+    }
 }
