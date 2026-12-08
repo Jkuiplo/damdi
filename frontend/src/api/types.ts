@@ -160,3 +160,9 @@ export interface Analytics {
   topItems: { menuItemId: string; name: string; quantity: number; revenueMinor: number }[];
   restaurants: { restaurantId: string; name: string; orders: number; revenueMinor: number }[];
 }
+
+export interface Address {
+  label: string | null; // short street address, null when the provider knows nothing
+  full: string | null;
+  provider: string;
+}

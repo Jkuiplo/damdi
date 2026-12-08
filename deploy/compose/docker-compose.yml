@@ -102,6 +102,7 @@ services:
       COURIER_SERVICE_URL: http://courier-service:8080
       DELIVERY_FEE_MINOR: ${DELIVERY_FEE_MINOR:-50000}
       ANALYTICS_TIMEZONE: ${ANALYTICS_TIMEZONE:-Asia/Almaty}
+      MAX_DELIVERY_KM: ${MAX_DELIVERY_KM:-15}
     depends_on:
       postgres:
         condition: service_healthy
@@ -134,6 +135,7 @@ services:
       ROUTING_PROVIDER: ${ROUTING_PROVIDER:-osrm}
       OSRM_URL: ${OSRM_URL:-https://router.project-osrm.org}
       TWOGIS_API_KEY: ${TWOGIS_API_KEY:-}
+      GEOCODING_PROVIDER: ${GEOCODING_PROVIDER:-nominatim}
     depends_on:
       postgres:
         condition: service_healthy
@@ -146,6 +148,8 @@ services:
       start_period: 60s
       retries: 6
     restart: on-failure
+
+    
 
   photo-verifier:
     build: ../../functions/photo-verifier
@@ -175,16 +179,18 @@ services:
       MAP_PROVIDER: ${MAP_PROVIDER:-osm}
       MAP_TILE_URL: ${MAP_TILE_URL:-https://tile.openstreetmap.org/{z}/{x}/{y}.png}
       MAP_ATTRIBUTION: ${MAP_ATTRIBUTION:-© OpenStreetMap contributors}
-      MAP_CENTER_LNG: ${MAP_CENTER_LNG:-76.9286}
-      MAP_CENTER_LAT: ${MAP_CENTER_LAT:-43.2389}
+      MAP_CENTER_LNG: ${MAP_CENTER_LNG:-71.4300}
+      MAP_CENTER_LAT: ${MAP_CENTER_LAT:-51.1450}
       MAP_ZOOM: ${MAP_ZOOM:-12}
+      CITY_NAME: ${CITY_NAME:-Astana}
+      MAX_DELIVERY_KM: ${MAX_DELIVERY_KM:-15}     # same value the order-service enforces
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
       interval: 10s
       timeout: 3s
       retries: 6
 
-  # The single entry point: open http://localhost:${GATEWAY_HOST_PORT:-8088}
+  # The single entry point: open http://localhost:${GATEWAY_HOST_PORT:-8080}
   gateway:
     image: ${GATEWAY_IMAGE:-nginxinc/nginx-unprivileged:1.29-alpine}
     environment:
@@ -192,15 +198,20 @@ services:
       ORDER_SERVICE_URL: http://order-service:8080
       COURIER_SERVICE_URL: http://courier-service:8080
       FRONTEND_URL: http://frontend:8080
+      S3_INTERNAL_HOST: minio:9000
+      S3_BUCKET_RAW: ${S3_BUCKET_RAW}
     volumes:
       - ./gateway/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./gateway/routes.inc.template:/etc/nginx/templates/routes.inc.template:ro
+      - ./certs:/etc/nginx/https:ro        # empty unless scripts/dev-https.sh was run
     depends_on:
       - frontend
       - restaurant-service
       - order-service
       - courier-service
     ports:
-      - "${GATEWAY_HOST_PORT:-8088}:8080"
+      - "${GATEWAY_HOST_PORT:-8080}:8080"
+      - "${GATEWAY_HTTPS_HOST_PORT:-8443}:8443"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
       interval: 10s

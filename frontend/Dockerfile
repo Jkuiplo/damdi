@@ -10,11 +10,13 @@ RUN npm run build
 FROM nginxinc/nginx-unprivileged:1.29-alpine
 COPY --from=build /src/dist /usr/share/nginx/html
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
-# Defaults: OpenStreetMap tiles, Almaty. Override with env vars, no rebuild needed.
+# Defaults: OpenStreetMap tiles, Astana. Override with env vars, no rebuild needed.
 ENV MAP_PROVIDER=osm \
     MAP_TILE_URL="https://tile.openstreetmap.org/{z}/{x}/{y}.png" \
     MAP_ATTRIBUTION="© OpenStreetMap contributors" \
-    MAP_CENTER_LNG=76.9286 \
-    MAP_CENTER_LAT=43.2389 \
-    MAP_ZOOM=12
+    MAP_CENTER_LNG=71.4300 \
+    MAP_CENTER_LAT=51.1450 \
+    MAP_ZOOM=12 \
+    CITY_NAME=Astana \
+    MAX_DELIVERY_KM=15
 EXPOSE 8080

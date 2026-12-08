@@ -1,6 +1,5 @@
-import { createBrowserRouter, Navigate } from "react-router";
-import { homeFor, useAuth } from "./auth/AuthContext";
-import { RequireRole } from "./auth/RequireRole";
+import { createBrowserRouter } from "react-router";
+import { RequireAuth, RequireRole } from "./auth/RequireRole";
 import { AppShell } from "./components/AppShell";
 import { LoginPage } from "./features/auth/LoginPage";
 import { RegisterPage } from "./features/auth/RegisterPage";
@@ -18,43 +17,53 @@ import { AdminRestaurantsPage } from "./features/admin/AdminRestaurantsPage";
 import { AdminCouriersPage } from "./features/admin/AdminCouriersPage";
 import { AdminUsersPage } from "./features/admin/AdminUsersPage";
 
-function Home() {
-  const { user } = useAuth();
-  return <Navigate to={user ? homeFor(user.role) : "/login"} replace />;
-}
+import { LandingPage } from "./features/public/LandingPage";
+import { NotFoundPage, RouteErrorPage } from "./features/public/StatusPages";
 
 // One SPA, role-based areas. Guards are for navigation only; the API enforces access.
+//   public:     /  /login  /register
+//   signed in:  everything inside AppShell; wrong role -> 403 page, unknown URL -> 404 page
 export const router = createBrowserRouter([
-  { path: "/login", element: <LoginPage /> },
-  { path: "/register", element: <RegisterPage /> },
   {
-    element: <AppShell />,
+    errorElement: <RouteErrorPage />, // a crash in any page shows an error page, not a blank screen
     children: [
-      { path: "/", element: <Home /> },
+      { path: "/", element: <LandingPage /> },
+      { path: "/login", element: <LoginPage /> },
+      { path: "/register", element: <RegisterPage /> },
       {
-        element: <RequireRole roles={["CUSTOMER"]} />,
+        element: <RequireAuth />,
         children: [
-          { path: "/restaurants", element: <RestaurantsPage /> },
-          { path: "/restaurants/:id", element: <MenuPage /> },
-          { path: "/cart", element: <CartPage /> },
-          { path: "/orders", element: <OrdersPage /> },
-          { path: "/orders/:id", element: <OrderTrackingPage /> },
+          {
+            element: <AppShell />,
+            children: [
+              {
+                element: <RequireRole roles={["CUSTOMER"]} />,
+                children: [
+                  { path: "/restaurants", element: <RestaurantsPage /> },
+                  { path: "/restaurants/:id", element: <MenuPage /> },
+                  { path: "/cart", element: <CartPage /> },
+                  { path: "/orders", element: <OrdersPage /> },
+                  { path: "/orders/:id", element: <OrderTrackingPage /> },
+                ],
+              },
+              { element: <RequireRole roles={["COURIER"]} />, children: [{ path: "/courier", element: <CourierPage /> }] },
+              { element: <RequireRole roles={["RESTAURANT_STAFF"]} />, children: [{ path: "/kitchen", element: <KitchenPage /> }] },
+              { element: <RequireRole roles={["RESTAURANT_OWNER"]} />, children: [{ path: "/owner", element: <OwnerPage /> }] },
+              {
+                element: <RequireRole roles={["ADMIN"]} />,
+                children: [
+                  { path: "/admin", element: <AdminDashboard /> },
+                  { path: "/admin/orders", element: <AdminOrdersPage /> },
+                  { path: "/admin/restaurants", element: <AdminRestaurantsPage /> },
+                  { path: "/admin/couriers", element: <AdminCouriersPage /> },
+                  { path: "/admin/users", element: <AdminUsersPage /> },
+                ],
+              },
+            ],
+          },
         ],
       },
-      { element: <RequireRole roles={["COURIER"]} />, children: [{ path: "/courier", element: <CourierPage /> }] },
-      { element: <RequireRole roles={["RESTAURANT_STAFF"]} />, children: [{ path: "/kitchen", element: <KitchenPage /> }] },
-      { element: <RequireRole roles={["RESTAURANT_OWNER"]} />, children: [{ path: "/owner", element: <OwnerPage /> }] },
-      {
-        element: <RequireRole roles={["ADMIN"]} />,
-        children: [
-          { path: "/admin", element: <AdminDashboard /> },
-          { path: "/admin/orders", element: <AdminOrdersPage /> },
-          { path: "/admin/restaurants", element: <AdminRestaurantsPage /> },
-          { path: "/admin/couriers", element: <AdminCouriersPage /> },
-          { path: "/admin/users", element: <AdminUsersPage /> },
-        ],
-      },
-      { path: "*", element: <Home /> },
+      { path: "*", element: <NotFoundPage /> },
     ],
   },
 ]);

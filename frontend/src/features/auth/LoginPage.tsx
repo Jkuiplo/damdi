@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate } from "react-router";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { login } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import { homeFor, useAuth } from "../../auth/AuthContext";
@@ -18,6 +18,9 @@ const DEMO = [
 export function LoginPage() {
   const { user, signIn } = useAuth();
   const navigate = useNavigate();
+  // where RequireAuth sent us from (e.g. a restaurant link opened while logged out)
+  const state = useLocation().state as { from?: string; expired?: boolean } | null;
+  const from = state?.from;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +35,7 @@ export function LoginPage() {
     try {
       const auth = await login(creds.email, creds.password);
       signIn(auth);
-      navigate(homeFor(auth.user.role), { replace: true });
+      navigate(from ?? homeFor(auth.user.role), { replace: true });
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -44,10 +47,13 @@ export function LoginPage() {
     <div className="flex min-h-full items-center justify-center px-4 py-10">
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center gap-2 text-center">
-          <Logo />
+          <Link to="/"><Logo /></Link>
           <p className="text-sm text-ink-muted">Food from the city's best kitchens, delivered.</p>
         </div>
         <Card className="p-6">
+          {state?.expired && (
+            <p className="mb-4 rounded-lg bg-accent-soft px-3 py-2 text-sm">Your session has ended. Please log in again.</p>
+          )}
           <form className="space-y-4" onSubmit={submit}>
             <Field label="Email">
               <Input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
@@ -60,7 +66,7 @@ export function LoginPage() {
             <Button type="submit" loading={busy} className="w-full">Log in</Button>
           </form>
           <p className="mt-4 text-center text-sm text-ink-muted">
-            New here? <Link to="/register" className="font-semibold text-primary-dark hover:underline">Create an account</Link>
+            New here? <Link to="/register" state={{ from }} className="font-semibold text-primary-dark hover:underline">Create an account</Link>
           </p>
         </Card>
         <Card className="p-4">

@@ -7,8 +7,9 @@ admins run the whole platform.
 ```bash
 cp deploy/compose/.env.example deploy/compose/.env    # local demo values, edit if you like
 docker compose -f deploy/compose/docker-compose.yml up -d --build
-open http://localhost:8088                            # demo accounts: see the login page
+open http://localhost:8080                            # demo accounts: see the login page
 ./scripts/smoke-test.sh                               # end-to-end check, ~10 s
+./scripts/dev-https.sh                                # optional: HTTPS on :8443 for phones (location)
 ```
 
 | What | Where |

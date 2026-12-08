@@ -1,7 +1,7 @@
 // One function per backend endpoint. The comment says which service answers.
 import { api } from "./client";
 import type {
-  Analytics, AuthResponse, Courier, Menu, Order, OrderStatus, Page, Photo, Restaurant, Route, Role, Tracking,
+  Address, Analytics, AuthResponse, Courier, Menu, Order, OrderStatus, Page, Photo, Restaurant, Route, Role, Tracking,
   UploadUrl, User,
 } from "./types";
 
@@ -73,6 +73,8 @@ export const tracking = (orderId: string) => api<Tracking>(`/api/deliveries/${or
 export const photos = (orderId: string) => api<Photo[]>(`/api/deliveries/${orderId}/photos`);
 export const uploadUrl = (orderId: string, contentType: string) =>
   api<UploadUrl>(`/api/deliveries/${orderId}/photos/upload-url`, { method: "POST", json: { contentType } });
+export const reverseGeocode = (p: { lat: number; lng: number }) =>
+  api<Address>(`/api/geocode/reverse?lat=${p.lat}&lng=${p.lng}`);
 export const route = (from: { lat: number; lng: number }, to: { lat: number; lng: number }) =>
   api<Route>(`/api/routes?fromLat=${from.lat}&fromLng=${from.lng}&toLat=${to.lat}&toLng=${to.lng}`);
 

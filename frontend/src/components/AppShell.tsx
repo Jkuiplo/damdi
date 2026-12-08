@@ -2,7 +2,7 @@ import { NavLink, Outlet, useNavigate } from "react-router";
 import { BarChart3, Bike, ChefHat, LayoutDashboard, LogOut, Receipt, ShoppingBag, Store, Users, UtensilsCrossed } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Role } from "../api/types";
-import { useAuth } from "../auth/AuthContext";
+import { homeFor, useAuth } from "../auth/AuthContext";
 import { useCart } from "../cart/CartContext";
 import { APP_NAME } from "../config";
 
@@ -45,14 +45,15 @@ export function AppShell() {
   const { user, signOut } = useAuth();
   const cart = useCart();
   const navigate = useNavigate();
-  if (!user) return null;
+  if (!user) return null; // RequireAuth redirects before this renders
   const items = NAV[user.role];
+  const logOut = () => signOut("manual"); // RequireAuth then sends the user to the start page
 
   return (
     <div className="flex min-h-full flex-col">
       <header className="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4">
-          <NavLink to="/" aria-label={`${APP_NAME} home`}><Logo /></NavLink>
+          <NavLink to={homeFor(user.role)} aria-label={`${APP_NAME} home`}><Logo /></NavLink>
           <nav className="hidden gap-1 md:flex">
             {items.map((i) => <NavTab key={i.to} item={i} />)}
           </nav>
@@ -74,7 +75,7 @@ export function AppShell() {
               <p className="text-sm font-semibold leading-tight">{user.fullName}</p>
               <p className="text-xs text-ink-muted">{user.role.replace("_", " ").toLowerCase()}</p>
             </div>
-            <button onClick={signOut} className="rounded-xl p-2 text-ink-muted hover:bg-primary-soft hover:text-ink"
+            <button onClick={logOut} className="rounded-xl p-2 text-ink-muted hover:bg-primary-soft hover:text-ink"
               aria-label="Log out" title="Log out">
               <LogOut className="size-5" />
             </button>

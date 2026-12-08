@@ -7,6 +7,6 @@ ON CONFLICT (id) DO NOTHING;
 
 -- Starting positions near the city centre, so the map has something to show.
 INSERT INTO courier_locations (courier_id, lat, lng, heading, updated_at) VALUES
- ('44444444-0000-4000-8000-000000000001', 43.2510, 76.9400, 0, now()),
- ('44444444-0000-4000-8000-000000000002', 43.2380, 76.9250, 0, now())
+ ('44444444-0000-4000-8000-000000000001', 51.1500, 71.4250, 0, now()),
+ ('44444444-0000-4000-8000-000000000002', 51.1300, 71.4200, 0, now())
 ON CONFLICT (courier_id) DO NOTHING;

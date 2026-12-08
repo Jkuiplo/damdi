@@ -21,3 +21,7 @@ dist/
 
 # Logs (services log to stdout only, but tools may drop files)
 *.log
+
+# local TLS certificates made by scripts/dev-https.sh
+deploy/compose/certs/*
+!deploy/compose/certs/.gitkeep

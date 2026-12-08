@@ -25,6 +25,17 @@ class S3FileStorageTest {
     }
 
     @Test
+    void withoutPublicEndpointUrlsAreRelativeForTheGateway() {
+        var viaGateway = new S3FileStorage(new DamdiProperties.Storage(
+            "http://minio:9000", "", "us-east-1", "key", "secret", true,
+            "raw-uploads", Duration.ofMinutes(5), Duration.ofMinutes(10)));
+        String url = viaGateway.presignUpload("deliveries/o1/p1.jpg", "image/jpeg").url().toString();
+        // no scheme/host: the browser uses its own origin, the gateway forwards to storage
+        assertThat(url).startsWith("/raw-uploads/deliveries/o1/p1.jpg?").contains("X-Amz-Signature=");
+        assertThat(viaGateway.presignDownload("deliveries/o1/p1.jpg").toString()).startsWith("/raw-uploads/");
+    }
+
+    @Test
     void downloadUrlIsPresignedToo() {
         String url = storage.presignDownload("deliveries/o1/p1.jpg").toString();
         assertThat(url).startsWith("http://localhost:9000/raw-uploads/").contains("X-Amz-Expires=600");

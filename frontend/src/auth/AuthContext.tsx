@@ -7,11 +7,15 @@ import type { AuthResponse, Role, User } from "../api/types";
 // XSS matters; an httpOnly cookie is the upgrade path (docs/architecture.md).
 const STORAGE_KEY = "damdi.auth";
 
+/** Why nobody is signed in: decides where the guards send the user (start page or login). */
+export type SignedOutReason = "manual" | "expired" | null;
+
 interface AuthState {
   user: User | null;
   token: string | null;
+  signedOutReason: SignedOutReason;
   signIn: (auth: AuthResponse) => void;
-  signOut: () => void;
+  signOut: (reason?: "manual" | "expired") => void;
   hasRole: (...roles: Role[]) => boolean;
 }
 
@@ -35,24 +39,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return stored;
   });
 
+  const [signedOutReason, setSignedOutReason] = useState<SignedOutReason>(null);
+
   const signIn = useCallback((a: AuthResponse) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(a));
     setToken(a.token);
+    setSignedOutReason(null);
     setAuth(a);
   }, []);
 
-  const signOut = useCallback(() => {
+  const signOut = useCallback((reason: "manual" | "expired" = "manual") => {
     localStorage.removeItem(STORAGE_KEY);
     setToken(null);
+    setSignedOutReason(reason);
     setAuth(null);
   }, []);
 
   useEffect(() => {
-    setUnauthorizedHandler(signOut);
+    // the API answered 401: the token expired or the user was disabled
+    setUnauthorizedHandler(() => signOut("expired"));
     if (!auth) return;
     // log out exactly when the token expires
     const ms = new Date(auth.expiresAt).getTime() - Date.now();
-    const timer = setTimeout(signOut, Math.max(ms, 0));
+    const timer = setTimeout(() => signOut("expired"), Math.max(ms, 0));
     return () => clearTimeout(timer);
   }, [auth, signOut]);
 
@@ -60,11 +69,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user: auth?.user ?? null,
       token: auth?.token ?? null,
+      signedOutReason,
       signIn,
       signOut,
       hasRole: (...roles) => !!auth && roles.includes(auth.user.role),
     }),
-    [auth, signIn, signOut],
+    [auth, signedOutReason, signIn, signOut],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

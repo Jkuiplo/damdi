@@ -16,7 +16,7 @@ export function CourierPage() {
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: ["courier-me"], queryFn: courierMe });
   const online = !!me.data?.available;
-  const sharing = useLocationReporter(online);
+  const gps = useLocationReporter(online);
   const mine = useQuery({ queryKey: ["courier-orders"], queryFn: () => courierOrders(true), refetchInterval: POLL.orders });
   const open = useQuery({ queryKey: ["available-orders"], queryFn: availableOrders, refetchInterval: POLL.orders, enabled: online });
 
@@ -37,7 +37,7 @@ export function CourierPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader title={`Hi, ${me.data!.name.split(" ")[0]}`} subtitle={<LocationStatus state={sharing} />}
+      <PageHeader title={`Hi, ${me.data!.name.split(" ")[0]}`} subtitle={<LocationStatus state={gps.state} problem={gps.problem} />}
         actions={
           <Button variant={online ? "secondary" : "primary"} loading={toggle.isPending} onClick={() => toggle.mutate()}>
             <Power className="size-4" /> {online ? "Go offline" : "Go online"}
@@ -76,12 +76,12 @@ export function CourierPage() {
   );
 }
 
-function LocationStatus({ state }: { state: ReporterState }) {
+function LocationStatus({ state, problem }: { state: ReporterState; problem: string | null }) {
   const text: Record<ReporterState, string> = {
     off: "Offline: your location is not shared",
     waiting: "Waiting for GPS…",
     sharing: "Online: sharing your location every few seconds",
-    unavailable: "Online. No GPS in this browser: use the courier simulator for demos",
+    unavailable: `Online, but no location: ${problem ?? "not available"} (demo: scripts/courier-sim)`,
   };
   return <span className="flex items-center gap-1.5"><Navigation className="size-3.5" /> {text[state]}</span>;
 }

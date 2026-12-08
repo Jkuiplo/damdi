@@ -11,7 +11,7 @@ cp .env.example .env          # git-ignored; the example holds local-only demo v
 docker compose up -d --build  # first build takes a few minutes (Maven + npm downloads)
 docker compose ps             # wait until everything is (healthy); minio-init exits with 0
 ```
-Open **http://localhost:8088**. If port 8088 is taken, set `GATEWAY_HOST_PORT` in `.env`.
+Open **http://localhost:8080**. If port 8080 is taken, set `GATEWAY_HOST_PORT` in `.env`.
 
 Stop: `docker compose down`. Reset all data (database, photos): `docker compose down -v`.
 
@@ -26,13 +26,15 @@ Stop: `docker compose down`. Reset all data (database, photos): `docker compose 
 | courier2@damdi.kz | Courier (Asel) | — |
 | admin@damdi.kz | Admin | everything |
 
-The login page has one-click buttons for the first account of each role. The seed also contains 5 Almaty restaurants
+The login page has one-click buttons for the first account of each role. The seed also contains 5 Astana restaurants
 with menus and ~30 days of past orders, so the charts are not empty. Seed data is loaded
 **only with the `dev` profile** (`SPRING_PROFILES_ACTIVE=dev`).
 
 ## Demo script (about 5 minutes)
-1. **Customer** (phone-sized window): pick *Tandyr & Co*, add items, open the cart, click the
-   drop-off point on the map, place the order. The tracking page opens.
+1. **Customer** (phone-sized window): open http://localhost:8080 (landing page), *Order now* or log
+   in, pick *Tandyr & Co*, add items, open the cart, *Use my location* or tap the map (the street
+   address fills itself in), place the order. The tracking page opens. Try a point more than
+   15 km away: the cart warns and the server refuses the order.
 2. **Staff** (another browser profile or private window): the new order flashes in *New*.
    Accept → Start cooking → Mark ready. The customer timeline updates within ~3 s.
 3. **Courier**: start the simulator, which plays a courier phone through the public API:
@@ -51,13 +53,31 @@ Simulator options: `--order <id>` (only that order), `--no-claim`, `--no-pickup`
 (leave those steps to a human in the UI), `--speed 40` (km/h), `--interval 3` (s),
 `--email courier2@damdi.kz`, `--base http://host:port`.
 
+## On a phone (same Wi-Fi)
+Phones only share their location with **HTTPS** pages (`localhost` is the one exception, and on
+a phone that is the phone itself). Plain `http://192.168.x.x:8080` works for everything except
+*Use my location* and the courier GPS, and the app says so. To get HTTPS:
+```bash
+./scripts/dev-https.sh          # prints the https://<your-LAN-IP>:8443 address to open
+```
+- Without `mkcert` it makes a self-signed certificate: the phone warns once, tap
+  *Advanced → Proceed*. Then location works (checked in Chromium; Safari behaves the same way
+  after *Visit website*).
+- With [mkcert](https://github.com/FiloSottile/mkcert) installed, the certificate is trusted on
+  this computer, and on the phone after installing mkcert's root CA (`mkcert -CAROOT` shows it).
+- Allow port 8443 (and 8080) in your firewall if the phone cannot connect.
+- Photo uploads also work from the phone: presigned URLs are relative and go through the gateway.
+- Turn HTTPS off: delete `deploy/compose/certs/{damdi.crt,damdi.key,https.conf}` and restart the gateway.
+
 ## Smoke test
 ```bash
 ./scripts/smoke-test.sh                       # BASE_URL=... to point elsewhere
 ```
-27 checks through the gateway: login for every role, order → kitchen → courier → photo →
+29 checks through the gateway: login for every role, order → kitchen → courier → photo →
 DELIVERED, plus the important "must NOT work" cases (wrong role, other restaurant, money hidden
-from staff, `/internal` not exposed, illegal status jump). Every request carries an
+from staff, `/internal` not exposed, illegal status jump, address too far away). Against the
+local HTTPS listener: `BASE_URL=https://localhost:8443` (curl must accept the certificate, e.g.
+`echo insecure > ~/.curlrc` for a self-signed one). Every request carries an
 `X-Request-Id` starting with `smoke-<timestamp>`, so you can find the run in the logs:
 `docker compose logs | grep smoke-<timestamp>` (the script prints the id at the end).
 
@@ -73,7 +93,7 @@ cd frontend && npm ci && npm test && npm run build
 ## Useful local URLs
 | URL | What |
 |---|---|
-| http://localhost:8088 | the app (gateway) |
+| http://localhost:8080 | the app (gateway) |
 | http://localhost:8101/swagger-ui.html | restaurant-service API (dev only, direct port) |
 | http://localhost:8102/swagger-ui.html | order-service API |
 | http://localhost:8103/swagger-ui.html | courier-service API |
@@ -96,13 +116,22 @@ The ones you are most likely to change:
 | `MAP_PROVIDER` / `MAP_TILE_URL` | OpenStreetMap | map tiles shown in the browser, changed without rebuilding |
 | `VERIFIER_PROVIDER` | `mock` | photo check implementation (`mock` locally) |
 | `DELIVERY_FEE_MINOR` | `50000` | 500 ₸ (amounts are stored in tiyn, 1 ₸ = 100 tiyn) |
-| `ANALYTICS_TIMEZONE` | `Asia/Almaty` | which "day" a chart bar means |
-| `*_HOST_PORT` | 8088, 8101–8103, 5432, 9000, 9001 | host ports, if something else uses them |
+| `MAX_DELIVERY_KM` | `15` | max straight-line km restaurant → drop-off (server + cart) |
+| `CITY_NAME`, `MAP_CENTER_LNG/LAT` | Astana | city shown in the UI, where maps open |
+| `GEOCODING_PROVIDER` | `nominatim` | address lookup for "use my location": `nominatim` or `2gis` |
+| `S3_PUBLIC_ENDPOINT` | empty | empty = photo URLs via the gateway; in the cloud the storage URL |
+| `ANALYTICS_TIMEZONE` | `Asia/Almaty` | which "day" a chart bar means (the IANA zone for all of Kazakhstan, Astana included) |
+| `*_HOST_PORT` | 8080, 8443, 8101–8103, 5432, 9000, 9001 | host ports, if something else uses them |
 
 ## Troubleshooting
 - **Port already allocated**: change the matching `*_HOST_PORT` in `.env`.
 - **A route is drawn dashed**: the routing provider was unreachable, so the app fell back to a
   straight line and marks it `approximate`. The public OSRM demo server is rate-limited.
 - **Map is grey**: the browser cannot reach the tile server (offline?). Everything else works.
+- **"Use my location" says it needs HTTPS**: see *On a phone* above.
+- **Address is not filled in**: the public Nominatim server is rate-limited (≈1 request/s) or
+  unreachable; type the address, the order still works.
+- **Seed data changed (e.g. after this update to Astana)**: seeds only insert missing rows, so
+  reset local data once: `docker compose down -v && docker compose up -d`.
 - **Photo stays "checking"**: `docker compose logs photo-verifier minio`. MinIO queues events
   on disk (`minio-queue` volume) and retries when the verifier is back.

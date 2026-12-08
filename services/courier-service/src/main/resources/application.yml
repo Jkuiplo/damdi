@@ -68,7 +68,7 @@ damdi:
   storage:
     # Any S3-compatible API. Locally MinIO; in the cloud Yandex Object Storage or AWS S3.
     endpoint: ${S3_ENDPOINT}                  # used by this service (inside the network)
-    public-endpoint: ${S3_PUBLIC_ENDPOINT}    # put into presigned URLs handed to browsers/apps
+    public-endpoint: ${S3_PUBLIC_ENDPOINT:}   # empty = relative URLs through the gateway (see S3FileStorage)
     region: ${S3_REGION:us-east-1}
     access-key: ${S3_ACCESS_KEY}
     secret-key: ${S3_SECRET_KEY}
@@ -81,4 +81,12 @@ damdi:
     osrm-url: ${OSRM_URL:https://router.project-osrm.org}
     twogis-url: ${TWOGIS_ROUTING_URL:https://routing.api.2gis.com}
     twogis-key: ${TWOGIS_API_KEY:}
+    timeout: 4s
+  geocoding:
+    provider: ${GEOCODING_PROVIDER:nominatim}    # nominatim | 2gis
+    nominatim-url: ${NOMINATIM_URL:https://nominatim.openstreetmap.org}
+    twogis-url: ${TWOGIS_CATALOG_URL:https://catalog.api.2gis.com}
+    twogis-key: ${TWOGIS_API_KEY:}
+    user-agent: ${GEOCODING_USER_AGENT:damdi-demo/0.1}
+    language: ${GEOCODING_LANGUAGE:ru}           # street names as locals write them
     timeout: 4s
