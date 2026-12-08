@@ -1,7 +1,7 @@
 // One function per backend endpoint. The comment says which service answers.
 import { api } from "./client";
 import type {
-  Address, Analytics, AuthResponse, Courier, Menu, Order, OrderStatus, Page, Photo, Restaurant, Route, Role, Tracking,
+  Address, Analytics, AuditEntry, AuthResponse, Courier, Menu, Order, OrderStatus, Page, Photo, Restaurant, Route, Role, Tracking,
   UploadUrl, User,
 } from "./types";
 
@@ -56,8 +56,23 @@ export const listUsers = (role?: string) => api<User[]>(`/api/admin/users${role 
 export const createUser = (body: {
   email: string; password: string; fullName: string; phone?: string; role: Role; restaurantId?: string; vehicle?: string;
 }) => api<User>("/api/admin/users", { method: "POST", json: body });
-export const updateUser = (id: string, body: { enabled?: boolean; fullName?: string; restaurantId?: string }) =>
+export const updateUser = (id: string, body: { enabled?: boolean; fullName?: string; phone?: string; restaurantId?: string }) =>
   api<User>(`/api/admin/users/${id}`, { method: "PATCH", json: body });
+export const resetUserPassword = (id: string) =>
+  api<{ temporaryPassword: string }>(`/api/admin/users/${id}/reset-password`, { method: "POST" });
+export const listAudit = (q: { action?: string; targetType?: string; targetId?: string; actorId?: string;
+                               from?: string; to?: string; page?: number }) => {
+  const params = new URLSearchParams();
+  Object.entries(q).forEach(([k, v]) => { if (v !== undefined && v !== "") params.set(k, String(v)); });
+  return api<Page<AuditEntry>>(`/api/admin/audit?${params}`);
+};
+
+// ---- own account (order-service) ----
+export const updateMe = (body: { fullName?: string; phone?: string }) =>
+  api<User>("/api/auth/me", { method: "PATCH", json: body });
+/** Returns a new token: the other sessions of this user end. */
+export const changePassword = (body: { currentPassword?: string; newPassword: string }) =>
+  api<AuthResponse>("/api/auth/password", { method: "POST", json: body });
 
 // ---- couriers, deliveries, routes (courier-service) ----
 export const courierMe = () => api<Courier>("/api/couriers/me");

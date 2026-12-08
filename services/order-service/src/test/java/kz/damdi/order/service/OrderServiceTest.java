@@ -18,8 +18,10 @@ import java.util.UUID;
 import kz.damdi.order.api.ApiException;
 import kz.damdi.order.api.dto.CreateOrderRequest;
 import kz.damdi.order.api.dto.OrderDto;
-import kz.damdi.order.client.RestaurantClient;
+import kz.damdi.order.audit.AuditAction;
+import kz.damdi.order.audit.AuditService;
 import kz.damdi.order.client.RestaurantClient.LookupResponse;
+import kz.damdi.order.client.RestaurantClient;
 import kz.damdi.order.config.CurrentUser;
 import kz.damdi.order.config.DamdiProperties;
 import kz.damdi.order.domain.Order;
@@ -39,13 +41,14 @@ class OrderServiceTest {
 
     OrderRepository orders = mock(OrderRepository.class);
     RestaurantClient restaurants = mock(RestaurantClient.class);
+    AuditService audit = mock(AuditService.class);
     OrderService service;
 
     @BeforeEach
     void setUp() {
-        var props = new DamdiProperties(null, null, new DamdiProperties.Orders(50_000, 15), null);
+        var props = new DamdiProperties(null, null, new DamdiProperties.Orders(50_000, 15), null, null);
         Clock clock = Clock.fixed(Instant.parse("2026-01-01T10:00:00Z"), ZoneOffset.UTC);
-        service = new OrderService(orders, restaurants, props, clock);
+        service = new OrderService(orders, restaurants, audit, props, clock);
     }
 
     private static LookupResponse menu(boolean active, boolean plovAvailable) {
@@ -150,5 +153,35 @@ class OrderServiceTest {
             UUID.randomUUID(), null);
         assertThatThrownBy(() -> service.restaurantOrders(RESTAURANT, true, otherStaff))
             .hasMessageContaining("own restaurant");
+    }
+
+    private Order placed() {
+        when(restaurants.lookup(eq(RESTAURANT), any())).thenReturn(menu(true, true));
+        OrderDto dto = service.create(CUSTOMER, request(new CreateOrderRequest.Line(PLOV, 1)));
+        var captor = org.mockito.ArgumentCaptor.forClass(Order.class);
+        verify(orders).save(captor.capture());
+        when(orders.findById(dto.id())).thenReturn(Optional.of(captor.getValue()));
+        return captor.getValue();
+    }
+
+    @Test
+    void cancellationsAreAuditedNormalStepsAreNot() {
+        Order order = placed();
+        CurrentUser staff = new CurrentUser(UUID.randomUUID().toString(), Roles.RESTAURANT_STAFF, RESTAURANT, null);
+        service.transition(order.getId(), OrderStatus.ACCEPTED, null, staff);
+        org.mockito.Mockito.verifyNoInteractions(audit);
+
+        service.transition(order.getId(), OrderStatus.CANCELLED, "Out of rice", staff);
+        verify(audit).record(staff, AuditAction.ORDER_CANCELLED, AuditService.ORDER, order.getId(),
+            java.util.Map.of("from", OrderStatus.ACCEPTED, "to", OrderStatus.CANCELLED, "reason", "Out of rice"));
+    }
+
+    @Test
+    void adminOverridesAreAudited() {
+        Order order = placed();
+        CurrentUser admin = new CurrentUser(UUID.randomUUID().toString(), Roles.ADMIN, null, null);
+        service.force(order.getId(), OrderStatus.DELIVERED, "Courier phone died", admin);
+        verify(audit).record(admin, AuditAction.ORDER_FORCE_STATUS, AuditService.ORDER, order.getId(),
+            java.util.Map.of("from", OrderStatus.CREATED, "to", OrderStatus.DELIVERED, "reason", "Courier phone died"));
     }
 }

@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.UUID;
 import kz.damdi.order.api.dto.AuthResponse;
+import kz.damdi.order.audit.AuditService;
 import kz.damdi.order.config.JwtConfig;
 import kz.damdi.order.config.SecurityConfig;
 import kz.damdi.order.service.AnalyticsService;
@@ -46,6 +47,8 @@ class OrderSecurityTest {
     UserAdminService userAdminService;
     @MockitoBean
     AnalyticsService analyticsService;
+    @MockitoBean
+    AuditService auditService;
 
     private static RequestPostProcessor as(String role) {
         return jwt().jwt(j -> j.subject(UUID.randomUUID().toString()).claim("role", role))

@@ -20,8 +20,15 @@ export function RequireAuth() {
     return <Navigate to="/login" replace
       state={{ from: location.pathname + location.search, expired: signedOutReason === "expired" }} />;
   }
+  // Logged in with a temporary password from the admin: nothing else until a new one is set.
+  // (The backend enforces the same: such a token is refused everywhere else.)
+  if (user.mustChangePassword && location.pathname !== SET_PASSWORD_PATH) {
+    return <Navigate to={SET_PASSWORD_PATH} replace />;
+  }
   return <Outlet />;
 }
+
+export const SET_PASSWORD_PATH = "/set-password";
 
 /** Signed in with another role -> explain, don't silently redirect. */
 export function RequireRole({ roles }: { roles: Role[] }) {

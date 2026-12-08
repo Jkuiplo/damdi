@@ -5,7 +5,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /** Typed view of the "damdi.*" settings in application.yml (all fed by env vars). */
 @ConfigurationProperties(prefix = "damdi")
-public record DamdiProperties(Jwt jwt, Services services, Orders orders, Analytics analytics) {
+public record DamdiProperties(Jwt jwt, Services services, Orders orders, Analytics analytics, Accounts accounts) {
 
     public record Jwt(String secret, String issuer, Duration tokenTtl, Duration serviceTokenTtl) {
     }
@@ -21,5 +21,14 @@ public record DamdiProperties(Jwt jwt, Services services, Orders orders, Analyti
     }
 
     public record Analytics(String timezone) {
+    }
+
+    /**
+     * Per-account login protection (the gateway also limits attempts per IP).
+     *
+     * @param maxFailedLogins wrong passwords in a row before the account is locked
+     * @param lockDuration    how long the lock lasts; it ends by itself, or with an admin password reset
+     */
+    public record Accounts(int maxFailedLogins, Duration lockDuration) {
     }
 }

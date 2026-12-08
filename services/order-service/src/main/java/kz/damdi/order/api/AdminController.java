@@ -10,6 +10,7 @@ import kz.damdi.order.api.dto.CreateUserRequest;
 import kz.damdi.order.api.dto.ForceStatusRequest;
 import kz.damdi.order.api.dto.OrderDto;
 import kz.damdi.order.api.dto.PageDto;
+import kz.damdi.order.api.dto.ResetPasswordResponse;
 import kz.damdi.order.api.dto.UpdateUserRequest;
 import kz.damdi.order.api.dto.UserDto;
 import kz.damdi.order.config.CurrentUser;
@@ -80,14 +81,22 @@ public class AdminController {
     @PostMapping("/users")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Create a user of any role (couriers also get a courier-service profile)")
-    public UserDto createUser(@Valid @RequestBody CreateUserRequest req) {
-        return userAdminService.create(req);
+    public UserDto createUser(@Valid @RequestBody CreateUserRequest req, @AuthenticationPrincipal Jwt jwt) {
+        return userAdminService.create(req, CurrentUser.from(jwt));
     }
 
     @PatchMapping("/users/{id}")
-    @Operation(summary = "Update name/phone/restaurant, or enable/disable a user")
+    @Operation(summary = "Update name/phone/restaurant, or block (enabled=false) / unblock a user. "
+        + "Blocking ends the user's sessions at once.")
     public UserDto updateUser(@PathVariable UUID id, @Valid @RequestBody UpdateUserRequest req,
                               @AuthenticationPrincipal Jwt jwt) {
         return userAdminService.update(id, req, CurrentUser.from(jwt));
+    }
+
+    @PostMapping("/users/{id}/reset-password")
+    @Operation(summary = "Set a random temporary password, returned once. The user must choose a new "
+        + "password at the next login; their current sessions end and a login lock is lifted.")
+    public ResetPasswordResponse resetPassword(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        return userAdminService.resetPassword(id, CurrentUser.from(jwt));
     }
 }

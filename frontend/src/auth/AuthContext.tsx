@@ -16,6 +16,8 @@ interface AuthState {
   signedOutReason: SignedOutReason;
   signIn: (auth: AuthResponse) => void;
   signOut: (reason?: "manual" | "expired") => void;
+  /** The profile changed (same token): keep the stored copy in step. */
+  updateUser: (user: User) => void;
   hasRole: (...roles: Role[]) => boolean;
 }
 
@@ -55,8 +57,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAuth(null);
   }, []);
 
+  const updateUser = useCallback((user: User) => {
+    setAuth((a) => {
+      if (!a) return a;
+      const next = { ...a, user };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
   useEffect(() => {
-    // the API answered 401: the token expired or the user was disabled
+    // the API answered 401: the token expired, the user was blocked or changed the password elsewhere
     setUnauthorizedHandler(() => signOut("expired"));
     if (!auth) return;
     // log out exactly when the token expires
@@ -72,9 +83,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signedOutReason,
       signIn,
       signOut,
+      updateUser,
       hasRole: (...roles) => !!auth && roles.includes(auth.user.role),
     }),
-    [auth, signedOutReason, signIn, signOut],
+    [auth, signedOutReason, signIn, signOut, updateUser],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

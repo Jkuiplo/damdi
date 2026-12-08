@@ -11,6 +11,7 @@ import kz.damdi.courier.api.dto.CourierDto;
 import kz.damdi.courier.api.dto.CreateCourierRequest;
 import kz.damdi.courier.api.dto.LocationDto;
 import kz.damdi.courier.api.dto.LocationUpdate;
+import kz.damdi.courier.api.dto.SyncCourierRequest;
 import kz.damdi.courier.config.CurrentUser;
 import kz.damdi.courier.domain.Courier;
 import kz.damdi.courier.domain.CourierLocation;
@@ -70,6 +71,26 @@ public class CourierService {
         return couriers.findAllByOrderByNameAsc().stream()
             .map(c -> CourierDto.from(c, LocationDto.from(byCourier.get(c.getId()))))
             .toList();
+    }
+
+    /** Called by order-service when a courier's login changes (profile edit, block/unblock). */
+    @Transactional
+    public CourierDto syncFromUser(UUID userId, SyncCourierRequest req) {
+        Courier c = couriers.findByUserId(userId).orElseThrow(() -> ApiException.notFound("Courier"));
+        if (req.name() != null) {
+            c.setName(req.name());
+        }
+        if (req.phone() != null) {
+            c.setPhone(req.phone().isBlank() ? null : req.phone());   // "" = removed
+        }
+        if (req.active() != null) {
+            c.setActive(req.active());
+            if (!req.active()) {
+                c.setAvailable(false);   // a blocked courier goes offline at once
+            }
+        }
+        log.info("Courier profile synced from user courierId={} active={}", c.getId(), req.active());
+        return CourierDto.from(c, LocationDto.from(locations.findById(c.getId()).orElse(null)));
     }
 
     @Transactional

@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 public class TokenService {
 
     public static final String SERVICE_NAME = "order-service";
+    public static final String VERSION_CLAIM = "ver";
 
     private final JwtEncoder encoder;
     private final DamdiProperties props;
@@ -27,7 +28,11 @@ public class TokenService {
     public record IssuedToken(String token, Instant expiresAt) {
     }
 
-    /** Claims: sub=user id, role, and restaurantId/courierId when the user has one. No personal data. */
+    /**
+     * Claims: sub=user id, role, and restaurantId/courierId when the user has one. No personal data.
+     * Also ver (the user's token version; raised on block and password change, see TokenVersionValidator)
+     * and, only after an admin password reset, pwdChange=true (see SecurityConfig.PASSWORD_CHANGE_REQUIRED).
+     */
     public IssuedToken forUser(User user) {
         Instant now = Instant.now();
         Instant exp = now.plus(props.jwt().tokenTtl());
@@ -36,7 +41,11 @@ public class TokenService {
             .subject(user.getId().toString())
             .issuedAt(now)
             .expiresAt(exp)
-            .claim("role", user.getRole());
+            .claim("role", user.getRole())
+            .claim(VERSION_CLAIM, user.getTokenVersion());
+        if (user.isMustChangePassword()) {
+            claims.claim("pwdChange", true);
+        }
         if (user.getRestaurantId() != null) {
             claims.claim("restaurantId", user.getRestaurantId().toString());
         }

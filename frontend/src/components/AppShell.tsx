@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useNavigate } from "react-router";
-import { BarChart3, Bike, ChefHat, LayoutDashboard, LogOut, Receipt, ShoppingBag, Store, Users, UtensilsCrossed } from "lucide-react";
+import { BarChart3, Bike, ChefHat, CircleUserRound, LayoutDashboard, LogOut, Receipt, ScrollText, ShoppingBag, Store, Users, UtensilsCrossed } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Role } from "../api/types";
 import { homeFor, useAuth } from "../auth/AuthContext";
@@ -26,6 +26,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/admin/restaurants", label: "Restaurants", icon: <Store className="size-4" /> },
     { to: "/admin/couriers", label: "Couriers", icon: <Bike className="size-4" /> },
     { to: "/admin/users", label: "Users", icon: <Users className="size-4" /> },
+    { to: "/admin/audit", label: "Audit log", icon: <ScrollText className="size-4" /> },
   ],
 };
 
@@ -71,10 +72,14 @@ export function AppShell() {
                 )}
               </button>
             )}
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-semibold leading-tight">{user.fullName}</p>
-              <p className="text-xs text-ink-muted">{user.role.replace("_", " ").toLowerCase()}</p>
-            </div>
+            <NavLink to="/account" aria-label="Account" title="Account"
+              className="flex items-center gap-2 rounded-xl px-2 py-1 hover:bg-primary-soft">
+              <span className="hidden text-right sm:block">
+                <span className="block text-sm font-semibold leading-tight">{user.fullName}</span>
+                <span className="block text-xs text-ink-muted">{user.role.replace("_", " ").toLowerCase()}</span>
+              </span>
+              <CircleUserRound className="size-5 text-ink-muted" />
+            </NavLink>
             <button onClick={logOut} className="rounded-xl p-2 text-ink-muted hover:bg-primary-soft hover:text-ink"
               aria-label="Log out" title="Log out">
               <LogOut className="size-5" />

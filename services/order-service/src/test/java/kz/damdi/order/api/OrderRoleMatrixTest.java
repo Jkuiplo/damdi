@@ -4,6 +4,7 @@ import static kz.damdi.order.api.RoleMatrix.row;
 
 import java.util.UUID;
 import java.util.stream.Stream;
+import kz.damdi.order.audit.AuditService;
 import kz.damdi.order.config.JwtConfig;
 import kz.damdi.order.config.SecurityConfig;
 import kz.damdi.order.service.AnalyticsService;
@@ -46,40 +47,47 @@ class OrderRoleMatrixTest {
     UserAdminService userAdminService;
     @MockitoBean
     AnalyticsService analyticsService;
+    @MockitoBean
+    AuditService auditService;
 
     static Stream<RoleMatrix.Row> endpoints() {
         return Stream.of(
-            //                                                                            anon cust staff own cour admin svc
-            row("POST", "/api/auth/login", "{\"email\":\"a@b.kz\",\"password\":\"x\"}", "A    A    A     A   A    A     A"),
+            //                                                                            anon cust staff own cour admin svc temp
+            row("POST", "/api/auth/login", "{\"email\":\"a@b.kz\",\"password\":\"x\"}", "A    A    A     A   A    A     A  A"),
             row("POST", "/api/auth/register",
-                "{\"email\":\"a@b.kz\",\"password\":\"password1\",\"fullName\":\"A\"}", "A    A    A     A   A    A     A"),
-            row("GET", "/api/auth/me",                                                    "U    A    A     A   A    A     F"),
+                "{\"email\":\"a@b.kz\",\"password\":\"password1\",\"fullName\":\"A\"}", "A    A    A     A   A    A     A  A"),
+            // a temporary-password token may read itself and set a new password, nothing else
+            row("GET", "/api/auth/me",                                                    "U    A    A     A   A    A     F  A"),
+            row("PATCH", "/api/auth/me", "{\"phone\":\"+77010000000\"}",              "U    A    A     A   A    A     F  F"),
+            row("POST", "/api/auth/password", "{\"newPassword\":\"new-password-1\"}", "U    A    A     A   A    A     F  A"),
 
-            row("POST", "/api/orders", NEW_ORDER,                                         "U    A    F     F   F    F     F"),
-            row("GET", "/api/orders/my",                                                  "U    A    F     F   F    F     F"),
+            row("POST", "/api/orders", NEW_ORDER,                                         "U    A    F     F   F    F     F  F"),
+            row("GET", "/api/orders/my",                                                  "U    A    F     F   F    F     F  F"),
             // any logged-in user may ask; OrderAccess then answers 404 unless it is "their" order
-            row("GET", "/api/orders/" + ID,                                               "U    A    A     A   A    A     F"),
+            row("GET", "/api/orders/" + ID,                                               "U    A    A     A   A    A     F  F"),
             // who may make WHICH step is decided by OrderTransitions (see OrderTransitionsTest)
-            row("POST", "/api/orders/" + ID + "/transitions", "{\"to\":\"ACCEPTED\"}",   "U    A    A     F   A    A     F"),
-            row("GET", "/api/orders/restaurant/" + R + "?active=true",                    "U    F    A     A   F    A     F"),
-            row("GET", "/api/orders/available",                                           "U    F    F     F   A    F     F"),
-            row("GET", "/api/orders/courier?active=true",                                 "U    F    F     F   A    F     F"),
+            row("POST", "/api/orders/" + ID + "/transitions", "{\"to\":\"ACCEPTED\"}",   "U    A    A     F   A    A     F  F"),
+            row("GET", "/api/orders/restaurant/" + R + "?active=true",                    "U    F    A     A   F    A     F  F"),
+            row("GET", "/api/orders/available",                                           "U    F    F     F   A    F     F  F"),
+            row("GET", "/api/orders/courier?active=true",                                 "U    F    F     F   A    F     F  F"),
 
-            row("GET", "/api/analytics/restaurants/" + R,                                 "U    F    F     A   F    A     F"),
-            row("GET", "/api/analytics/platform",                                         "U    F    F     F   F    A     F"),
+            row("GET", "/api/analytics/restaurants/" + R,                                 "U    F    F     A   F    A     F  F"),
+            row("GET", "/api/analytics/platform",                                         "U    F    F     F   F    A     F  F"),
 
-            row("GET", "/api/admin/orders",                                               "U    F    F     F   F    A     F"),
-            row("GET", "/api/admin/orders/active-counts",                                 "U    F    F     F   F    A     F"),
+            row("GET", "/api/admin/orders",                                               "U    F    F     F   F    A     F  F"),
+            row("GET", "/api/admin/orders/active-counts",                                 "U    F    F     F   F    A     F  F"),
             row("POST", "/api/admin/orders/" + ID + "/force-status",
-                "{\"status\":\"CANCELLED\",\"reason\":\"test\"}",                         "U    F    F     F   F    A     F"),
-            row("GET", "/api/admin/users",                                                "U    F    F     F   F    A     F"),
-            row("POST", "/api/admin/users", NEW_USER,                                     "U    F    F     F   F    A     F"),
-            row("PATCH", "/api/admin/users/" + ID, "{\"enabled\":false}",                 "U    F    F     F   F    A     F"),
+                "{\"status\":\"CANCELLED\",\"reason\":\"test\"}",                         "U    F    F     F   F    A     F  F"),
+            row("GET", "/api/admin/users",                                                "U    F    F     F   F    A     F  F"),
+            row("POST", "/api/admin/users", NEW_USER,                                     "U    F    F     F   F    A     F  F"),
+            row("PATCH", "/api/admin/users/" + ID, "{\"enabled\":false}",                 "U    F    F     F   F    A     F  F"),
+            row("POST", "/api/admin/users/" + ID + "/reset-password",                     "U    F    F     F   F    A     F  F"),
+            row("GET", "/api/admin/audit?action=USER_BLOCKED",                            "U    F    F     F   F    A     F  F"),
 
             row("POST", "/internal/orders/" + ID + "/assign-courier",
-                "{\"courierId\":\"" + RoleMatrix.COURIER + "\"}",                         "U    F    F     F   F    F     A"),
-            row("POST", "/internal/orders/" + ID + "/status", "{\"to\":\"DELIVERED\"}",  "U    F    F     F   F    F     A"),
-            row("GET", "/internal/orders/" + ID,                                          "U    F    F     F   F    F     A"));
+                "{\"courierId\":\"" + RoleMatrix.COURIER + "\"}",                         "U    F    F     F   F    F     A  F"),
+            row("POST", "/internal/orders/" + ID + "/status", "{\"to\":\"DELIVERED\"}",  "U    F    F     F   F    F     A  F"),
+            row("GET", "/internal/orders/" + ID,                                          "U    F    F     F   F    F     A  F"));
     }
 
     @ParameterizedTest(name = "{0}")

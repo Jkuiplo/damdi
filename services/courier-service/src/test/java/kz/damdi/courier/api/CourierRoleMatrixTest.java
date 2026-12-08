@@ -50,26 +50,28 @@ class CourierRoleMatrixTest {
 
     static Stream<RoleMatrix.Row> endpoints() {
         return Stream.of(
-            //                                                                         anon cust staff own cour admin svc
-            row("GET", "/api/couriers/me",                                              "U    F    F     F   A    F     F"),
-            row("PATCH", "/api/couriers/me/availability", "{\"available\":true}",      "U    F    F     F   A    F     F"),
-            row("PUT", "/api/couriers/me/location", "{\"lat\":51.1,\"lng\":71.4}",     "U    F    F     F   A    F     F"),
-            row("GET", "/api/couriers",                                                 "U    F    F     F   F    A     F"),
+            //                                                                         anon cust staff own cour admin svc temp
+            row("GET", "/api/couriers/me",                                              "U    F    F     F   A    F     F  F"),
+            row("PATCH", "/api/couriers/me/availability", "{\"available\":true}",      "U    F    F     F   A    F     F  F"),
+            row("PUT", "/api/couriers/me/location", "{\"lat\":51.1,\"lng\":71.4}",     "U    F    F     F   A    F     F  F"),
+            row("GET", "/api/couriers",                                                 "U    F    F     F   F    A     F  F"),
             row("PATCH", "/api/couriers/" + RoleMatrix.COURIER + "/active",
-                "{\"active\":false}",                                                   "U    F    F     F   F    A     F"),
+                "{\"active\":false}",                                                   "U    F    F     F   F    A     F  F"),
 
-            row("POST", D + "/claim",                                                   "U    F    F     F   A    F     F"),
-            row("POST", D + "/photos/upload-url", "{\"contentType\":\"image/jpeg\"}",  "U    F    F     F   A    F     F"),
-            row("GET", D + "/tracking",                                                 "U    A    A     A   A    A     F"),
-            row("GET", D + "/photos",                                                   "U    A    A     A   A    A     F"),
+            row("POST", D + "/claim",                                                   "U    F    F     F   A    F     F  F"),
+            row("POST", D + "/photos/upload-url", "{\"contentType\":\"image/jpeg\"}",  "U    F    F     F   A    F     F  F"),
+            row("GET", D + "/tracking",                                                 "U    A    A     A   A    A     F  F"),
+            row("GET", D + "/photos",                                                   "U    A    A     A   A    A     F  F"),
 
-            row("GET", "/api/routes?fromLat=51.1&fromLng=71.4&toLat=51.2&toLng=71.5",  "U    A    A     A   A    A     F"),
-            row("GET", "/api/geocode/reverse?lat=51.1&lng=71.4",                        "U    A    A     A   A    A     F"),
+            row("GET", "/api/routes?fromLat=51.1&fromLng=71.4&toLat=51.2&toLng=71.5",  "U    A    A     A   A    A     F  F"),
+            row("GET", "/api/geocode/reverse?lat=51.1&lng=71.4",                        "U    A    A     A   A    A     F  F"),
 
             row("POST", "/internal/couriers",
-                "{\"userId\":\"" + UUID.randomUUID() + "\",\"name\":\"N\"}",            "U    F    F     F   F    F     A"),
+                "{\"userId\":\"" + UUID.randomUUID() + "\",\"name\":\"N\"}",            "U    F    F     F   F    F     A  F"),
+            row("PATCH", "/internal/couriers/by-user/" + UUID.randomUUID(), "{\"active\":false}",
+                                                                                        "U    F    F     F   F    F     A  F"),
             row("POST", "/internal/photos/result",
-                "{\"objectKey\":\"deliveries/x.jpg\",\"verified\":true}",               "U    F    F     F   F    F     A"));
+                "{\"objectKey\":\"deliveries/x.jpg\",\"verified\":true}",               "U    F    F     F   F    F     A  F"));
     }
 
     @ParameterizedTest(name = "{0}")

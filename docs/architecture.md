@@ -92,6 +92,49 @@ All calls have connect/read timeouts and forward the `X-Request-Id`.
   round holds too: a `SERVICE` token is refused (403) on every public `/api/**` endpoint, so
   a leaked service token cannot read orders or act as a user.
 
+### Accounts: block, password change, temporary passwords, lockout
+- **Token version.** `users.token_version` goes up when a user is blocked, changes their
+  password, or gets a password reset. Tokens carry the version they were issued with (`ver`).
+  order-service's `TokenVersionValidator` checks it, and `enabled`, on every request (one
+  primary-key lookup), so in order-service the old tokens stop working **at once**. Tokens
+  from before this existed have no `ver` and count as 0, so nobody was logged out by the upgrade.
+- **What the other two services do.** They have no users table, so they cannot check the
+  version. To close the gap where it matters, blocking a courier also deactivates the courier
+  profile (internal call), so they cannot take orders or send positions. Remaining gap, on
+  purpose: a blocked owner or staff member can still edit the menu or toggle stop-list items
+  in restaurant-service until their token expires (at most `JWT_TTL`, 2 h). Closing it fully
+  needs shorter tokens + refresh tokens, or a shared revocation list: more moving parts than
+  this risk is worth now.
+- **Temporary password.** An admin reset sets a random 12-character password (no 0/O/1/l/I),
+  shown once, stored only as BCrypt, never logged. Logging in with it gives a token with
+  `pwdChange: true`. Every service turns that claim into an extra authority, and the
+  `SecurityConfig` rules refuse it everywhere except `GET /api/auth/me` and
+  `POST /api/auth/password`. The app sends such a user straight to *Set a new password*.
+  There the temporary password is not asked again (the user just typed it to get the token).
+- **Lockout.** 5 wrong passwords in a row (`LOGIN_MAX_FAILURES`) lock the account for 15 min
+  (`LOGIN_LOCK_MINUTES`); a wrong *current* password on "change password" counts too. The
+  counter is one atomic `UPDATE`, so parallel guesses cannot slip past it, and it lives in the
+  DB, so it works with several replicas. A locked account answers 429 even for the right
+  password. An admin password reset lifts the lock. This reveals that the email exists, which
+  registration ("email already registered") already does. The gateway's per-IP limit stays.
+- **Blocked** users who type the right password get 403 "This account is blocked" (only someone
+  who knows the password learns this); a wrong password still gets the generic 401.
+
+## Audit log
+`audit_log` in order-service: who (`actor_id`, `actor_role`, or `SYSTEM`), what (`action`),
+about what (`target_type` USER/ORDER + `target_id`), when, and `details` (JSONB).
+
+- **Written in the same transaction** as the change (`AuditService.record` is
+  `Propagation.MANDATORY`): an entry exists exactly when the change was committed.
+- **Append-only**: a trigger refuses `UPDATE` and `DELETE`, even for the service's own DB user.
+- **No personal data in it**: ids, changed field *names*, statuses, and the admin's reason
+  text. Names are looked up when the admin page is read, so the log never copies a phone or email.
+- **What is logged**: admin user actions (created, edited, blocked/unblocked, password reset),
+  own profile edits and password changes, automatic locks, order cancellations (anyone) and
+  admin status overrides. Normal kitchen/courier steps are not: they are already in
+  `order_status_history` and would drown the log.
+- Restaurant-service changes (menus, restaurants) join in phase 2.
+
 ### Why auth lives in order-service
 The brief asks for exactly three services, so a separate identity service was not an option.
 Users sit next to orders because order-service is the service that most needs "who is this
@@ -103,14 +146,16 @@ moved into its own service later without touching the other two. They only ever 
 - **Shared secret.** Any service holding it could mint tokens. Upgrade path: RS256 with the
   private key only in the auth part, and services verifying through a public JWKS URL (a
   config change in Spring, not a rewrite).
-- **No refresh token, no server-side logout.** Tokens simply expire after 2 h. Disabling a
-  user blocks new logins immediately; an existing token works until it expires.
+- **No refresh token, no server-side logout.** Tokens simply expire after 2 h. Blocking a
+  user or changing a password ends their tokens at once in order-service (token version), not
+  in the other two services; see *Accounts* above.
 - **Token in `localStorage`.** Simple and works the same for the future mobile app. The risk
   is XSS reading it. Mitigations: React escapes output, no third-party scripts, and the
   gateway sets `X-Content-Type-Options`. A cookie (HttpOnly + SameSite) would be the next
   step for the web app.
-- **Login brute force**: limited to 30 attempts per minute per IP at the gateway. Wrong
-  email and wrong password give the same answer and take the same time.
+- **Login brute force**: 30 attempts per minute per IP at the gateway, and 5 wrong passwords
+  per account (see *Accounts* above). Wrong email and wrong password give the same answer and
+  take the same time.
 
 ## Order life cycle
 
@@ -306,11 +351,12 @@ restaurant-service data. The client never sends prices.
 
 | Layer | Where | What it proves |
 |---|---|---|
-| Role matrix | `*RoleMatrixTest` in each service | every endpoint × every caller (anonymous, 5 roles, `SERVICE`) → 401 / 403 / allowed; the table is the contract, also for the mobile courier app |
+| Role matrix | `*RoleMatrixTest` in each service | every endpoint × every caller (anonymous, 5 roles, `SERVICE`, and each allowed role with a temporary password) → 401 / 403 / allowed; the table is the contract, also for the mobile courier app |
 | Ownership (A vs B) | `OrderAccessTest`, `DeliveryAccessTest`, `RestaurantAccessTest` | who may see which order, delivery, restaurant |
 | Status transitions | `OrderTransitionsTest` | the graph, who may make each step, cancel at every status × every caller, every invalid move → 409 |
 | Through the gateway | `e2e/tests/authz.spec.ts` | the same A-vs-B cases with real tokens and seed data |
 | Main flow in browsers | `e2e/tests/order-flow.spec.ts` | customer orders → kitchen cooks → courier delivers with a photo → customer sees *Delivered* |
+| Accounts in browsers | `e2e/tests/accounts.spec.ts` | admin reset → *Set a new password*; block ends a live session; 5 wrong passwords lock; Account page |
 | Smoke | `scripts/smoke-test.sh` | the whole API flow with curl, in ~5 s |
 
 The seed has every role twice (customer, customer2, staff/staff2, owner/owner2, courier…courier3)
