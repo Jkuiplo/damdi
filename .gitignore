@@ -10,6 +10,9 @@ target/
 
 # Node
 node_modules/
+# Playwright output (e2e/)
+test-results/
+playwright-report/
 dist/
 *.tsbuildinfo
 

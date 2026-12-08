@@ -9,6 +9,8 @@ cp deploy/compose/.env.example deploy/compose/.env    # local demo values, edit 
 docker compose -f deploy/compose/docker-compose.yml up -d --build
 open http://localhost:8080                            # demo accounts: see the login page
 ./scripts/smoke-test.sh                               # end-to-end check, ~10 s
+./scripts/test-all.sh --e2e                           # every test suite (see docs/README.md#tests)
+./scripts/reset-demo.sh                               # back to the demo data
 ./scripts/dev-https.sh                                # optional: HTTPS on :8443 for phones (location)
 ```
 

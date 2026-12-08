@@ -24,6 +24,12 @@ log_format json escape=json '{"@timestamp":"$time_iso8601","service":"gateway","
     '"upstream":"$upstream_addr","bytes":$body_bytes_sent}';
 access_log /dev/stdout json;
 
+# Look service names up again at request time (cached 10 s) instead of once at startup:
+# when a service container is re-created it gets a new IP, and a gateway that kept the
+# old one would send requests to whichever container got that IP next.
+# 127.0.0.11 is Docker's built-in DNS; in the cloud this file becomes ALB rules anyway.
+resolver ${GATEWAY_RESOLVER} valid=10s ipv6=off;
+
 # Brute-force protection for login: 30 attempts/minute per client IP (burst 20).
 limit_req_zone $binary_remote_addr zone=login:10m rate=30r/m;
 

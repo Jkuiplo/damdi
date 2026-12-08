@@ -1,0 +1,90 @@
+package kz.damdi.order.api;
+
+import static kz.damdi.order.api.RoleMatrix.row;
+
+import java.util.UUID;
+import java.util.stream.Stream;
+import kz.damdi.order.config.JwtConfig;
+import kz.damdi.order.config.SecurityConfig;
+import kz.damdi.order.service.AnalyticsService;
+import kz.damdi.order.service.AuthService;
+import kz.damdi.order.service.OrderService;
+import kz.damdi.order.service.UserAdminService;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+/** Every order-service endpoint against every kind of caller. See {@link RoleMatrix} for the letters. */
+@WebMvcTest
+@Import({SecurityConfig.class, JwtConfig.class})
+@EnableConfigurationProperties(kz.damdi.order.config.DamdiProperties.class)
+@TestPropertySource(properties = {
+    "damdi.jwt.secret=test-secret-test-secret-test-secret-1234",
+    "damdi.jwt.issuer=damdi"})
+class OrderRoleMatrixTest {
+
+    private static final String ID = UUID.randomUUID().toString();
+    private static final String R = RoleMatrix.RESTAURANT.toString();
+    private static final String NEW_ORDER = "{\"restaurantId\":\"" + R + "\",\"items\":[{\"menuItemId\":\"" + ID
+        + "\",\"quantity\":1}],\"dropoffAddress\":\"x\",\"dropoffLat\":51.1,\"dropoffLng\":71.4}";
+    private static final String NEW_USER = "{\"email\":\"n@damdi.kz\",\"password\":\"password1\","
+        + "\"fullName\":\"N\",\"role\":\"CUSTOMER\"}";
+
+    @Autowired
+    MockMvc mvc;
+    @MockitoBean
+    OrderService orderService;
+    @MockitoBean
+    AuthService authService;
+    @MockitoBean
+    UserAdminService userAdminService;
+    @MockitoBean
+    AnalyticsService analyticsService;
+
+    static Stream<RoleMatrix.Row> endpoints() {
+        return Stream.of(
+            //                                                                            anon cust staff own cour admin svc
+            row("POST", "/api/auth/login", "{\"email\":\"a@b.kz\",\"password\":\"x\"}", "A    A    A     A   A    A     A"),
+            row("POST", "/api/auth/register",
+                "{\"email\":\"a@b.kz\",\"password\":\"password1\",\"fullName\":\"A\"}", "A    A    A     A   A    A     A"),
+            row("GET", "/api/auth/me",                                                    "U    A    A     A   A    A     F"),
+
+            row("POST", "/api/orders", NEW_ORDER,                                         "U    A    F     F   F    F     F"),
+            row("GET", "/api/orders/my",                                                  "U    A    F     F   F    F     F"),
+            // any logged-in user may ask; OrderAccess then answers 404 unless it is "their" order
+            row("GET", "/api/orders/" + ID,                                               "U    A    A     A   A    A     F"),
+            // who may make WHICH step is decided by OrderTransitions (see OrderTransitionsTest)
+            row("POST", "/api/orders/" + ID + "/transitions", "{\"to\":\"ACCEPTED\"}",   "U    A    A     F   A    A     F"),
+            row("GET", "/api/orders/restaurant/" + R + "?active=true",                    "U    F    A     A   F    A     F"),
+            row("GET", "/api/orders/available",                                           "U    F    F     F   A    F     F"),
+            row("GET", "/api/orders/courier?active=true",                                 "U    F    F     F   A    F     F"),
+
+            row("GET", "/api/analytics/restaurants/" + R,                                 "U    F    F     A   F    A     F"),
+            row("GET", "/api/analytics/platform",                                         "U    F    F     F   F    A     F"),
+
+            row("GET", "/api/admin/orders",                                               "U    F    F     F   F    A     F"),
+            row("GET", "/api/admin/orders/active-counts",                                 "U    F    F     F   F    A     F"),
+            row("POST", "/api/admin/orders/" + ID + "/force-status",
+                "{\"status\":\"CANCELLED\",\"reason\":\"test\"}",                         "U    F    F     F   F    A     F"),
+            row("GET", "/api/admin/users",                                                "U    F    F     F   F    A     F"),
+            row("POST", "/api/admin/users", NEW_USER,                                     "U    F    F     F   F    A     F"),
+            row("PATCH", "/api/admin/users/" + ID, "{\"enabled\":false}",                 "U    F    F     F   F    A     F"),
+
+            row("POST", "/internal/orders/" + ID + "/assign-courier",
+                "{\"courierId\":\"" + RoleMatrix.COURIER + "\"}",                         "U    F    F     F   F    F     A"),
+            row("POST", "/internal/orders/" + ID + "/status", "{\"to\":\"DELIVERED\"}",  "U    F    F     F   F    F     A"),
+            row("GET", "/internal/orders/" + ID,                                          "U    F    F     F   F    F     A"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("endpoints")
+    void onlyTheRightCallersGetThrough(RoleMatrix.Row row) throws Exception {
+        RoleMatrix.check(mvc, row);
+    }
+}

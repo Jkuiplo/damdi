@@ -13,19 +13,25 @@ docker compose ps             # wait until everything is (healthy); minio-init e
 ```
 Open **http://localhost:8080**. If port 8080 is taken, set `GATEWAY_HOST_PORT` in `.env`.
 
-Stop: `docker compose down`. Reset all data (database, photos): `docker compose down -v`.
+Stop: `docker compose down`. Back to the demo data (deletes orders, users, photos; keeps the
+containers): `./scripts/reset-demo.sh` from the repo root, ~30 s. It refuses to run unless the
+profile is `dev`. Delete everything including volumes: `docker compose down -v`.
 
 ## Demo accounts (dev seed, password `demo1234`)
 | Email | Role | Sees |
 |---|---|---|
 | customer@damdi.kz | Customer | restaurants, cart, checkout, live tracking, history |
+| customer2@damdi.kz | Customer (Bauyrzhan) | a second customer, for "cannot see others' orders" |
 | staff@damdi.kz | Restaurant staff (Tandyr & Co) | live order queue, no money |
 | staff2@damdi.kz | Restaurant staff (Plov Republic) | — |
 | owner@damdi.kz | Restaurant owner (Tandyr & Co) | analytics (read-only) |
+| owner2@damdi.kz | Restaurant owner (Plov Republic) | — |
 | courier@damdi.kz | Courier (Timur) | available/assigned orders, map, photo |
 | courier2@damdi.kz | Courier (Asel) | — |
+| courier3@damdi.kz | Courier (Yerlan) | used by the browser E2E test |
 | admin@damdi.kz | Admin | everything |
 
+Every role except admin exists twice (A and B), so tenant isolation can be tried by hand.
 The login page has one-click buttons for the first account of each role. The seed also contains 5 Astana restaurants
 with menus and ~30 days of past orders, so the charts are not empty. Seed data is loaded
 **only with the `dev` profile** (`SPRING_PROFILES_ACTIVE=dev`).
@@ -81,14 +87,31 @@ local HTTPS listener: `BASE_URL=https://localhost:8443` (curl must accept the ce
 `X-Request-Id` starting with `smoke-<timestamp>`, so you can find the run in the logs:
 `docker compose logs | grep smoke-<timestamp>` (the script prints the id at the end).
 
-## Unit tests
+## Tests
 ```bash
-cd services/order-service && ./mvnw test     # 44 tests: the full status-transition matrix, access rules
-cd services/restaurant-service && ./mvnw test
-cd services/courier-service && ./mvnw test
-cd functions/photo-verifier && npm ci && npm test
-cd frontend && npm ci && npm test && npm run build
+./scripts/test-all.sh            # all unit suites, ~40 s
+./scripts/test-all.sh --e2e      # + smoke test and Playwright against the running stack
 ```
+| Suite | Tests | What |
+|---|---|---|
+| order-service | 134 | role matrix (every endpoint × every caller), who may see an order, status graph, cancel at every status × every caller |
+| restaurant-service | 27 | role matrix, owner/staff only for their own restaurant |
+| courier-service | 46 | role matrix (the mobile app's endpoints), who may watch a delivery, claim/photo rules |
+| photo-verifier, frontend | 5, 6 | mock verifier, helpers |
+| `scripts/smoke-test.sh` | 29 checks | the whole flow through the gateway with curl |
+| `e2e/` (Playwright) | 8 | A-vs-B isolation through the gateway; the main flow in three browsers |
+
+Single suites: `cd services/order-service && ./mvnw test`, `cd frontend && npm test`, and so on.
+
+**Playwright** (`e2e/`, needs the stack running):
+```bash
+cd e2e && npm ci
+npm run install-browser                   # once: Playwright's own Chromium
+npx playwright test                       # or CHROMIUM_PATH=/usr/bin/chromium npx playwright test
+npx playwright show-report                # after a failure: screenshots and a trace
+```
+`BASE_URL` points it elsewhere (default `http://localhost:8080`). The tests leave the demo data
+usable (the API test cancels its order); `./scripts/reset-demo.sh` cleans up completely.
 
 ## Useful local URLs
 | URL | What |
@@ -131,7 +154,7 @@ The ones you are most likely to change:
 - **"Use my location" says it needs HTTPS**: see *On a phone* above.
 - **Address is not filled in**: the public Nominatim server is rate-limited (≈1 request/s) or
   unreachable; type the address, the order still works.
-- **Seed data changed (e.g. after this update to Astana)**: seeds only insert missing rows, so
-  reset local data once: `docker compose down -v && docker compose up -d`.
+- **Seed data changed (e.g. new demo accounts)**: seeds only insert missing rows, so rebuild
+  and reset once: `docker compose up -d --build && ./scripts/reset-demo.sh`.
 - **Photo stays "checking"**: `docker compose logs photo-verifier minio`. MinIO queues events
   on disk (`minio-queue` volume) and retries when the verifier is back.

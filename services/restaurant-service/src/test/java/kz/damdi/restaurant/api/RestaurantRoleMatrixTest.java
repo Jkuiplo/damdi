@@ -1,0 +1,74 @@
+package kz.damdi.restaurant.api;
+
+import static kz.damdi.restaurant.api.RoleMatrix.row;
+
+import java.util.UUID;
+import java.util.stream.Stream;
+import kz.damdi.restaurant.config.SecurityConfig;
+import kz.damdi.restaurant.service.MenuService;
+import kz.damdi.restaurant.service.RestaurantService;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+/**
+ * Every restaurant-service endpoint against every kind of caller (letters: see {@link RoleMatrix}).
+ * "A" for owner/staff only means "past the role check": whether it is THEIR restaurant is
+ * decided by RestaurantAccess (RestaurantAccessTest).
+ */
+@WebMvcTest(controllers = {RestaurantController.class, MenuController.class, InternalController.class})
+@Import(SecurityConfig.class)
+@TestPropertySource(properties = {
+    "damdi.jwt.secret=test-secret-test-secret-test-secret-1234",
+    "damdi.jwt.issuer=damdi"})
+class RestaurantRoleMatrixTest {
+
+    private static final String R = "/api/restaurants/" + RoleMatrix.RESTAURANT;
+    private static final String ID = UUID.randomUUID().toString();
+    private static final String RESTAURANT = "{\"name\":\"X\",\"cuisine\":\"Y\",\"address\":\"Z\",\"lat\":51.1,\"lng\":71.4}";
+    private static final String CATEGORY = "{\"name\":\"Soups\",\"position\":1}";
+    private static final String ITEM = "{\"categoryId\":\"" + ID + "\",\"name\":\"Soup\",\"priceMinor\":100}";
+
+    @Autowired
+    MockMvc mvc;
+    @MockitoBean
+    RestaurantService restaurantService;
+    @MockitoBean
+    MenuService menuService;
+
+    static Stream<RoleMatrix.Row> endpoints() {
+        return Stream.of(
+            //                                                                    anon cust staff own cour admin svc
+            row("GET", "/api/restaurants",                                         "A    A    A     A   A    A     A"),
+            row("GET", R,                                                          "A    A    A     A   A    A     A"),
+            row("GET", R + "/menu",                                                "A    A    A     A   A    A     A"),
+
+            row("POST", "/api/restaurants", RESTAURANT,                            "U    F    F     F   F    A     F"),
+            row("PUT", R, RESTAURANT,                                              "U    F    F     A   F    A     F"),
+            row("PATCH", R + "/active", "{\"active\":false}",                      "U    F    F     F   F    A     F"),
+
+            row("POST", R + "/categories", CATEGORY,                               "U    F    F     A   F    A     F"),
+            row("PUT", R + "/categories/" + ID, CATEGORY,                          "U    F    F     A   F    A     F"),
+            row("DELETE", R + "/categories/" + ID,                                 "U    F    F     A   F    A     F"),
+            row("POST", R + "/items", ITEM,                                        "U    F    F     A   F    A     F"),
+            row("PUT", R + "/items/" + ID, ITEM,                                   "U    F    F     A   F    A     F"),
+            row("DELETE", R + "/items/" + ID,                                      "U    F    F     A   F    A     F"),
+            // staff may mark an item sold out (stop-list), nothing else on the menu
+            row("PATCH", R + "/items/" + ID + "/availability", "{\"available\":false}", "U F    A     A   F    A     F"),
+
+            row("POST", "/internal/menu-items/lookup",
+                "{\"restaurantId\":\"" + RoleMatrix.RESTAURANT + "\",\"itemIds\":[\"" + ID + "\"]}",
+                                                                                   "U    F    F     F   F    F     A"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("endpoints")
+    void onlyTheRightCallersGetThrough(RoleMatrix.Row row) throws Exception {
+        RoleMatrix.check(mvc, row);
+    }
+}

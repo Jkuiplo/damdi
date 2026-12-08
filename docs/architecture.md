@@ -88,7 +88,9 @@ All calls have connect/read timeouts and forward the `X-Request-Id`.
   orders") sit in small plain classes (`OrderAccess`, `RestaurantAccess`, `DeliveryAccess`)
   with unit tests.
 - **Service-to-service**: the caller signs a 60-second token with role `SERVICE`. `/internal/**`
-  accepts only that role, and the gateway does not route `/internal/**` at all.
+  accepts only that role, and the gateway does not route `/internal/**` at all. The other way
+  round holds too: a `SERVICE` token is refused (403) on every public `/api/**` endpoint, so
+  a leaked service token cannot read orders or act as a user.
 
 ### Why auth lives in order-service
 The brief asks for exactly three services, so a separate identity service was not an option.
@@ -281,10 +283,42 @@ Status codes: 400 validation, 401 no/bad token, 403 role not allowed, 404 not fo
 yours* (so ids of other people's orders are not confirmed to exist), 409 illegal transition or
 concurrent change, 503 a dependency is down.
 
+**403 or 404?** The rule the tests check:
+
+| Situation | Answer | Example |
+|---|---|---|
+| your role may not use this endpoint at all | 403 | customer on `/api/admin/**`, staff on analytics |
+| the endpoint takes a restaurant id that is not yours | 403 | staff B on restaurant A's queue, owner B on A's analytics or menu |
+| a single order / delivery / photo that is not yours | **404** | customer B reads A's order, courier 2 tracks courier 1's delivery |
+| your order, but you may not make this step | 403 | customer cancels after the kitchen accepted |
+| nobody may make this step from this status | 409 | READY → PREPARING, any cancel after pickup |
+
+A restaurant id is public (it is in the restaurant list), so a 403 there reveals nothing;
+an order id is private, so "not yours" looks exactly like "does not exist".
+Known quirk, kept for compatibility: a cancel without the required reason answers 403, not 400.
+
 ## Money
 Amounts are **integers in tiyn** (1 ₸ = 100 tiyn), with names ending in `Minor`. Integers avoid
 floating-point rounding, and the price is always computed **on the server** from
 restaurant-service data. The client never sends prices.
+
+## Tests
+
+| Layer | Where | What it proves |
+|---|---|---|
+| Role matrix | `*RoleMatrixTest` in each service | every endpoint × every caller (anonymous, 5 roles, `SERVICE`) → 401 / 403 / allowed; the table is the contract, also for the mobile courier app |
+| Ownership (A vs B) | `OrderAccessTest`, `DeliveryAccessTest`, `RestaurantAccessTest` | who may see which order, delivery, restaurant |
+| Status transitions | `OrderTransitionsTest` | the graph, who may make each step, cancel at every status × every caller, every invalid move → 409 |
+| Through the gateway | `e2e/tests/authz.spec.ts` | the same A-vs-B cases with real tokens and seed data |
+| Main flow in browsers | `e2e/tests/order-flow.spec.ts` | customer orders → kitchen cooks → courier delivers with a photo → customer sees *Delivered* |
+| Smoke | `scripts/smoke-test.sh` | the whole API flow with curl, in ~5 s |
+
+The seed has every role twice (customer, customer2, staff/staff2, owner/owner2, courier…courier3)
+so tenant isolation can be tested with real accounts. `scripts/reset-demo.sh` restores it.
+
+The gateway looks service names up again at request time (`resolver` + variables in
+`proxy_pass`, cached 10 s). Without that, nginx keeps the IPs it saw at startup, and after a
+service container is re-created (new IP) requests go to the wrong container.
 
 ## Phase 2 (cloud): what maps to what
 Nothing is built for this yet (no Terraform/Kubernetes/CI, as agreed); this is the map.

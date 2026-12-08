@@ -59,7 +59,7 @@ export function CourierPage() {
           {claim.error && <ErrorBox>{errorMessage(claim.error)}</ErrorBox>}
           {open.data?.length === 0 && <EmptyState title="No orders waiting">New orders appear here automatically.</EmptyState>}
           {open.data?.map((o) => (
-            <Card key={o.id} className="flex flex-wrap items-center gap-3 p-4">
+            <Card key={o.id} label={`Order #${shortId(o.id)}`} className="flex flex-wrap items-center gap-3 p-4">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2"><p className="font-semibold">{o.restaurantName}</p><StatusBadge status={o.status} /></div>
                 <p className="mt-1 flex items-center gap-1 text-sm text-ink-muted"><Store className="size-3.5" /> {o.restaurantAddress}</p>
@@ -96,7 +96,7 @@ function ActiveDelivery({ order }: { order: Order }) {
   const leg = live.routes[0];
 
   return (
-    <Card className="overflow-hidden">
+    <Card label={`Order #${shortId(order.id)}`} className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 p-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">#{shortId(order.id)}</p>

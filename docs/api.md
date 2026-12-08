@@ -24,6 +24,9 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
   404 also means "exists but is not yours".
 - **Tracing**: send `X-Request-Id` to choose the correlation id; it is echoed back.
 - `/internal/**`: service-to-service only (role `SERVICE`), never routed by the gateway.
+  A `SERVICE` token is refused (403) on every `/api/**` endpoint.
+- 403 vs 404: see [architecture.md](architecture.md#errors). Short version: 404 for a single
+  order/delivery that is not yours, 403 for an endpoint or restaurant you may not use.
 
 ## Endpoints
 

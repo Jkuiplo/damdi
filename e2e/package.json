@@ -1,0 +1,15 @@
+{
+  "name": "damdi-e2e",
+  "private": true,
+  "type": "module",
+  "description": "End-to-end tests against a running stack (docker compose up). See docs/README.md#tests.",
+  "scripts": {
+    "test": "playwright test",
+    "test:api": "playwright test tests/authz.spec.ts",
+    "test:ui": "playwright test tests/order-flow.spec.ts",
+    "install-browser": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}
