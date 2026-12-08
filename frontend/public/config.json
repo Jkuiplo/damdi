@@ -2,6 +2,8 @@
   "mapProvider": "osm",
   "mapTileUrl": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
   "mapAttribution": "© OpenStreetMap contributors",
-  "mapCenter": [76.9286, 43.2389],
+  "mapCenter": [71.4300, 51.1450],
+  "city": "Astana",
+  "maxDeliveryKm": 15,
   "mapZoom": 12
 }

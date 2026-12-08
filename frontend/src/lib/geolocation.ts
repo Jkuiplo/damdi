@@ -1,0 +1,39 @@
+import type { LatLng } from "./geo";
+
+/**
+ * Browsers only give the device location to "secure" pages: HTTPS, or http://localhost.
+ * Opening the app as http://192.168.x.x on a phone therefore cannot share location;
+ * scripts/dev-https.sh turns on HTTPS for the local gateway (docs/README.md).
+ */
+export function geolocationProblem(): string | null {
+  if (!("geolocation" in navigator)) return "This browser cannot share its location.";
+  if (!window.isSecureContext) {
+    return "Location sharing needs a secure (https://) page. Open the app over HTTPS to use it.";
+  }
+  return null;
+}
+
+/** Turns the browser's numeric error codes into a sentence a user can act on. */
+export function geolocationErrorText(err: GeolocationPositionError): string {
+  switch (err.code) {
+    case err.PERMISSION_DENIED:
+      return "Location access was blocked. Allow it for this site in the browser settings, or tap the map.";
+    case err.TIMEOUT:
+      return "Finding your location took too long. Try again, or tap the map.";
+    default:
+      return "Your location is not available right now (is location turned on?). Tap the map instead.";
+  }
+}
+
+/** One-time position fix, e.g. for "use my location". */
+export function currentPosition(): Promise<LatLng> {
+  const problem = geolocationProblem();
+  if (problem) return Promise.reject(new Error(problem));
+  return new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      (err) => reject(new Error(geolocationErrorText(err))),
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 } // explicit tap: a fresh fix, not a cached one,
+    );
+  });
+}

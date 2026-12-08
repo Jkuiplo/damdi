@@ -5,11 +5,11 @@
 -- Prices are in tiyn: 250000 = 2 500 ₸.
 
 INSERT INTO restaurants (id, name, description, cuisine, address, lat, lng, avg_prep_minutes) VALUES
- ('11111111-0000-4000-8000-000000000001', 'Tandyr & Co',    'Samsa and flatbread straight from the clay oven.', 'Central Asian', 'Abylai Khan Ave 62, Almaty',  43.2567, 76.9456, 15),
- ('11111111-0000-4000-8000-000000000002', 'Plov Republic',  'Slow-cooked plov, lagman and manty.',              'Central Asian', 'Tole Bi St 101, Almaty',      43.2539, 76.9218, 20),
- ('11111111-0000-4000-8000-000000000003', 'Green Bowl',     'Salads, bowls and fresh juices.',                  'Healthy',       'Dostyk Ave 89, Almaty',       43.2372, 76.9572, 10),
- ('11111111-0000-4000-8000-000000000004', 'Sakura Roll',    'Rolls, ramen and poke.',                           'Japanese',      'Al-Farabi Ave 77/8, Almaty',  43.2185, 76.9286, 25),
- ('11111111-0000-4000-8000-000000000005', 'Burger Lab',     'Smash burgers and hand-cut fries.',                'Burgers',       'Satpayev St 30A, Almaty',     43.2409, 76.9145, 15)
+ ('11111111-0000-4000-8000-000000000001', 'Tandyr & Co',    'Samsa and flatbread straight from the clay oven.', 'Central Asian', 'Kenesary St 40, Astana',      51.1676, 71.4235, 15),
+ ('11111111-0000-4000-8000-000000000002', 'Plov Republic',  'Slow-cooked plov, lagman and manty.',              'Central Asian', 'Respublika Ave 13, Astana',   51.1680, 71.4345, 20),
+ ('11111111-0000-4000-8000-000000000003', 'Green Bowl',     'Salads, bowls and fresh juices.',                  'Healthy',       'Kabanbay Batyr Ave 11, Astana', 51.1239, 71.4296, 10),
+ ('11111111-0000-4000-8000-000000000004', 'Sakura Roll',    'Rolls, ramen and poke.',                           'Japanese',      'Dostyk St 5, Astana',         51.1278, 71.4385, 25),
+ ('11111111-0000-4000-8000-000000000005', 'Burger Lab',     'Smash burgers and hand-cut fries.',                'Burgers',       'Turan Ave 24, Astana',        51.1355, 71.4110, 15)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO menu_categories (id, restaurant_id, name, position) VALUES

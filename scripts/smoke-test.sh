@@ -2,13 +2,13 @@
 # End-to-end smoke test: drives one order through its whole life cycle using only
 # the public API behind the gateway (the same calls the web app makes).
 #
-#   ./scripts/smoke-test.sh                    # against http://localhost:8088
+#   ./scripts/smoke-test.sh                    # against http://localhost:8080
 #   BASE_URL=https://staging.example ./scripts/smoke-test.sh
 #
 # Needs: bash, curl, jq. Uses the demo accounts from the dev seed (password demo1234).
 set -euo pipefail
 
-BASE_URL="${BASE_URL:-http://localhost:8088}"
+BASE_URL="${BASE_URL:-http://localhost:8080}"
 PASSWORD="${DEMO_PASSWORD:-demo1234}"
 RESTAURANT_ID="11111111-0000-4000-8000-000000000001"   # Tandyr & Co (seed)
 RUN_ID="smoke-$(date +%s)"                              # correlation id prefix: grep the logs for it
@@ -65,12 +65,15 @@ MENU=$(expect 200 GET "/api/restaurants/$RESTAURANT_ID/menu" "")
 ITEMS=$(jq -c '[.categories[].items[] | select(.available)][:2] | map({menuItemId: .id, quantity: 2})' <<<"$MENU")
 EXPECTED_FOOD=$(jq '[.categories[].items[] | select(.available)][:2] | map(.priceMinor * 2) | add' <<<"$MENU")
 ORDER=$(expect 201 POST /api/orders "$CUSTOMER" "{\"restaurantId\":\"$RESTAURANT_ID\",\"items\":$ITEMS,
-  \"dropoffAddress\":\"Smoke test, Kabanbay Batyr 50\",\"dropoffLat\":43.2330,\"dropoffLng\":76.9560}")
+  \"dropoffAddress\":\"Smoke test, Mangilik El Ave 20\",\"dropoffLat\":51.1220,\"dropoffLng\":71.4400}")
 ORDER_ID=$(jq -r .id <<<"$ORDER")
 [[ $(jq -r .status <<<"$ORDER") == CREATED ]] || fail "new order is not CREATED"
 [[ $(jq .itemsTotalMinor <<<"$ORDER") == "$EXPECTED_FOOD" ]] || fail "server-side price mismatch"
 ok "order ${ORDER_ID:0:8} created, prices computed by the server ($(jq .totalMinor <<<"$ORDER") tiyn)"
 expect 400 POST /api/orders "$CUSTOMER" "{\"restaurantId\":\"$RESTAURANT_ID\",\"items\":[]}" >/dev/null && ok "invalid order -> 400"
+R=$(expect 400 POST /api/orders "$CUSTOMER" "{\"restaurantId\":\"$RESTAURANT_ID\",\"items\":$ITEMS,
+  \"dropoffAddress\":\"Almaty\",\"dropoffLat\":43.2380,\"dropoffLng\":76.9460}")
+check "address in another city -> 400 (too far)" '.detail | test("too far")' "$R"
 
 step "4. Restaurant staff works the order"
 expect 403 POST "/api/orders/$ORDER_ID/transitions" "$CUSTOMER" '{"to":"ACCEPTED"}' >/dev/null && ok "customer cannot accept (403)"
@@ -86,23 +89,27 @@ step "5. Courier takes and picks up the order"
 expect 200 PATCH /api/couriers/me/availability "$COURIER" '{"available":true}' >/dev/null && ok "courier online"
 R=$(expect 200 GET /api/orders/available "$COURIER"); check "order listed as available" "any(.id == \"$ORDER_ID\")" "$R"
 expect 200 POST "/api/deliveries/$ORDER_ID/claim" "$COURIER" >/dev/null && ok "claimed"
-expect 204 PUT /api/couriers/me/location "$COURIER" '{"lat":43.2560,"lng":76.9450,"heading":90}' >/dev/null && ok "position sent"
+expect 204 PUT /api/couriers/me/location "$COURIER" '{"lat":51.1670,"lng":71.4240,"heading":90}' >/dev/null && ok "position sent"
 expect 200 POST "/api/orders/$ORDER_ID/transitions" "$COURIER" '{"to":"PICKED_UP"}' >/dev/null && ok "READY -> PICKED_UP"
 TRACK=$(expect 200 GET "/api/deliveries/$ORDER_ID/tracking" "$CUSTOMER")
-check "customer sees the courier's live position" '.courierLocation.lat == 43.256' "$TRACK"
+check "customer sees the courier's live position" '.courierLocation.lat == 51.167' "$TRACK"
 expect 404 GET "/api/deliveries/$ORDER_ID/tracking" "$OTHER_STAFF" >/dev/null && ok "staff of another restaurant cannot track it (404: existence not revealed)"
-R=$(expect 200 GET "/api/routes?fromLat=43.2560&fromLng=76.9450&toLat=43.2330&toLng=76.9560" "$CUSTOMER")
+R=$(expect 200 GET "/api/routes?fromLat=51.1670&fromLng=71.4240&toLat=51.1220&toLng=71.4400" "$CUSTOMER")
 check "road route available ($(jq -r .provider <<<"$R"))" '.coordinates | length > 1' "$R"
+R=$(expect 200 GET "/api/geocode/reverse?lat=51.1283&lng=71.4305" "$CUSTOMER")
+check "address lookup answers (provider $(jq -r .provider <<<"$R"), label: $(jq -r '.label // "none"' <<<"$R"))" 'has("label")' "$R"
 
 step "6. Delivery photo -> storage event -> verifier -> DELIVERED"
 # Mock verifier accepts JPEG/PNG between 10 KB and 10 MB (checks the magic bytes).
 { printf '\xff\xd8\xff\xe0'; head -c 40000 /dev/zero; } > "$TMP/photo.jpg"
 UPLOAD=$(expect 200 POST "/api/deliveries/$ORDER_ID/photos/upload-url" "$COURIER" '{"contentType":"image/jpeg"}')
 mapfile -t HEADERS < <(jq -r '.headers | to_entries[] | "-H\n\(.key): \(.value)"' <<<"$UPLOAD")
+PUT_URL=$(jq -r .url <<<"$UPLOAD")
+[[ $PUT_URL == /* ]] && PUT_URL="$BASE_URL$PUT_URL"   # local: relative URL through the gateway
 PUT_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' -X "$(jq -r .method <<<"$UPLOAD")" "${HEADERS[@]}" \
-  --data-binary "@$TMP/photo.jpg" "$(jq -r .url <<<"$UPLOAD")")
+  --data-binary "@$TMP/photo.jpg" "$PUT_URL")
 [[ $PUT_STATUS == 200 ]] || fail "upload to storage failed: HTTP $PUT_STATUS"
-ok "photo uploaded straight to object storage (presigned PUT)"
+ok "photo uploaded to object storage with the presigned PUT (services never see the bytes)"
 for _ in $(seq 1 30); do
   STATUS_NOW=$(expect 200 GET "/api/orders/$ORDER_ID" "$CUSTOMER" | jq -r .status)
   [[ $STATUS_NOW == DELIVERED ]] && break

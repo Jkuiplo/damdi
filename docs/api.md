@@ -15,7 +15,7 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 ## Conventions
 - **One entry point**: clients call `http://<gateway>/api/...`; the gateway routes by path prefix
   (`/api/restaurants` → restaurant, `/api/auth|orders|analytics|admin` → order,
-  `/api/couriers|deliveries|routes` → courier).
+  `/api/couriers|deliveries|routes|geocode` → courier, `/raw-uploads/...` → object storage).
 - **Auth**: `Authorization: Bearer <JWT>`. Public endpoints: login, register, restaurant list/details/menu.
 - **JSON** everywhere; ids are UUIDs; times are ISO-8601 UTC; dates `yyyy-MM-dd`.
 - **Money**: integers in tiyn (`...Minor`, 1 ₸ = 100). Staff responses have money fields set to `null`.
@@ -47,7 +47,7 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 | POST `/api/auth/login` | public | email + password → `{token, user}` |
 | POST `/api/auth/register` | public | new customer account (+ token) |
 | GET `/api/auth/me` | any | own profile |
-| POST `/api/orders` | customer | place order; prices from restaurant-service |
+| POST `/api/orders` | customer | place order; prices from restaurant-service; 400 if the drop-off is over `MAX_DELIVERY_KM` from the restaurant |
 | GET `/api/orders/my` | customer | own orders |
 | GET `/api/orders/{id}` | involved users, admin | one order with items and history |
 | POST `/api/orders/{id}/transitions` `{to, reason?}` | depends on step (see [life cycle](architecture.md#order-life-cycle)) | change status |
@@ -74,22 +74,23 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 | PATCH `/api/couriers/{id}/active` | admin | (de)activate |
 | POST `/api/deliveries/{orderId}/claim` | courier (online) | take an order |
 | GET `/api/deliveries/{orderId}/tracking` | customer, courier, restaurant of the order; admin | live position + pickup/drop-off |
-| POST `/api/deliveries/{orderId}/photos/upload-url` `{contentType}` | assigned courier, PICKED_UP | presigned PUT |
+| POST `/api/deliveries/{orderId}/photos/upload-url` `{contentType}` | assigned courier, PICKED_UP | presigned PUT (locally a relative URL: send it to the same origin) |
 | GET `/api/deliveries/{orderId}/photos` | involved users, admin | photos + status + presigned GET |
 | GET `/api/routes?fromLat&fromLng&toLat&toLng` | any logged-in user | road route, distance, duration, `approximate` flag |
+| GET `/api/geocode/reverse?lat&lng` | any logged-in user | street address for a point (`label` null if unknown) |
 | POST `/internal/couriers` | SERVICE | courier profile for a new courier user |
 | POST `/internal/photos/result` | SERVICE | verification result from the function |
 
 ## Example: place and follow an order with curl
 ```bash
-G=http://localhost:8088
+G=http://localhost:8080
 TOKEN=$(curl -s $G/api/auth/login -H 'Content-Type: application/json' \
   -d '{"email":"customer@damdi.kz","password":"demo1234"}' | jq -r .token)
 
 curl -s $G/api/orders -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{
   "restaurantId": "11111111-0000-4000-8000-000000000001",
   "items": [{"menuItemId": "33333333-0000-4000-8000-000000000101", "quantity": 2}],
-  "dropoffAddress": "Kabanbay Batyr 50", "dropoffLat": 43.233, "dropoffLng": 76.956
+  "dropoffAddress": "Mangilik El Ave 20", "dropoffLat": 51.122, "dropoffLng": 71.440
 }' | jq '{id, status, totalMinor}'
 ```
 `scripts/smoke-test.sh` is a complete, commented example of every role's calls.

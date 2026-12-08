@@ -43,7 +43,7 @@ class OrderServiceTest {
 
     @BeforeEach
     void setUp() {
-        var props = new DamdiProperties(null, null, new DamdiProperties.Orders(50_000), null);
+        var props = new DamdiProperties(null, null, new DamdiProperties.Orders(50_000, 15), null);
         Clock clock = Clock.fixed(Instant.parse("2026-01-01T10:00:00Z"), ZoneOffset.UTC);
         service = new OrderService(orders, restaurants, props, clock);
     }
@@ -84,6 +84,18 @@ class OrderServiceTest {
         assertThatThrownBy(() -> service.create(CUSTOMER, request(new CreateOrderRequest.Line(UUID.randomUUID(), 1))))
             .isInstanceOf(ApiException.class)
             .hasMessageContaining("does not exist");
+        verify(orders, never()).save(any());
+    }
+
+    @Test
+    void rejectsAddressTooFarFromRestaurant() {
+        when(restaurants.lookup(eq(RESTAURANT), any())).thenReturn(menu(true, true));
+        // restaurant is in Almaty (43.25, 76.92); drop-off in Astana is ~970 km away
+        var far = new CreateOrderRequest(RESTAURANT, List.of(new CreateOrderRequest.Line(PLOV, 1)),
+            "Kabanbay Batyr 1, Astana", 51.128, 71.430, null);
+        assertThatThrownBy(() -> service.create(CUSTOMER, far))
+            .isInstanceOf(ApiException.class)
+            .hasMessageContaining("too far");
         verify(orders, never()).save(any());
     }
 

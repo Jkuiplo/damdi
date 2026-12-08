@@ -13,7 +13,11 @@ public record DamdiProperties(Jwt jwt, Services services, Orders orders, Analyti
     public record Services(String restaurantUrl, String courierUrl, Duration connectTimeout, Duration readTimeout) {
     }
 
-    public record Orders(long deliveryFeeMinor) {
+    /**
+     * @param maxDeliveryKm straight-line limit from restaurant to drop-off. Straight line (not road distance)
+     *                      keeps order creation independent of the routing provider; roads add ~20-40%.
+     */
+    public record Orders(long deliveryFeeMinor, double maxDeliveryKm) {
     }
 
     public record Analytics(String timezone) {

@@ -72,5 +72,6 @@ damdi:
     read-timeout: 5s
   orders:
     delivery-fee-minor: ${DELIVERY_FEE_MINOR:50000}   # 500 ₸
+    max-delivery-km: ${MAX_DELIVERY_KM:15}            # straight line, restaurant -> drop-off
   analytics:
     timezone: ${ANALYTICS_TIMEZONE:Asia/Almaty}       # what "a day" means in daily charts

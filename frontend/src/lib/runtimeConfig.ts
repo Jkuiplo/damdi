@@ -8,14 +8,19 @@ export interface RuntimeConfig {
   mapAttribution: string;
   mapCenter: [number, number]; // [lng, lat]
   mapZoom: number;
+  city: string;
+  /** max straight-line km from restaurant to drop-off; the server enforces the same value */
+  maxDeliveryKm: number;
 }
 
 const defaults: RuntimeConfig = {
   mapProvider: "osm",
   mapTileUrl: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
   mapAttribution: "© OpenStreetMap contributors",
-  mapCenter: [76.9286, 43.2389],
+  mapCenter: [71.43, 51.145], // Astana
   mapZoom: 12,
+  city: "Astana",
+  maxDeliveryKm: 15,
 };
 
 let current: RuntimeConfig = defaults;

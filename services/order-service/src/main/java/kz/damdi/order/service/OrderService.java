@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -17,6 +18,7 @@ import kz.damdi.order.api.dto.PageDto;
 import kz.damdi.order.client.RestaurantClient;
 import kz.damdi.order.config.CurrentUser;
 import kz.damdi.order.config.DamdiProperties;
+import kz.damdi.order.domain.Geo;
 import kz.damdi.order.domain.Order;
 import kz.damdi.order.domain.OrderItem;
 import kz.damdi.order.domain.OrderStatus;
@@ -67,6 +69,12 @@ public class OrderService {
         RestaurantClient.LookupResponse menu = restaurantClient.lookup(req.restaurantId(), List.copyOf(quantities.keySet()));
         if (!menu.active()) {
             throw ApiException.badRequest("This restaurant is not accepting orders right now");
+        }
+        double km = Geo.distanceKm(menu.lat(), menu.lng(), req.dropoffLat(), req.dropoffLng());
+        if (km > props.orders().maxDeliveryKm()) {
+            throw ApiException.badRequest(String.format(Locale.ROOT,
+                "The address is too far from %s: %.1f km, the limit is %.0f km", menu.restaurantName(), km,
+                props.orders().maxDeliveryKm()));
         }
         Map<UUID, RestaurantClient.LookupResponse.Item> byId = menu.items().stream()
             .collect(Collectors.toMap(RestaurantClient.LookupResponse.Item::id, Function.identity()));

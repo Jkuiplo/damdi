@@ -7,7 +7,7 @@
 //   node scripts/courier-sim/sim.ts                       # courier@damdi.kz, full auto
 //   node scripts/courier-sim/sim.ts --order <orderId>     # only this order
 //   node scripts/courier-sim/sim.ts --no-claim --no-photo # just move along assigned orders
-// Options: --base http://localhost:8088 --email courier@damdi.kz --password demo1234
+// Options: --base http://localhost:8080 --email courier@damdi.kz --password demo1234
 //          --speed 40 (km/h)  --interval 3 (seconds between position updates)
 
 const args = process.argv.slice(2);
@@ -17,7 +17,7 @@ const opt = (name: string, def: string) => {
 };
 const flag = (name: string) => args.includes(`--${name}`);
 
-const BASE = opt("base", process.env.DAMDI_URL ?? "http://localhost:8088");
+const BASE = opt("base", process.env.DAMDI_URL ?? "http://localhost:8080");
 const EMAIL = opt("email", "courier@damdi.kz");
 const PASSWORD = opt("password", "demo1234");
 const SPEED_KMH = Number(opt("speed", "40"));
@@ -129,7 +129,9 @@ async function deliver(order: Order, start: LngLat): Promise<LngLat> {
   if (!AUTO_PHOTO) { log("At the door: upload the photo in the app (--no-photo)"); return pos; }
   const target = await api<{ url: string; method: string; headers: Record<string, string> }>(
     `/api/deliveries/${order.id}/photos/upload-url`, { method: "POST", body: { contentType: "image/jpeg" } });
-  const put = await fetch(target.url, { method: target.method, headers: target.headers, body: fakePhoto() });
+  // local setup returns a relative URL (it goes through the gateway); the cloud an absolute one
+  const url = target.url.startsWith("/") ? BASE + target.url : target.url;
+  const put = await fetch(url, { method: target.method, headers: target.headers, body: fakePhoto() });
   log(`Delivery photo uploaded (${put.status}), waiting for verification…`);
   for (let i = 0; i < 20; i++) {
     const o = await api<Order>(`/api/orders/${order.id}`);
@@ -146,7 +148,7 @@ async function main() {
   log(`Logged in as ${auth.user.fullName}`);
   const me = await api<{ location: { lat: number; lng: number } | null }>("/api/couriers/me/availability",
     { method: "PATCH", body: { available: true } });
-  let pos: LngLat = me.location ? [me.location.lng, me.location.lat] : [76.9400, 43.2510];
+  let pos: LngLat = me.location ? [me.location.lng, me.location.lat] : [71.4250, 51.1500];
   log("Online");
 
   for (;;) {

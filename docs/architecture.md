@@ -8,7 +8,7 @@
                                ▼
                     ┌──────────────────────┐
                     │ gateway (nginx)      │  routes /api/** by path, adds X-Request-Id,
-                    │ :8088 on the host    │  login rate limit, hides /internal & /actuator
+                    │ :8080 on the host    │  login rate limit, hides /internal & /actuator
                     └──┬─────┬──────┬───┬──┘
       /api/restaurants │     │      │   │ everything else
           ┌────────────┘     │      │   └──────────────┐
@@ -183,7 +183,7 @@ works through every proxy and load balancer and needs no sticky sessions or conn
 which keeps the services stateless. The cost is a little more traffic. Server-sent events are the
 upgrade if it ever matters.
 
-## Maps and routing (adapters)
+## Maps, routing and addresses (adapters)
 
 - **Map tiles** (browser): MapLibre GL via `react-map-gl`, a real map component, not an iframe.
   Tile source comes from `/config.json`, which the frontend container generates from env vars
@@ -195,6 +195,19 @@ upgrade if it ever matters.
 - **OSRM note:** the default `OSRM_URL` is the public demo server (`router.project-osrm.org`). It is
   fine for a demo but rate-limited and with no uptime guarantee. For production, self-host
   OSRM with the Kazakhstan extract or use 2GIS.
+- **Addresses** (server): `GeocodingProvider` with `NominatimGeocodingProvider` (OSM, default, no
+  key) and `TwoGisGeocodingProvider`, chosen by `GEOCODING_PROVIDER`. `GET /api/geocode/reverse`
+  turns the customer's pin into a street address. It never fails the caller: no answer means the
+  customer types the address. The coordinates are what the order really needs. Coordinates are
+  not logged (a home location is personal data).
+- **Customer location**: "Use my location" in the cart uses the browser Geolocation API. Browsers
+  only allow it on secure pages (HTTPS or `localhost`), so a phone on `http://192.168.x.x` gets a
+  clear message instead; `scripts/dev-https.sh` adds an HTTPS listener to the gateway for that.
+- **Delivery radius**: an order is refused (400) when the drop-off is more than `MAX_DELIVERY_KM`
+  (default 15) from the restaurant, measured in a straight line. Straight line on purpose:
+  order creation then does not depend on the routing provider being up. Roads add ~20–40%. The
+  cart shows the same distance and limit live (the frontend reads the same env value from
+  `/config.json`).
 - The courier simulator uses the same `/api/routes` as the app, so the courier drives along
   the line the customer sees.
 
@@ -202,8 +215,19 @@ upgrade if it ever matters.
 
 `FileStorage` interface; `S3FileStorage` uses the **AWS SDK v2 with a configurable endpoint**,
 so it talks to MinIO locally and Yandex Object Storage or AWS S3 in the cloud with only env
-changes (`S3_ENDPOINT`, `S3_REGION`, keys). Presigned URLs are signed for `S3_PUBLIC_ENDPOINT`:
-inside Docker, MinIO is `http://minio:9000`, but the browser must use `http://localhost:9000`.
+changes (`S3_ENDPOINT`, `S3_REGION`, keys).
+
+A presigned URL's signature covers the **host name**, so it must name the host the request
+finally arrives with. Two modes, chosen by `S3_PUBLIC_ENDPOINT`:
+
+- **Set** (cloud): absolute URLs to that endpoint; browsers talk to object storage directly.
+- **Empty** (local default): signed for the internal `minio:9000`, but only the path and query
+  are returned (`/raw-uploads/...?X-Amz-...`). The browser sends it to its own origin, whether
+  that is `localhost:8080`, `192.168.x.x:8443` on a phone, HTTP or HTTPS. The gateway forwards
+  `/raw-uploads/` to MinIO with `Host: minio:9000`, exactly as signed. Without this, a phone
+  would try to upload to "localhost" (itself), and an HTTPS page may not call plain-HTTP MinIO.
+
+The photo bytes pass through nginx locally, but still never through a Java service.
 
 **MinIO image note:** the official `minio/minio` and `minio/mc` images are no longer
 published. Compose uses the community rebuild `pgsty/minio` / `pgsty/mc` with **pinned tags**.
@@ -224,6 +248,24 @@ It only matters locally, because in the cloud this is the provider's object stor
 | Graceful shutdown | `server.shutdown=graceful`; in-flight requests finish |
 | DB starts late | Flyway retries the connection (`connect-retries: 30`); compose restarts on failure |
 | Backing services as attached resources | DB, storage, routing, verifier all behind URLs/adapters |
+
+## Web app navigation
+One React app for every role (`frontend/src/router.tsx`):
+
+| URL | Who | Behaviour |
+|---|---|---|
+| `/` | everyone | landing page with the restaurant list; signed-in users go to their own area |
+| `/login`, `/register` | guests | after login: back to the page that needed it, else the role's home |
+| `/restaurants`, `/cart`, `/orders/...` | customer | |
+| `/kitchen` · `/owner` · `/courier` · `/admin/...` | staff · owner · courier · admin | |
+| a protected URL while logged out | | → login, then back to that URL |
+| a URL of another role | | **403 page** naming the role it is for, with a link home |
+| unknown URL | | **404 page** |
+| a page crashes | | error page (router `errorElement`), never a blank screen |
+
+*Log out* goes to the start page; an expired token (timer or a 401 from the API) goes to the
+login page with a "session ended" note. The guards only help navigation; the API checks
+every request again.
 
 ## Correlation id
 The gateway keeps an incoming `X-Request-Id` or creates one, and logs it. Each service's
@@ -262,5 +304,6 @@ Nothing is built for this yet (no Terraform/Kubernetes/CI, as agreed); this is t
 ## Known limitations (phase 1)
 - Payments are not part of the brief: orders are paid "on delivery".
 - One cart = one restaurant (like most delivery apps).
-- The courier's GPS needs HTTPS in real browsers (except on localhost); use the simulator for demos.
+- Location sharing (customer and courier GPS) needs HTTPS on phones: run `scripts/dev-https.sh`.
+  The self-signed certificate shows a warning once; with mkcert there is none.
 - The public OSRM server can be slow or rate-limited (see above).

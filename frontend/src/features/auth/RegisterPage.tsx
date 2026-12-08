@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { register } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
@@ -9,6 +9,7 @@ import { Logo } from "../../components/AppShell";
 export function RegisterPage() {
   const { signIn } = useAuth();
   const navigate = useNavigate();
+  const from = (useLocation().state as { from?: string } | null)?.from;
   const [form, setForm] = useState({ fullName: "", email: "", phone: "", password: "" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -20,7 +21,7 @@ export function RegisterPage() {
     setError(null);
     try {
       signIn(await register({ ...form, phone: form.phone || undefined }));
-      navigate("/restaurants", { replace: true });
+      navigate(from ?? "/restaurants", { replace: true });
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -31,7 +32,7 @@ export function RegisterPage() {
   return (
     <div className="flex min-h-full items-center justify-center px-4 py-10">
       <div className="w-full max-w-md space-y-6">
-        <div className="flex justify-center"><Logo /></div>
+        <div className="flex justify-center"><Link to="/"><Logo /></Link></div>
         <Card className="p-6">
           <h1 className="mb-4 text-lg font-bold">Create your account</h1>
           <form className="space-y-4" onSubmit={submit}>
@@ -45,7 +46,7 @@ export function RegisterPage() {
             <Button type="submit" loading={busy} className="w-full">Sign up</Button>
           </form>
           <p className="mt-4 text-center text-sm text-ink-muted">
-            Have an account? <Link to="/login" className="font-semibold text-primary-dark hover:underline">Log in</Link>
+            Have an account? <Link to="/login" state={{ from }} className="font-semibold text-primary-dark hover:underline">Log in</Link>
           </p>
         </Card>
       </div>

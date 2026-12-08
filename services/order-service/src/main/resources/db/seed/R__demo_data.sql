@@ -21,11 +21,11 @@ ON CONFLICT (id) DO NOTHING;
 
 CREATE TEMP TABLE seed_restaurant (idx INT, id UUID, name TEXT, address TEXT, lat FLOAT8, lng FLOAT8) ON COMMIT DROP;
 INSERT INTO seed_restaurant VALUES
- (0, '11111111-0000-4000-8000-000000000001', 'Tandyr & Co',   'Abylai Khan Ave 62, Almaty', 43.2567, 76.9456),
- (1, '11111111-0000-4000-8000-000000000002', 'Plov Republic', 'Tole Bi St 101, Almaty',     43.2539, 76.9218),
- (2, '11111111-0000-4000-8000-000000000003', 'Green Bowl',    'Dostyk Ave 89, Almaty',      43.2372, 76.9572),
- (3, '11111111-0000-4000-8000-000000000004', 'Sakura Roll',   'Al-Farabi Ave 77/8, Almaty', 43.2185, 76.9286),
- (4, '11111111-0000-4000-8000-000000000005', 'Burger Lab',    'Satpayev St 30A, Almaty',    43.2409, 76.9145);
+ (0, '11111111-0000-4000-8000-000000000001', 'Tandyr & Co',   'Kenesary St 40, Astana', 51.1676, 71.4235),
+ (1, '11111111-0000-4000-8000-000000000002', 'Plov Republic', 'Respublika Ave 13, Astana', 51.1680, 71.4345),
+ (2, '11111111-0000-4000-8000-000000000003', 'Green Bowl',    'Kabanbay Batyr Ave 11, Astana', 51.1239, 71.4296),
+ (3, '11111111-0000-4000-8000-000000000004', 'Sakura Roll',   'Dostyk St 5, Astana', 51.1278, 71.4385),
+ (4, '11111111-0000-4000-8000-000000000005', 'Burger Lab',    'Turan Ave 24, Astana', 51.1355, 71.4110);
 
 CREATE TEMP TABLE seed_item (r_idx INT, k INT, id UUID, name TEXT, price BIGINT) ON COMMIT DROP;
 INSERT INTO seed_item VALUES
@@ -71,9 +71,9 @@ INSERT INTO orders (id, customer_id, restaurant_id, restaurant_name, restaurant_
                     dropoff_address, dropoff_lat, dropoff_lng, comment, courier_id, status,
                     items_total_minor, delivery_fee_minor, total_minor, prep_minutes, created_at, updated_at)
 SELECT o.id, o.customer_id, r.id, r.name, r.address, r.lat, r.lng,
-       'Demo street ' || (o.n % 90 + 1) || ', Almaty',
-       43.2400 + ((o.n * 7) % 40 - 20) / 1000.0,
-       76.9300 + ((o.n * 11) % 50 - 25) / 1000.0,
+       'Demo street ' || (o.n % 90 + 1) || ', Astana',
+       51.1450 + ((o.n * 7) % 40 - 20) / 1000.0,
+       71.4300 + ((o.n * 11) % 50 - 25) / 1000.0,
        NULL,
        CASE WHEN o.status = 'DELIVERED' THEN o.courier_id END,
        o.status,

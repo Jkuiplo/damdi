@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { sendLocation } from "../../api/endpoints";
 import { POLL } from "../../config";
+import { geolocationErrorText, geolocationProblem } from "../../lib/geolocation";
 
 export type ReporterState = "off" | "waiting" | "sharing" | "unavailable";
 
@@ -10,8 +11,9 @@ export type ReporterState = "off" | "waiting" | "sharing" | "unavailable";
  * GPS event) keeps the load on the backend predictable.
  * Desktop browsers often have no GPS: then use scripts/courier-sim for demos.
  */
-export function useLocationReporter(enabled: boolean): ReporterState {
+export function useLocationReporter(enabled: boolean): { state: ReporterState; problem: string | null } {
   const [state, setState] = useState<ReporterState>("off");
+  const [problem, setProblem] = useState<string | null>(null);
   const latest = useRef<GeolocationPosition | null>(null);
 
   useEffect(() => {
@@ -19,14 +21,17 @@ export function useLocationReporter(enabled: boolean): ReporterState {
       setState("off");
       return;
     }
-    if (!("geolocation" in navigator)) {
+    const blocked = geolocationProblem();
+    if (blocked) {
+      setProblem(blocked);
       setState("unavailable");
       return;
     }
+    setProblem(null);
     setState("waiting");
     const watch = navigator.geolocation.watchPosition(
       (pos) => { latest.current = pos; setState("sharing"); },
-      () => setState("unavailable"),
+      (err) => { setProblem(geolocationErrorText(err)); setState("unavailable"); },
       { enableHighAccuracy: true, maximumAge: 5_000 },
     );
     const timer = setInterval(() => {
@@ -43,5 +48,5 @@ export function useLocationReporter(enabled: boolean): ReporterState {
     };
   }, [enabled]);
 
-  return state;
+  return { state, problem };
 }
