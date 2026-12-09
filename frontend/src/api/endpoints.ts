@@ -1,7 +1,7 @@
 // One function per backend endpoint. The comment says which service answers.
 import { api } from "./client";
 import type {
-  Address, Analytics, AuditEntry, AuthResponse, Courier, DeliveryAddress, DispatchAlert, DispatchDetails, DishRatings, Menu, MenuItem, OpeningHours, Order, OrderStatus, Page, PaymentMethod, Photo, Quote,
+  Address, Analytics, AuditEntry, AuthResponse, Courier, DeliveryAddress, DispatchAlert, DispatchDetails, DishRatings, KitchenToday, Menu, MenuItem, OpeningHours, Order, OrderStatus, Page, PaymentMethod, Photo, Quote,
   Nutrition, Offer, PictureUpload, Restaurant, RestaurantAuditEntry, Route, Role, Tracking, UploadUrl, User,
 } from "./types";
 
@@ -97,6 +97,7 @@ export const transition = (id: string, to: OrderStatus, reason?: string) =>
   api<Order>(`/api/orders/${id}/transitions`, { method: "POST", json: { to, reason } });
 export const restaurantOrders = (restaurantId: string, active: boolean) =>
   api<Order[]>(`/api/orders/restaurant/${restaurantId}?active=${active}`);
+export const kitchenToday = (restaurantId: string) => api<KitchenToday>(`/api/orders/restaurant/${restaurantId}/today`);
 export const availableOrders = () => api<Order[]>("/api/orders/available");
 export const courierOrders = (active: boolean) => api<Order[]>(`/api/orders/courier?active=${active}`);
 

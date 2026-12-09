@@ -23,7 +23,7 @@ profile is `dev`. Delete everything including volumes: `docker compose down -v`.
 |---|---|---|
 | customer@damdi.kz | Customer | restaurants, cart, checkout, live tracking, history |
 | customer2@damdi.kz | Customer (Bauyrzhan) | a second customer, for "cannot see others' orders" |
-| staff@damdi.kz | Restaurant staff (Tandyr & Co) | live order queue, *Stop list* (sold out), no money |
+| staff@damdi.kz | Restaurant staff (Tandyr & Co) | live order queue with new-order alert, *Today* (orders, preparation time), *Stop list* (sold out), no money |
 | staff2@damdi.kz | Restaurant staff (Plov Republic) | — |
 | owner@damdi.kz | Restaurant owner (Tandyr & Co) | analytics, *Restaurant* (pause, details, opening hours), *Menu* |
 | owner2@damdi.kz | Restaurant owner (Plov Republic) | — |
@@ -50,8 +50,11 @@ automated tests order there at any hour) and ~30 days of past orders, so the cha
    you like, pick *Cash* or *Card (demo)*. Items, delivery fee and total come from the server.
    *Continue* → check the summary → *Confirm order*. The tracking page opens and shows the payment. Try a point more than
    15 km away: the cart warns and the server refuses the order.
-2. **Staff** (another browser profile or private window): the new order flashes in *New*.
-   Accept → Start cooking → Mark ready. The customer timeline updates within ~3 s.
+2. **Staff** (another browser profile or private window): click *Sound on* once (browsers need a
+   click before playing sound). The new order chimes, the tab title flashes and it shows *NEW*
+   until accepted (the chime repeats every 20 s). Accept → Start cooking → Mark ready. The
+   customer timeline updates within ~3 s. The tiles on top and *Today* show orders today,
+   average preparation time (Accept → Ready) today and over 7 days, on time %, late orders.
 3. **Courier**: start the simulator, which plays a courier phone through the public API:
    ```bash
    node scripts/courier-sim/sim.ts            # accepts the offer (or takes the order), drives the real road route
@@ -101,7 +104,7 @@ a phone that is the phone itself). Plain `http://192.168.x.x:8080` works for eve
 ```bash
 ./scripts/smoke-test.sh                       # BASE_URL=... to point elsewhere
 ```
-82 checks through the gateway: login for every role, order → kitchen → courier → photo →
+89 checks through the gateway: login for every role, order → kitchen → courier → photo →
 DELIVERED, plus the important "must NOT work" cases (wrong role, other restaurant, money hidden
 from staff, `/internal` not exposed, illegal status jump, address too far away). Against the
 local HTTPS listener: `BASE_URL=https://localhost:8443` (curl must accept the certificate, e.g.
@@ -116,12 +119,12 @@ local HTTPS listener: `BASE_URL=https://localhost:8443` (curl must accept the ce
 ```
 | Suite | Tests | What |
 |---|---|---|
-| order-service | 221 | role matrix (every endpoint × every caller, incl. temporary-password tokens), who may see an order, status graph, cancel at every status × every caller, login lock, password change/reset, block, token version, audit entries, dish ratings (who, when, once), checkout (quote = order, changed total → 409, old request shape, who sees the phone, payment status), give back / reassign rules, courier-service told after commit |
+| order-service | 229 | role matrix (every endpoint × every caller, incl. temporary-password tokens), who may see an order, status graph, cancel at every status × every caller, login lock, password change/reset, block, token version, audit entries, dish ratings (who, when, once), checkout (quote = order, changed total → 409, old request shape, who sees the phone, payment status), give back / reassign rules, courier-service told after commit, kitchen "today" numbers (Astana day, prep time over midnight, no money) |
 | restaurant-service | 72 | role matrix, owner/staff only for their own restaurant, opening hours (past midnight, closed days, time zone), partial update, audit entries (price old → new), token version, pictures (key checks, real file type, size, delete after commit, link reuse), nutrition kept when not sent, rating totals never go back |
 | courier-service | 66 | role matrix (the mobile app's endpoints), who may watch a delivery, photo rules, profile sync from order-service; on a real PostgreSQL (Testcontainers): offer cascade, give back, reassign, cancel, and the races (parallel expiry jobs, accept vs claim, double assign) |
-| photo-verifier, frontend | 5, 20 | mock verifier, helpers (opening hours, picture downscaling, ratings, address and payment text) |
-| `scripts/smoke-test.sh` | 82 checks | the whole flow through the gateway with curl, plus blocked login, the audit logs, pausing a restaurant, picture upload and the private bucket, rating a delivered order, checkout (quote, changed total, structured address, card refund), courier assignment (offer, decline → next courier → admin alert, assign, give back, accept, audit) |
-| `e2e/` (Playwright) | 33 | A-vs-B isolation through the gateway; the main flow in three browsers; accounts: reset → set a new password, block, lockout, Account page; restaurants: price change vs. placed order, stop list, pause, hours, other owner, blocked owner; pictures: upload in the browser, signed links only, fake/oversized files, fallback; dishes: bottom sheet, nutrition, asked to rate, stars, "New" until 3 ratings; checkout: address fields, card, confirm sheet, price change caught, courier sees phone and cash to collect; dispatch: offer countdown, decline, admin banner and assign, give back, accept |
+| photo-verifier, frontend | 5, 24 | mock verifier, helpers (opening hours, picture downscaling, ratings, address and payment text, new orders by id) |
+| `scripts/smoke-test.sh` | 89 checks | the whole flow through the gateway with curl, plus blocked login, the audit logs, pausing a restaurant, picture upload and the private bucket, rating a delivered order, checkout (quote, changed total, structured address, card refund), courier assignment (offer, decline → next courier → admin alert, assign, give back, accept, audit), kitchen "today" numbers |
+| `e2e/` (Playwright) | 34 | A-vs-B isolation through the gateway; the main flow in three browsers; accounts: reset → set a new password, block, lockout, Account page; restaurants: price change vs. placed order, stop list, pause, hours, other owner, blocked owner; pictures: upload in the browser, signed links only, fake/oversized files, fallback; dishes: bottom sheet, nutrition, asked to rate, stars, "New" until 3 ratings; checkout: address fields, card, confirm sheet, price change caught, courier sees phone and cash to collect; dispatch: offer countdown, decline, admin banner and assign, give back, accept; kitchen: tiles, sound on, chime, banner, NEW badge |
 
 Single suites: `cd services/order-service && ./mvnw test`, `cd frontend && npm test`, and so on.
 

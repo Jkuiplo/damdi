@@ -93,6 +93,7 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 | GET `/api/orders/{id}` | involved users, admin | one order with items and history |
 | POST `/api/orders/{id}/transitions` `{to, reason?}` | depends on step (see [life cycle](architecture.md#order-life-cycle)) | change status |
 | GET `/api/orders/restaurant/{rid}?active=` | staff, owner (own) | kitchen queue / history |
+| GET `/api/orders/restaurant/{rid}/today` | staff, owner (own), admin | phase 6: `ordersToday`, `inQueue` (by status), `readyToday`, `cancelledToday`, `avgPrepMinutes` and `avgPrepMinutes7Days` (Accept → Ready, null if none), `onTimePercent`, `lateNow`, `byHour` (24). Days in `ANALYTICS_TIMEZONE`. No money fields |
 | GET `/api/orders/available` | courier | orders that can be claimed |
 | GET `/api/orders/courier?active=` | courier | own deliveries |
 | GET `/api/analytics/restaurants/{rid}?from=&to=` | owner (own), admin | KPIs, per day, top items |

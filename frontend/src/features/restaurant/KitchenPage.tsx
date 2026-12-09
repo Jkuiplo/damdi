@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BellRing, ChefHat, Clock } from "lucide-react";
+import { ChefHat, Clock } from "lucide-react";
 import { restaurantOrders, transition } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import type { Order, OrderStatus } from "../../api/types";
@@ -8,6 +8,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { Button, Card, EmptyState, ErrorBox, Field, Input, PageHeader, Spinner } from "../../components/ui";
 import { POLL } from "../../config";
 import { shortId, shortTime } from "../../lib/format";
+import { TodayTiles } from "./TodayTiles";
 
 // Columns of the live queue. Staff never see prices or totals (the API omits them).
 const COLUMNS: { status: OrderStatus; title: string }[] = [
@@ -33,8 +34,7 @@ export function KitchenPage() {
     refetchInterval: POLL.orders,
   });
   const [cancelling, setCancelling] = useState<Order | null>(null);
-  const newCount = data?.filter((o) => o.status === "CREATED").length ?? 0;
-  useNewOrderAlert(newCount);
+  // sound, title flash and the "new orders waiting" banner: StaffLayout (useKitchenAlerts)
 
   const move = useMutation({
     mutationFn: ({ id, to, reason }: { id: string; to: OrderStatus; reason?: string }) => transition(id, to, reason),
@@ -50,12 +50,8 @@ export function KitchenPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Order queue"
-        subtitle={newCount > 0
-          ? <span className="flex items-center gap-1.5 font-semibold text-ink"><BellRing className="size-4 text-accent" /> {newCount} new order{newCount > 1 ? "s" : ""} waiting</span>
-          : "Updates automatically"}
-      />
+      <PageHeader title="Order queue" subtitle="Updates automatically" />
+      <TodayTiles restaurantId={restaurantId} />
       {move.error && <div className="mb-4"><ErrorBox>{errorMessage(move.error)}</ErrorBox></div>}
       {data?.length === 0 && <EmptyState icon={<ChefHat />} title="No open orders">New orders appear here automatically.</EmptyState>}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -99,7 +95,12 @@ function TicketCard({ order, busy, onNext, onCancel }: {
   const late = order.status !== "READY" && readyBy < new Date();
   return (
     <Card label={`Order #${shortId(order.id)}`} className={`p-3 ${order.status === "CREATED" ? "ring-2 ring-accent" : ""}`}>
-      <p className="font-mono text-sm font-bold">#{shortId(order.id)}</p>
+      <p className="flex items-center justify-between font-mono text-sm font-bold">
+        #{shortId(order.id)}
+        {order.status === "CREATED" && (
+          <span className="rounded-full bg-accent px-2 py-0.5 font-sans text-xs text-white motion-safe:animate-pulse">NEW</span>
+        )}
+      </p>
       <p className={`mt-0.5 flex items-center gap-1 text-xs ${late ? "font-semibold text-danger" : "text-ink-muted"}`}>
         <Clock className="size-3 shrink-0" /> {shortTime(order.createdAt)} · ready by {shortTime(readyBy.toISOString())}{late && " (late)"}
       </p>
@@ -139,19 +140,4 @@ function CancelDialog({ order, busy, onClose, onConfirm }: {
       </Card>
     </div>
   );
-}
-
-/** Title flash when new orders arrive, so a busy kitchen notices without watching the screen. */
-function useNewOrderAlert(count: number) {
-  const prev = useRef(count);
-  useEffect(() => {
-    if (count > prev.current) {
-      const title = document.title;
-      document.title = `(${count}) New order!`;
-      const t = setTimeout(() => { document.title = title; }, 4000);
-      prev.current = count;
-      return () => clearTimeout(t);
-    }
-    prev.current = count;
-  }, [count]);
 }

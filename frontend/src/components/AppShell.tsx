@@ -20,6 +20,7 @@ const NAV: Record<Role, NavItem[]> = {
   COURIER: [{ to: "/courier", label: "Deliveries", icon: <Bike className="size-4" /> }],
   RESTAURANT_STAFF: [
     { to: "/kitchen", label: "Order queue", icon: <ChefHat className="size-4" /> },
+    { to: "/kitchen/today", label: "Today", icon: <BarChart3 className="size-4" /> },
     { to: "/kitchen/stop-list", label: "Stop list", icon: <ListX className="size-4" /> },
   ],
   RESTAURANT_OWNER: [

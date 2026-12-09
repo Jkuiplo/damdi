@@ -319,3 +319,20 @@ export interface DispatchDetails {
   offers: { courierId: string; courierName: string | null; status: string; distanceKm: number; offeredAt: string; answeredAt: string | null }[];
   couriers: { courierId: string; courierName: string | null; assignedAt: string; releasedAt: string | null; releaseReason: string | null; finishedAt: string | null }[];
 }
+
+/** GET /api/orders/restaurant/{id}/today: the kitchen's day. No money (staff see it). */
+export interface KitchenToday {
+  date: string;
+  timezone: string;
+  ordersToday: number;
+  inQueue: Record<"CREATED" | "ACCEPTED" | "PREPARING" | "READY", number>;
+  readyToday: number;
+  cancelledToday: number;
+  /** Accept -> Ready, minutes; null when nothing was ready yet */
+  avgPrepMinutes: number | null;
+  avgPrepMinutes7Days: number | null;
+  onTimePercent: number | null;
+  lateNow: number;
+  /** orders placed per hour today, 24 numbers */
+  byHour: number[];
+}

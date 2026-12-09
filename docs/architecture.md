@@ -303,6 +303,26 @@ Tested against a real PostgreSQL with Testcontainers (`DispatchIntegrationTest`)
 at once handle each order once; accept vs claim at the same moment has one winner; even if
 order-service said yes twice, the database keeps one courier).
 
+## Kitchen dashboard and new-order alert (phase 6)
+**Numbers** (`GET /api/orders/restaurant/{id}/today`, order-service): one SQL query returns a
+row per order (placed at, status, promised prep minutes, first Accept and first Ready from
+`order_status_history`); the plain class `KitchenStats` counts, so every definition is unit
+tested without a database:
+- *today* is the calendar day in `ANALYTICS_TIMEZONE` (Astana), not UTC;
+- *preparation time* is Accept → Ready (what the guest waits for once the kitchen said yes),
+  counted on the day it became ready; admin overrides (`forced`) do not count;
+- *on time*: ready within the restaurant's promised prep minutes after Accept;
+- *late now*: not ready yet and past "placed + prep minutes" (the queue's red "late" rule).
+No money in the response at all (staff must not see it).
+
+**Alert** (frontend, polling only): `StaffLayout` wraps every staff page and polls the queue
+(the same query as the queue page, so no extra requests). New orders are found **by id**
+(`lib/newOrders.ts`), not by count. An arrival chimes (Web Audio, no sound file), vibrates on
+phones, and the tab title flashes while orders wait; the chime repeats every 20 s until every
+order is accepted. Browsers allow sound only after a click: the *Sound on/off* button is that
+click, the choice is remembered per device (`localStorage`), and after a reload the first click
+anywhere enables it again (the page says so). Polling continues in a background tab.
+
 ## Order life cycle
 
 ```
@@ -549,6 +569,7 @@ restaurant-service data. The client never sends prices.
 | Checkout | `e2e/tests/checkout.spec.ts` | address fields, card, confirm sheet, refund on cancel; price changed between quote and confirm → 409 → new total; phone only for the courier who took the order, cash to collect; old request shape |
 | Dishes | `e2e/tests/dishes.spec.ts` | bottom sheet (Add, Back, Escape, link); owner's nutrition shown; asked after delivery, stars, final, "New" until 3; other customer 404, not delivered 400 |
 | Courier assignment | `DispatchIntegrationTest` (Testcontainers, real PostgreSQL), `e2e/tests/dispatch.spec.ts` | cascade, give back, reassign, cancel, and the races (see [Courier assignment](#courier-assignment-phase-5)); in the browser: offer with countdown, decline, admin banner and assign, give back, accept |
+| Kitchen dashboard | `KitchenStatsTest`, `newOrders.test.ts`, `e2e/tests/kitchen.spec.ts` | day boundary in Astana time, Accept → Ready over midnight, 7-day window, on time, late now, no money fields; new orders by id; in the browser: tiles, sound on (remembered), chime, banner, NEW badge, title, alert on the Today page |
 | Pictures | `e2e/tests/pictures.spec.ts` | owner uploads in the browser, customer sees it; unsigned link 403; non-images and oversized files refused; other owner / staff 403; broken link → placeholder |
 | Smoke | `scripts/smoke-test.sh` | the whole API flow with curl, in ~5 s |
 
