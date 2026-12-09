@@ -205,6 +205,33 @@ moved into its own service later without touching the other two. They only ever 
   per account (see *Accounts* above). Wrong email and wrong password give the same answer and
   take the same time.
 
+## Dish details and ratings
+- **Nutrition** (weight, kcal, protein, fat, carbs per portion, whole numbers, all optional) is
+  menu data: columns on `menu_items` in restaurant-service (V4), edited by the owner in the dish
+  dialog, shown in the dish's bottom sheet (`?dish=<id>` in the URL, so *Back* closes it).
+  Not sending `nutrition` on update keeps it, like `imageUrl`.
+- **Ratings** (1-5 stars per dish per order) live in **order-service** (`dish_ratings`, V3),
+  because a rating belongs to a delivered order: only that order's customer, only once it is
+  DELIVERED, for 14 days (`RatingService.WINDOW`), once per dish (primary key), final.
+  Someone else's order answers 404, as elsewhere.
+- **Totals on the menu:** after saving, order-service recalculates the dish's count and average
+  from its own table and sends them to restaurant-service
+  (`PUT /internal/menu-items/{id}/rating`). Totals, not "+1", so a repeated call changes nothing;
+  a total with a smaller count than the stored one is ignored (ratings are never deleted, so the
+  count only grows). If restaurant-service does not answer, the rating fails with 503 and rolls
+  back, like the other syncs. Trade-off: two ratings of the same dish in the same instant may each
+  send a total that misses the other one; the next rating of that dish corrects it.
+- **Why the totals are copied:** the public menu is read far more often than dishes are rated, so
+  it stays one call to one service; restaurant-service never asks order-service on a read.
+- **Shown from 3 ratings:** `RatingDto.of` sends `average: null` below 3 ratings ("New"), so
+  one early rating cannot make a dish look like 1.0, and every client shows the same.
+- **Asking:** the order page once delivered; unrated deliveries are marked in *My orders* and
+  asked about in a card at the top of the restaurant list (*Not now* is remembered per order in
+  the browser). A card, not a pop-up: it never blocks the page.
+- **Seed:** order-service rates 6 of 7 seeded deliveries (deterministic stars), and
+  restaurant-service's seed holds the same totals. The smoke test checks that a new rating
+  raises the menu's count by exactly one.
+
 ## Order life cycle
 
 ```
@@ -448,6 +475,7 @@ restaurant-service data. The client never sends prices.
 | Main flow in browsers | `e2e/tests/order-flow.spec.ts` | customer orders → kitchen cooks → courier delivers with a photo → customer sees *Delivered* |
 | Accounts in browsers | `e2e/tests/accounts.spec.ts` | admin reset → *Set a new password*; block ends a live session; 5 wrong passwords lock; Account page |
 | Restaurants | `e2e/tests/restaurants.spec.ts` | a placed order keeps its price; owner edits menu, staff stop list, customer sees both; pause and hours refuse orders; other owner 403; blocked owner 401 in restaurant-service |
+| Dishes | `e2e/tests/dishes.spec.ts` | bottom sheet (Add, Back, Escape, link); owner's nutrition shown; asked after delivery, stars, final, "New" until 3; other customer 404, not delivered 400 |
 | Pictures | `e2e/tests/pictures.spec.ts` | owner uploads in the browser, customer sees it; unsigned link 403; non-images and oversized files refused; other owner / staff 403; broken link → placeholder |
 | Smoke | `scripts/smoke-test.sh` | the whole API flow with curl, in ~5 s |
 

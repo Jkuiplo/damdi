@@ -1,5 +1,6 @@
 package kz.damdi.order.client;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -48,6 +49,25 @@ public class RestaurantClient {
         } catch (RestClientException e) {
             log.error("restaurant-service call failed: {}", e.getMessage());
             throw new ServiceUnavailableException("Restaurants are temporarily unavailable");
+        }
+    }
+
+    public record DishRatingRequest(int count, BigDecimal average) {
+    }
+
+    /**
+     * Sends a dish's rating totals (count and average over all its ratings, so a repeated call
+     * changes nothing). Throws (503) if restaurant-service does not answer: the rating rolls back.
+     */
+    public void setDishRating(UUID menuItemId, int count, BigDecimal average) {
+        try {
+            http.put().uri("/internal/menu-items/{id}/rating", menuItemId)
+                .body(new DishRatingRequest(count, average))
+                .retrieve()
+                .toBodilessEntity();
+        } catch (RestClientException e) {
+            log.error("restaurant-service call failed: {}", e.getMessage());
+            throw new ServiceUnavailableException("Ratings are temporarily unavailable. Please try again.");
         }
     }
 

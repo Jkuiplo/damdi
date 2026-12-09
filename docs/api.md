@@ -35,6 +35,9 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
   a picture was uploaded, so show it soon after fetching and re-fetch the menu rather than
   storing the URL. `null` = no picture: show a placeholder. Updating a dish without `imageUrl`
   keeps its picture.
+- **Menu items** also have `nutrition` (`{weightGrams, kcal, proteinG, fatG, carbsG}`, each
+  nullable; the whole object null when nothing was given; on update missing = unchanged) and
+  `rating` (`{count, average}`; `average` is null below 3 ratings: show "New").
 
 ## Endpoints
 
@@ -53,6 +56,7 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 | POST, PUT, DELETE `/api/restaurants/{rid}/items[/{itemId}]` | admin, owner (own) | menu items |
 | PATCH `/api/restaurants/{rid}/items/{itemId}/availability` | admin, owner, staff (own) | sold out / back |
 | POST `/internal/menu-items/lookup` | SERVICE | current names and prices for an order, plus `openNow`, `opensAt` |
+| PUT `/internal/menu-items/{itemId}/rating` `{count, average}` | SERVICE | order-service: a dish's rating totals; a smaller count than stored is ignored |
 | PUT `/internal/users/{userId}/token-version` `{version}` | SERVICE | order-service: tokens of this user below `version` are revoked here |
 | POST `/api/restaurants/{rid}/images/upload-url` `{target: RESTAURANT\|MENU_ITEM, targetId, contentType, sizeBytes}` | admin, owner (own) | 5-minute presigned PUT for one JPEG/PNG/WebP up to `maxBytes` (5 MB); send `headers` and exactly `sizeBytes` |
 | PUT `/api/restaurants/{rid}/image` `{key}` | admin, owner (own) | use the uploaded picture for the restaurant; 400 if the key was not issued for it, the file is missing, too large or not really an image |
@@ -70,6 +74,9 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 | POST `/api/auth/password` `{currentPassword?, newPassword}` | any (also with a temporary password) | new password → new `{token, user}`; other sessions end. `currentPassword` is not needed right after an admin reset |
 | POST `/api/orders` | customer | place order; prices from restaurant-service; 400 if the restaurant is closed or paused, or the drop-off is over `MAX_DELIVERY_KM` from it |
 | GET `/api/orders/my` | customer | own orders |
+| GET `/api/orders/my/to-rate` | customer | recently delivered orders with dishes still to rate, newest first |
+| GET `/api/orders/{id}/ratings` | customer (own) | the order's dishes with the customer's `stars` (null = not rated), `canRate`, `rateUntil` |
+| POST `/api/orders/{id}/ratings` `{ratings: [{menuItemId, stars: 1-5}]}` | customer (own) | rate dishes of a DELIVERED order within 14 days; 400 not delivered / too late / not in the order, 409 already rated (final) |
 | GET `/api/orders/{id}` | involved users, admin | one order with items and history |
 | POST `/api/orders/{id}/transitions` `{to, reason?}` | depends on step (see [life cycle](architecture.md#order-life-cycle)) | change status |
 | GET `/api/orders/restaurant/{rid}?active=` | staff, owner (own) | kitchen queue / history |

@@ -7,12 +7,15 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import kz.damdi.restaurant.api.dto.MenuItemRequest;
+import kz.damdi.restaurant.api.dto.NutritionDto;
+import kz.damdi.restaurant.api.dto.RatingDto;
 import kz.damdi.restaurant.audit.AuditAction;
 import kz.damdi.restaurant.audit.AuditService;
 import kz.damdi.restaurant.config.CurrentUser;
@@ -45,7 +48,7 @@ class MenuServiceTest {
     }
 
     private MenuItemRequest edit(String name, long price) {
-        return new MenuItemRequest(category.getId(), name, null, price, null, null);
+        return new MenuItemRequest(category.getId(), name, null, price, null, null, null);
     }
 
     @Test
@@ -97,5 +100,38 @@ class MenuServiceTest {
         assertThat(item.getImageUrl()).isEqualTo("https://example.com/samsa.jpg");
         assertThat(item.getImageKey()).isEqualTo("images/" + restaurantId + "/a.jpg");
         verify(audit, never()).record(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void nutritionIsKeptWhenMissingAndAuditedWhenChanged() {
+        CurrentUser owner = new CurrentUser(UUID.randomUUID(), Roles.RESTAURANT_OWNER, restaurantId);
+        item.setNutrition(250, 520, 18, 30, 44);
+        service.updateItem(restaurantId, item.getId(), edit("Beef samsa", 90000), owner);   // no nutrition sent
+        assertThat(item.getKcal()).isEqualTo(520);
+        verify(audit, never()).record(any(), any(), any(), any(), any(), any());
+
+        service.updateItem(restaurantId, item.getId(), new MenuItemRequest(category.getId(), "Beef samsa", null, 90000,
+            null, null, new NutritionDto(250, 480, 18, 26, 44)), owner);
+        assertThat(item.getKcal()).isEqualTo(480);
+        verify(audit).record(owner, AuditAction.ITEM_UPDATED, AuditService.MENU_ITEM, item.getId(), restaurantId,
+            Map.of("name", "Beef samsa", "fields", List.of("nutrition")));
+    }
+
+    @Test
+    void ratingTotalsFromOrderServiceNeverGoBackwards() {
+        service.setRating(item.getId(), 4, new BigDecimal("4.25"));
+        service.setRating(item.getId(), 3, new BigDecimal("4.67"));   // late or repeated older call
+        assertThat(item.getRatingCount()).isEqualTo(4);
+        assertThat(item.getRatingAverage()).isEqualByComparingTo("4.25");
+        service.setRating(item.getId(), 4, new BigDecimal("4.25"));   // the same call again: no harm
+        assertThat(item.getRatingCount()).isEqualTo(4);
+        service.setRating(UUID.randomUUID(), 1, BigDecimal.ONE);       // a deleted dish: skipped, no error
+    }
+
+    @Test
+    void theAverageIsShownFromThreeRatingsOn() {
+        assertThat(RatingDto.of(2, new BigDecimal("1.00")).average()).isNull();
+        assertThat(RatingDto.of(2, new BigDecimal("1.00")).count()).isEqualTo(2);
+        assertThat(RatingDto.of(3, new BigDecimal("4.33")).average()).isEqualByComparingTo("4.33");
     }
 }

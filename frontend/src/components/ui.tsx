@@ -138,7 +138,7 @@ export function Dialog({ title, onClose, children, busy = false }: {
   return (
     <div className="fixed inset-0 z-30 flex items-end justify-center bg-ink/40 p-4 sm:items-center"
       role="dialog" aria-modal aria-labelledby={titleId} onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
-      <Card className="w-full max-w-md p-5">
+      <Card className="max-h-[90vh] w-full max-w-md overflow-y-auto p-5">
         <h2 id={titleId} className="mb-3 text-lg font-bold">{title}</h2>
         {children}
       </Card>

@@ -64,6 +64,28 @@ export interface MenuItem {
   priceMinor: number;
   imageUrl: string | null;
   available: boolean;
+  /** Per portion; null when the restaurant gave none. Single values may be null too. */
+  nutrition?: Nutrition | null;
+  /** average is null below 3 ratings (the server decides): show "New". */
+  rating?: { count: number; average: number | null };
+}
+
+export interface Nutrition {
+  weightGrams: number | null;
+  kcal: number | null;
+  proteinG: number | null;
+  fatG: number | null;
+  carbsG: number | null;
+}
+
+/** "How was the food?" for one order; stars null = not rated yet. */
+export interface DishRatings {
+  orderId: string;
+  restaurantName: string;
+  deliveredAt: string | null;
+  rateUntil: string | null;
+  canRate: boolean;
+  dishes: { menuItemId: string; name: string; stars: number | null }[];
 }
 
 export interface Menu {

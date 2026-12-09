@@ -138,3 +138,20 @@ JOIN (VALUES
   ON (o.status = 'DELIVERED' AND NOT s.for_cancelled)
   OR (o.status = 'CANCELLED' AND (s.step = 0 OR s.for_cancelled))
 ON CONFLICT (id) DO NOTHING;
+
+-- Dish ratings on the seed orders: 6 of 7 delivered orders rated, stars mostly 4-5 (from md5,
+-- so deterministic). restaurant-service's seed holds the same totals per dish (its rating_count
+-- and rating_average); scripts/smoke-test.sh checks that a new rating adds exactly 1 to them.
+-- The rest stay unrated, so the demo customer may be asked "How was the food?".
+INSERT INTO dish_ratings (order_id, menu_item_id, customer_id, restaurant_id, stars, created_at)
+SELECT DISTINCT ON (o.id, i.menu_item_id)
+       o.id, i.menu_item_id, o.customer_id, o.restaurant_id,
+       CASE WHEN g.v = 0 THEN 2 WHEN g.v <= 2 THEN 3 WHEN g.v <= 7 THEN 4 ELSE 5 END,
+       h.changed_at + interval '2 hours'
+FROM generate_series(1, 240) AS n
+JOIN orders o ON o.id = md5('seed-order-' || n)::uuid
+JOIN order_items i ON i.order_id = o.id
+JOIN order_status_history h ON h.order_id = o.id AND h.to_status = 'DELIVERED'
+CROSS JOIN LATERAL (SELECT ('x' || substr(md5('seed-rating-' || n || '-' || i.menu_item_id), 1, 2))::bit(8)::int % 16 AS v) g
+WHERE n % 7 <> 0   -- not n % 5: that is also how the seed picks the restaurant
+ON CONFLICT (order_id, menu_item_id) DO NOTHING;

@@ -1,10 +1,12 @@
-import { Link, useParams } from "react-router";
+import { useCallback } from "react";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Clock, MapPin, Minus, Phone, Plus } from "lucide-react";
+import { ArrowLeft, Clock, MapPin, Phone } from "lucide-react";
 import { getMenu } from "../../api/endpoints";
 import { useCart } from "../../cart/CartContext";
 import { Picture } from "../../components/Picture";
-import { Button, Card, ErrorBox, Spinner } from "../../components/ui";
+import { Card, ErrorBox, Spinner } from "../../components/ui";
+import { DishCard, DishSheet } from "./Dishes";
 import { money } from "../../lib/format";
 import { hoursSummary, openLabel, weekRows } from "../../lib/openingHours";
 
@@ -12,12 +14,20 @@ export function MenuPage() {
   const { id = "" } = useParams();
   const { data, isLoading, error } = useQuery({ queryKey: ["menu", id], queryFn: () => getMenu(id) });
   const cart = useCart();
+  // The open dish is in the URL (?dish=<id>): the phone's back button closes the sheet, and a dish can be linked.
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const openDish = (dishId: string) => setParams({ dish: dishId }, { state: { sheet: true } });
+  const closeDish = useCallback(() => {
+    if (location.state?.sheet) navigate(-1);            // opened here: going back closes it
+    else setParams({}, { replace: true });               // opened from a link: just drop the parameter
+  }, [location.state, navigate, setParams]);
 
   if (isLoading) return <Spinner />;
   if (error || !data) return <ErrorBox>Restaurant not found.</ErrorBox>;
   const { restaurant, categories } = data;
-  const qty = (itemId: string) => (cart.restaurant?.id === restaurant.id
-    ? cart.lines.find((l) => l.item.id === itemId)?.quantity ?? 0 : 0);
+  const openItem = categories.flatMap((c) => c.items).find((i) => i.id === params.get("dish"));
   const otherCart = cart.restaurant && cart.restaurant.id !== restaurant.id && cart.count > 0;
   const closed = !restaurant.openNow;   // browsing is fine; adding to the cart is not
   const summary = hoursSummary(restaurant.openingHours);
@@ -28,7 +38,7 @@ export function MenuPage() {
         <ArrowLeft className="size-4" /> All restaurants
       </Link>
       <Card className="mb-6 overflow-hidden">
-        <Picture src={restaurant.imageUrl} text={restaurant.name} className="h-28 w-full text-4xl sm:h-44" />
+        <Picture src={restaurant.imageUrl} text={restaurant.name} className="h-30 w-full text-4xl sm:h-47" />
         <div className="p-5">
           <h1 className="text-2xl font-bold">{restaurant.name}</h1>
           <p className="mt-1 text-sm text-ink-muted">{restaurant.description}</p>
@@ -67,39 +77,14 @@ export function MenuPage() {
       {categories.map((c) => (
         <section key={c.id} id={`cat-${c.id}`} className="mb-8 scroll-mt-32">
           <h2 className="mb-3 text-lg font-bold">{c.name}</h2>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {c.items.map((item) => (
-              <Card key={item.id} className={`flex gap-4 p-4 ${item.available ? "" : "opacity-60"}`}>
-                <div className="min-w-0 flex-1">
-                  <h3 className="font-semibold">{item.name}</h3>
-                  <p className="mt-0.5 line-clamp-2 text-sm text-ink-muted">{item.description}</p>
-                  <p className="mt-2 font-bold">{money(item.priceMinor)}</p>
-                </div>
-                <div className="flex flex-col items-end justify-between gap-2">
-                  <Picture src={item.imageUrl} text={item.name} className="size-20 rounded-xl text-lg" />
-                  {!item.available ? (
-                    <span className="text-xs font-semibold text-ink-muted">Sold out</span>
-                  ) : closed ? (
-                    <span className="text-xs font-semibold text-ink-muted">Closed</span>
-                  ) : qty(item.id) === 0 ? (
-                    <Button className="px-3 py-1.5" onClick={() => cart.add(restaurant, item)} aria-label={`Add ${item.name}`}>
-                      <Plus className="size-4" /> Add
-                    </Button>
-                  ) : (
-                    <div className="flex items-center gap-2 rounded-xl bg-primary-soft p-1">
-                      <button className="rounded-lg p-1 hover:bg-white" aria-label="Remove one"
-                        onClick={() => cart.setQuantity(item.id, qty(item.id) - 1)}><Minus className="size-4" /></button>
-                      <span className="w-5 text-center text-sm font-bold">{qty(item.id)}</span>
-                      <button className="rounded-lg p-1 hover:bg-white" aria-label="Add one"
-                        onClick={() => cart.add(restaurant, item)}><Plus className="size-4" /></button>
-                    </div>
-                  )}
-                </div>
-              </Card>
+              <DishCard key={item.id} restaurant={restaurant} item={item} onOpen={() => openDish(item.id)} />
             ))}
           </div>
         </section>
       ))}
+      {openItem && <DishSheet restaurant={restaurant} item={openItem} onClose={closeDish} />}
       {cart.count > 0 && cart.restaurant?.id === restaurant.id && (
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 p-3 backdrop-blur">
           <div className="mx-auto max-w-3xl">

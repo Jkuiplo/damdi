@@ -1,11 +1,12 @@
 import { Link, useParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Bike, CircleCheck, Clock, MapPin } from "lucide-react";
-import { getOrder, photos, transition } from "../../api/endpoints";
+import { getOrder, orderRatings, photos, transition } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import type { Order } from "../../api/types";
 import { StatusBadge } from "../../components/StatusBadge";
 import { StatusTimeline } from "../../components/StatusTimeline";
+import { RateFood } from "./RateFood";
 import { Button, Card, ErrorBox, Spinner } from "../../components/ui";
 import { POLL } from "../../config";
 import { km, minutes, money, shortId, shortTime } from "../../lib/format";
@@ -32,6 +33,11 @@ function Tracking({ order }: { order: Order }) {
     mutationFn: () => transition(order.id, "CANCELLED", "Cancelled by customer"),
     onSuccess: (o) => queryClient.setQueryData(["order", o.id], o),
   });
+  const ratings = useQuery({
+    queryKey: ["ratings", order.id],
+    queryFn: () => orderRatings(order.id),
+    enabled: order.status === "DELIVERED",
+  });
   const proof = useQuery({
     queryKey: ["photos", order.id],
     queryFn: () => photos(order.id),
@@ -53,6 +59,9 @@ function Tracking({ order }: { order: Order }) {
       </Link>
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-4">
+          {ratings.data && ratings.data.deliveredAt && (ratings.data.canRate || ratings.data.dishes.some((d) => d.stars != null)) && (
+            <RateFood ratings={ratings.data} />
+          )}
           <Card className="p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Order #{shortId(order.id)}</p>

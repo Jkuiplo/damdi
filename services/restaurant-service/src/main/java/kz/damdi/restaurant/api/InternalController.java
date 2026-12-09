@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.UUID;
+import kz.damdi.restaurant.api.dto.DishRatingRequest;
 import kz.damdi.restaurant.api.dto.ItemLookupRequest;
 import kz.damdi.restaurant.api.dto.ItemLookupResponse;
 import kz.damdi.restaurant.api.dto.TokenVersionRequest;
@@ -53,6 +54,13 @@ public class InternalController {
         OpenStatus.Status status = openStatus.of(r);
         return new ItemLookupResponse(r.getId(), r.getName(), r.getAddress(), r.getLat(), r.getLng(),
             r.isActive(), r.getAvgPrepMinutes(), items, status.openNow(), status.opensAt());
+    }
+
+    @PutMapping("/menu-items/{itemId}/rating")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "order-service: a dish's rating totals after a new rating (older totals are ignored)")
+    public void setRating(@PathVariable UUID itemId, @Valid @RequestBody DishRatingRequest req) {
+        menuService.setRating(itemId, req.count(), req.average());
     }
 
     @PutMapping("/users/{userId}/token-version")
