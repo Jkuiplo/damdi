@@ -312,4 +312,32 @@ check "the status change is in the audit log (no personal data)" \
   '.content | length == 1 and .[0].details == {"from":"NEW","to":"CONTACTED"}' "$R"
 expect 200 PATCH "/api/admin/partner-requests/$P_ID" "$ADMIN" '{"status":"REJECTED"}' >/dev/null && ok "clean up: rejected"
 
+step "16. Support chat: bot answers, hands over, operator replies"
+expect 401 GET /api/support/conversation "" >/dev/null && ok "chat needs a login (401)"
+expect 403 GET /api/support/conversation "$STAFF" >/dev/null && ok "chat is for customers (403 for staff)"
+expect 403 GET /api/admin/support "$CUSTOMER" >/dev/null && ok "support inbox is admin only (403)"
+# one conversation per customer, kept between runs: give it back to the bot first
+S_ID=$(expect 200 GET /api/support/conversation "$CUSTOMER" | jq -r '.id // empty')
+[[ -n $S_ID ]] && expect 200 POST "/api/admin/support/$S_ID/hand-back" "$ADMIN" >/dev/null
+R=$(expect 200 POST /api/support/messages "$CUSTOMER" "{\"text\":\"Where is my order? ($RUN_ID)\"}")
+check "the assistant answers about the latest order" \
+  '.status == "BOT" and .messages[-1].author == "BOT" and (.messages[-1].text | test("#[0-9A-F]{8}"))' "$R"
+S_ID=$(jq -r .id <<<"$R")
+expect 400 POST /api/support/messages "$CUSTOMER" '{"text":"  "}' >/dev/null && ok "empty message -> 400"
+expect 400 POST /api/support/messages "$CUSTOMER" "{\"text\":\"$(printf 'x%.0s' {1..1001})\"}" >/dev/null \
+  && ok "message over 1000 characters -> 400"
+R=$(expect 200 POST /api/support/messages "$CUSTOMER" '{"text":"Can I talk to an operator?"}')
+check "asking for a person hands over to an operator" '.status == "NEEDS_HUMAN" and .messages[-1].author == "BOT"' "$R"
+check "the inbox shows it as waiting" ".waiting >= 1" "$(expect 200 GET /api/admin/support/waiting "$ADMIN")"
+R=$(expect 200 GET "/api/admin/support?status=NEEDS_HUMAN&size=100" "$ADMIN")
+check "listed under 'needs operator'" "[.conversations.content[] | select(.id == \"$S_ID\" and .waiting)] | length == 1" "$R"
+R=$(expect 200 POST "/api/admin/support/$S_ID/messages" "$ADMIN" '{"text":"Hi, Platform Admin here. Checking now."}')
+check "the operator replies; the chat is now with a human" '.status == "HUMAN" and .waiting == false and .messages[-1].authorName == "Platform Admin"' "$R"
+R=$(expect 200 GET /api/support/conversation "$CUSTOMER")
+check "the customer sees the reply, signed 'Operator'" '.messages[-1].author == "ADMIN" and .messages[-1].authorName == "Operator"' "$R"
+R=$(expect 200 POST /api/support/messages "$CUSTOMER" '{"text":"Thank you!"}')
+check "while an operator is on it the bot stays silent" '.status == "HUMAN" and .messages[-1].author == "CUSTOMER"' "$R"
+R=$(expect 200 POST "/api/admin/support/$S_ID/hand-back" "$ADMIN")
+check "handed back to the bot" '.status == "BOT"' "$R"
+
 printf '\n\033[32mAll %d checks passed.\033[0m Logs: grep %s across services.\n' "$pass" "$RUN_ID"

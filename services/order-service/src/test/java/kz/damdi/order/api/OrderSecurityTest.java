@@ -19,6 +19,7 @@ import kz.damdi.order.service.KitchenStatsService;
 import kz.damdi.order.service.OrderService;
 import kz.damdi.order.service.RatingService;
 import kz.damdi.order.service.UserAdminService;
+import kz.damdi.order.support.SupportService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -56,6 +57,8 @@ class OrderSecurityTest {
     KitchenStatsService kitchenStatsService;
     @MockitoBean
     PartnerRequestService partnerRequestService;
+    @MockitoBean
+    SupportService supportService;
     @MockitoBean
     AuditService auditService;
 

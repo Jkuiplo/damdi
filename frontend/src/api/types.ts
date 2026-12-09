@@ -359,3 +359,43 @@ export interface PartnerRequestPage {
   requests: Page<PartnerRequest>;
   counts: Record<PartnerRequestStatus, number>;
 }
+
+// ---- support chat (order-service) ----
+export type SupportStatus = "BOT" | "HUMAN" | "NEEDS_HUMAN";
+export type SupportAuthor = "CUSTOMER" | "BOT" | "ADMIN";
+export interface SupportMessage {
+  id: string;
+  author: SupportAuthor;
+  authorName: string | null;
+  text: string;
+  createdAt: string;
+}
+export interface SupportConversation {
+  id: string | null;
+  status: SupportStatus;
+  messages: SupportMessage[];
+}
+export interface SupportInboxItem {
+  id: string;
+  customerId: string;
+  customerName: string | null;
+  status: SupportStatus;
+  waiting: boolean;
+  lastAuthor: SupportAuthor | null;
+  lastText: string | null;
+  lastMessageAt: string;
+}
+export interface SupportInbox {
+  conversations: Page<SupportInboxItem>;
+  counts: Record<SupportStatus, number>;
+  waiting: number;
+}
+export interface AdminSupportConversation {
+  id: string;
+  customerId: string;
+  customerName: string | null;
+  customerEmail: string | null;
+  status: SupportStatus;
+  waiting: boolean;
+  messages: SupportMessage[];
+}

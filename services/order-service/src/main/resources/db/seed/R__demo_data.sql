@@ -188,3 +188,17 @@ INSERT INTO partner_requests (id, name, restaurant_name, contact, message, statu
   'REJECTED', 'Not a real restaurant.', '55555555-0000-4000-8000-000000000001',
   now() - interval '5 days', now() - interval '5 days')
 ON CONFLICT (id) DO NOTHING;
+
+-- Phase 8: one support chat waiting for an operator (customer2), so the admin's Support page has
+-- something to answer. customer@damdi.kz starts with an empty chat.
+INSERT INTO support_conversations (id, customer_id, status, last_author, last_message_at, created_at) VALUES
+ ('88888888-0000-4000-8000-000000000001', '55555555-0000-4000-8000-000000000008', 'NEEDS_HUMAN', 'BOT',
+  now() - interval '10 minutes', now() - interval '12 minutes')
+ON CONFLICT (id) DO NOTHING;
+INSERT INTO support_messages (id, conversation_id, author, admin_id, text, created_at) VALUES
+ ('88888888-0000-4000-8000-000000000011', '88888888-0000-4000-8000-000000000001', 'CUSTOMER', NULL,
+  'Hi! My plov arrived cold yesterday. Can I get a refund?', now() - interval '11 minutes'),
+ ('88888888-0000-4000-8000-000000000012', '88888888-0000-4000-8000-000000000001', 'BOT', NULL,
+  'I''m sorry about that. Refunds are handled by our operators, so I''m passing you to one. They will reply here soon.',
+  now() - interval '10 minutes')
+ON CONFLICT (id) DO NOTHING;
