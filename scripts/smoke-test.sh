@@ -157,4 +157,25 @@ R=$(expect 200 GET "/api/admin/restaurant-audit?restaurantId=$RESTAURANT_ID&size
 check "the pause is in the restaurant audit log" '[.content[].action] | index("RESTAURANT_PAUSED") != null' "$R"
 expect 403 GET /api/admin/restaurant-audit "$OWNER" >/dev/null && ok "restaurant audit log closed to owners (403)"
 
+step "10. Pictures (private bucket, presigned links)"
+R=$(expect 200 GET "/api/restaurants/$RESTAURANT_ID" "")
+check "restaurant picture is a signed link" '.imageUrl | test("X-Amz-Signature")' "$R"
+PIC=$(jq -r .imageUrl <<<"$R")
+[[ $(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL$PIC") == 200 ]] && ok "signed link loads the picture" || fail "signed picture link"
+[[ $(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL${PIC%%\?*}") == 403 ]] && ok "without a signature: 403 (private bucket)" \
+  || fail "unsigned picture link should be 403"
+PHOTO="$(dirname "$0")/../deploy/compose/seed-images/fries.jpg"
+ITEM_ID=$(jq -r '[.categories[].items[] | select(.imageUrl == null)][0].id' <<<"$MENU")   # leaves the demo pictures alone
+R=$(expect 200 POST "/api/restaurants/$RESTAURANT_ID/images/upload-url" "$OWNER" \
+  "{\"target\":\"MENU_ITEM\",\"targetId\":\"$ITEM_ID\",\"contentType\":\"image/jpeg\",\"sizeBytes\":$(wc -c <"$PHOTO")}")
+check "owner gets an upload link" '.key | startswith("incoming/")' "$R"
+[[ $(curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'Content-Type: image/jpeg' --data-binary "@$PHOTO" "$BASE_URL$(jq -r .uploadUrl <<<"$R")") == 200 ]] \
+  && ok "file uploaded straight to storage" || fail "upload to storage"
+R=$(expect 200 PUT "/api/restaurants/$RESTAURANT_ID/items/$ITEM_ID/image" "$OWNER" "{\"key\":\"$(jq -r .key <<<"$R")\"}")
+check "server checked it and the dish shows it" '.imageUrl | test("/images/")' "$R"
+expect 200 DELETE "/api/restaurants/$RESTAURANT_ID/items/$ITEM_ID/image" "$OWNER" >/dev/null && ok "picture removed again"
+expect 403 POST "/api/restaurants/$RESTAURANT_ID/images/upload-url" "$STAFF" \
+  "{\"target\":\"RESTAURANT\",\"targetId\":\"$RESTAURANT_ID\",\"contentType\":\"image/jpeg\",\"sizeBytes\":1000}" >/dev/null \
+  && ok "staff cannot change pictures (403)"
+
 printf '\n\033[32mAll %d checks passed.\033[0m Logs: grep %s across services.\n' "$pass" "$RUN_ID"

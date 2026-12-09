@@ -86,4 +86,16 @@ class MenuServiceTest {
         verify(audit).record(admin, AuditAction.ITEM_DELETED, AuditService.MENU_ITEM, item.getId(), restaurantId,
             Map.of("name", "Beef samsa", "price", 90000L));
     }
+
+    @Test
+    void savingADishWithoutImageUrlKeepsItsPicture() {
+        // the app shows a presigned link in imageUrl; it must not be stored back, so it is not sent
+        item.setImageUrl("https://example.com/samsa.jpg");
+        item.setImageKey("images/" + restaurantId + "/a.jpg");
+        CurrentUser owner = new CurrentUser(UUID.randomUUID(), Roles.RESTAURANT_OWNER, restaurantId);
+        service.updateItem(restaurantId, item.getId(), edit("Beef samsa", 90000), owner);
+        assertThat(item.getImageUrl()).isEqualTo("https://example.com/samsa.jpg");
+        assertThat(item.getImageKey()).isEqualTo("images/" + restaurantId + "/a.jpg");
+        verify(audit, never()).record(any(), any(), any(), any(), any(), any());
+    }
 }

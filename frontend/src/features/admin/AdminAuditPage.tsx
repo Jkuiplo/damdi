@@ -36,6 +36,8 @@ const RESTAURANT_ACTIONS: Record<RestaurantAuditAction, string> = {
   ITEM_DELETED: "Dish deleted",
   ITEM_SOLD_OUT: "Dish sold out",
   ITEM_BACK_IN_STOCK: "Dish back in stock",
+  IMAGE_CHANGED: "Picture changed",
+  IMAGE_REMOVED: "Picture removed",
 };
 
 const FIELD_NAMES: Record<string, string> = {

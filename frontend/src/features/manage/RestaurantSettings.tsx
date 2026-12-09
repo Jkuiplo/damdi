@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getMenu, updateRestaurant } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import { Card, ErrorBox, Spinner } from "../../components/ui";
+import { ImagePicker } from "./ImagePicker";
 import { OpeningHoursEditor } from "./OpeningHoursEditor";
 import { PauseSwitch } from "./PauseSwitch";
 import { RestaurantForm } from "./RestaurantForm";
@@ -22,6 +23,11 @@ export function RestaurantSettings({ restaurantId }: { restaurantId: string }) {
     <div>
       <PauseSwitch restaurant={restaurant} onChanged={refresh} />
       <div className="grid gap-6">
+        <Card label="Picture" className="p-5">
+          <h2 className="mb-4 text-lg font-bold">Picture</h2>
+          <ImagePicker restaurantId={restaurant.id} target="RESTAURANT" targetId={restaurant.id} name={restaurant.name}
+            imageUrl={restaurant.imageUrl} onChanged={refresh} />
+        </Card>
         <Card label="Details" className="p-5">
           <h2 className="mb-4 text-lg font-bold">Details</h2>
           <RestaurantForm key={restaurant.id} initial={restaurant} submitLabel="Save details"

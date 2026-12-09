@@ -324,6 +324,46 @@ finally arrives with. Two modes, chosen by `S3_PUBLIC_ENDPOINT`:
 
 The photo bytes pass through nginx locally, but still never through a Java service.
 
+### Restaurant and dish pictures (restaurant-service)
+restaurant-service has its own copy of the adapter (`ImageStorage`, `S3ImageStorage`: services
+share no code) and its own private bucket, `catalog-images` (`S3_BUCKET_IMAGES`). A separate
+bucket, because the delivery-photo webhook fires on `raw-uploads`, and menu pictures must never
+be "verified" as deliveries. Courier photos are unchanged.
+
+1. `POST /api/restaurants/{rid}/images/upload-url {target, targetId, contentType, sizeBytes}`
+   (admin, or the owner of that restaurant). Only JPEG/PNG/WebP, at most `IMAGE_MAX_BYTES`
+   (5 MB). The server chooses the key, `incoming/<rid>/<target>/<id>/<uuid>`, and signs a
+   5-minute PUT that includes **Content-Type and Content-Length**: storage refuses a different
+   size (403), so the limit holds even though the bytes never pass a service.
+2. The browser uploads straight to storage. Before that it scales the photo down to 1600 px and
+   re-encodes it as JPEG (`lib/pictures.ts`, plain canvas): a 6 MB phone photo becomes a few
+   hundred KB, and the photo's metadata (often the GPS position) is dropped.
+3. `PUT .../image {key}` (restaurant) or `PUT .../items/{id}/image {key}` (dish). The server
+   trusts nothing the client said (`ImageService`): the key must be exactly one it could have
+   issued for this restaurant and target; the object must exist and be within the limit; its
+   **first bytes** must be JPEG, PNG or WebP (`ImageFormat`; an SVG or HTML file renamed to
+   `.jpg` is refused). Then it is copied to `images/<rid>/<uuid>.<ext>` with the *detected*
+   type, and the row's `image_key` is set. The old picture is deleted **after commit**, so a
+   rollback never leaves a row pointing at a deleted file.
+4. `DELETE .../image` goes back to the letter placeholder.
+
+- **Showing:** `imageUrl` in every restaurant and menu response is a presigned GET link
+  (1 h). Same field, same meaning ("a URL to show") as before, so existing clients keep
+  working. `ImageUrls` reuses a link while it has more than half its life left: the same
+  picture keeps the same URL for ~30 min, so the browser cache works across the app's
+  regular refreshes. Without a signature the bucket answers 403.
+- **Fallback:** no picture, or one that does not load (expired link, storage down) → the
+  first-letter placeholder (`components/Picture.tsx`), never a broken-image icon.
+- **Clean-up:** uploads never confirmed stay under `incoming/`; a bucket **lifecycle rule**
+  deletes them after a day (`minio-init.sh`; a standard S3 feature, also in Yandex Object
+  Storage).
+- **Demo pictures:** 12 CC0 photos in `deploy/compose/seed-images/` (sources in `CREDITS.md`),
+  uploaded under `seed/` by `minio-init`. Keys outside `images/` are never deleted, so
+  removing a demo picture in the app does not delete the shared file.
+- Not done on purpose: server-side resizing / thumbnails (would need an image library or a
+  function; the browser already sends small files), and virus scanning (only checked image
+  formats are ever served, with the detected Content-Type and `nosniff`).
+
 **MinIO image note:** the official `minio/minio` and `minio/mc` images are no longer
 published. Compose uses the community rebuild `pgsty/minio` / `pgsty/mc` with **pinned tags**.
 It only matters locally, because in the cloud this is the provider's object storage.
@@ -336,7 +376,7 @@ It only matters locally, because in the cloud this is the provider's object stor
 | No secrets in git | `.env` is git-ignored; `.env.example` holds clearly local-only values |
 | Profiles | `dev` (seed data) / `prod` (no seed); same image for both |
 | One image per service | multi-stage Dockerfiles; JVM images run as user `damdi`, nginx images unprivileged |
-| Stateless | no sessions, no local files; positions in DB, photos in object storage |
+| Stateless | no sessions, no local files; positions in DB, photos and pictures in object storage |
 | Health | liveness + readiness (readiness includes the DB) on management port 8081 |
 | Metrics | `/actuator/prometheus` on 8081 |
 | Logs | one JSON object per line on stdout (ECS format) with `requestId`; **ids only, no names, emails, phones or addresses** |
@@ -408,6 +448,7 @@ restaurant-service data. The client never sends prices.
 | Main flow in browsers | `e2e/tests/order-flow.spec.ts` | customer orders → kitchen cooks → courier delivers with a photo → customer sees *Delivered* |
 | Accounts in browsers | `e2e/tests/accounts.spec.ts` | admin reset → *Set a new password*; block ends a live session; 5 wrong passwords lock; Account page |
 | Restaurants | `e2e/tests/restaurants.spec.ts` | a placed order keeps its price; owner edits menu, staff stop list, customer sees both; pause and hours refuse orders; other owner 403; blocked owner 401 in restaurant-service |
+| Pictures | `e2e/tests/pictures.spec.ts` | owner uploads in the browser, customer sees it; unsigned link 403; non-images and oversized files refused; other owner / staff 403; broken link → placeholder |
 | Smoke | `scripts/smoke-test.sh` | the whole API flow with curl, in ~5 s |
 
 The seed has every role twice (customer, customer2, staff/staff2, owner/owner2, courier…courier3)
@@ -438,3 +479,5 @@ Nothing is built for this yet (no Terraform/Kubernetes/CI, as agreed); this is t
 - Location sharing (customer and courier GPS) needs HTTPS on phones: run `scripts/dev-https.sh`.
   The self-signed certificate shows a warning once; with mkcert there is none.
 - The public OSRM server can be slow or rate-limited (see above).
+- Pictures are not resized on the server: a client that skips the app's downscaling can upload
+  up to 5 MB, which is then shown as is.

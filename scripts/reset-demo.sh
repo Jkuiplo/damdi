@@ -46,14 +46,15 @@ reset_db damdi_restaurant "$(env_value RESTAURANT_DB_USER)"
 reset_db damdi_courier    "$(env_value COURIER_DB_USER)"
 reset_db damdi_order      "$(env_value ORDER_DB_USER)"
 
-echo "3/4 Emptying the photo buckets..."
+echo "3/4 Emptying the photo and picture buckets, loading the demo pictures..."
 compose up -d --wait minio >/dev/null
 # minio-init already has the endpoint, keys and bucket names in its environment
 compose run --rm -T --no-deps --entrypoint sh minio-init -c '
   mc alias set local "$S3_ENDPOINT" "$S3_ACCESS_KEY" "$S3_SECRET_KEY" >/dev/null
-  for b in "$S3_BUCKET_RAW" "$S3_BUCKET_PROCESSED"; do
+  for b in "$S3_BUCKET_RAW" "$S3_BUCKET_PROCESSED" "$S3_BUCKET_IMAGES"; do
     mc rm --recursive --force "local/$b" >/dev/null 2>&1 || true   # an empty bucket is fine
   done'
+compose run --rm -T --no-deps minio-init >/dev/null   # buckets, rules and the demo pictures again
 
 echo "4/4 Starting the services (Flyway loads the schema and the seed)..."
 compose up -d >/dev/null   # the whole stack, in case it was not running

@@ -8,6 +8,8 @@ import kz.damdi.restaurant.audit.AuditController;
 import kz.damdi.restaurant.audit.AuditService;
 import kz.damdi.restaurant.config.SecurityConfig;
 import kz.damdi.restaurant.config.TokenVersions;
+import kz.damdi.restaurant.service.ImageService;
+import kz.damdi.restaurant.service.ImageUrls;
 import kz.damdi.restaurant.service.MenuService;
 import kz.damdi.restaurant.service.OpenStatus;
 import kz.damdi.restaurant.service.RestaurantService;
@@ -26,7 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * decided by RestaurantAccess (RestaurantAccessTest).
  */
 @WebMvcTest(controllers = {RestaurantController.class, MenuController.class, InternalController.class,
-    AuditController.class})
+    AuditController.class, ImageController.class})
 @Import(SecurityConfig.class)
 @TestPropertySource(properties = {
     "damdi.jwt.secret=test-secret-test-secret-test-secret-1234",
@@ -38,6 +40,9 @@ class RestaurantRoleMatrixTest {
     private static final String RESTAURANT = "{\"name\":\"X\",\"cuisine\":\"Y\",\"address\":\"Z\",\"lat\":51.1,\"lng\":71.4}";
     private static final String HOURS = "{\"days\":[{\"day\":1,\"opens\":\"10:00\",\"closes\":\"22:00\"}]}";
     private static final String CATEGORY = "{\"name\":\"Soups\",\"position\":1}";
+    private static final String UPLOAD = "{\"target\":\"MENU_ITEM\",\"targetId\":\"" + ID
+        + "\",\"contentType\":\"image/jpeg\",\"sizeBytes\":1000}";
+    private static final String IMAGE = "{\"key\":\"incoming/x\"}";
     private static final String ITEM = "{\"categoryId\":\"" + ID + "\",\"name\":\"Soup\",\"priceMinor\":100}";
 
     @Autowired
@@ -50,6 +55,10 @@ class RestaurantRoleMatrixTest {
     OpenStatus openStatus;
     @MockitoBean
     TokenVersions tokenVersions;
+    @MockitoBean
+    ImageUrls imageUrls;
+    @MockitoBean
+    ImageService imageService;
     @MockitoBean
     AuditService auditService;
 
@@ -72,6 +81,12 @@ class RestaurantRoleMatrixTest {
             row("POST", R + "/items", ITEM,                                        "U    F    F     A   F    A     F  F"),
             row("PUT", R + "/items/" + ID, ITEM,                                   "U    F    F     A   F    A     F  F"),
             row("DELETE", R + "/items/" + ID,                                      "U    F    F     A   F    A     F  F"),
+            // pictures: owner and admin; staff only run the stop list
+            row("POST", R + "/images/upload-url", UPLOAD,                          "U    F    F     A   F    A     F  F"),
+            row("PUT", R + "/image", IMAGE,                                        "U    F    F     A   F    A     F  F"),
+            row("DELETE", R + "/image",                                            "U    F    F     A   F    A     F  F"),
+            row("PUT", R + "/items/" + ID + "/image", IMAGE,                       "U    F    F     A   F    A     F  F"),
+            row("DELETE", R + "/items/" + ID + "/image",                           "U    F    F     A   F    A     F  F"),
             // staff may mark an item sold out (stop-list), nothing else on the menu
             row("PATCH", R + "/items/" + ID + "/availability", "{\"available\":false}", "U F    A     A   F    A     F  F"),
 

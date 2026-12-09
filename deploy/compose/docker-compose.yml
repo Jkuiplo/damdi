@@ -62,8 +62,10 @@ services:
       S3_SECRET_KEY: ${S3_SECRET_KEY}
       S3_BUCKET_RAW: ${S3_BUCKET_RAW}
       S3_BUCKET_PROCESSED: ${S3_BUCKET_PROCESSED}
+      S3_BUCKET_IMAGES: ${S3_BUCKET_IMAGES:-catalog-images}
     volumes:
       - ./minio-init.sh:/minio-init.sh:ro
+      - ./seed-images:/seed-images:ro
     entrypoint: ["/bin/sh", "/minio-init.sh"]
     restart: "no"
 
@@ -77,9 +79,18 @@ services:
       DB_PASSWORD: ${RESTAURANT_DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
       PLATFORM_TIMEZONE: ${PLATFORM_TIMEZONE:-Asia/Almaty}
+      S3_ENDPOINT: http://minio:9000
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      S3_BUCKET_IMAGES: ${S3_BUCKET_IMAGES:-catalog-images}
+      IMAGE_MAX_BYTES: ${IMAGE_MAX_BYTES:-5242880}
     depends_on:
       postgres:
         condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
     ports:
       - "${RESTAURANT_HOST_PORT:-8101}:8080"   # direct access for Swagger UI in dev
     healthcheck:
@@ -204,6 +215,8 @@ services:
       FRONTEND_URL: http://frontend:8080
       S3_INTERNAL_HOST: minio:9000
       S3_BUCKET_RAW: ${S3_BUCKET_RAW}
+      S3_BUCKET_IMAGES: ${S3_BUCKET_IMAGES:-catalog-images}
+      IMAGE_MAX_BYTES: ${IMAGE_MAX_BYTES:-5242880}
       GATEWAY_RESOLVER: ${GATEWAY_RESOLVER:-127.0.0.11}   # Docker's DNS
     volumes:
       - ./gateway/default.conf.template:/etc/nginx/templates/default.conf.template:ro

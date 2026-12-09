@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createRestaurant, listRestaurants, setRestaurantActive } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import type { Restaurant } from "../../api/types";
+import { Picture } from "../../components/Picture";
 import { Button, Card, ErrorBox, PageHeader, Spinner } from "../../components/ui";
 import { openLabel } from "../../lib/openingHours";
 import { RestaurantForm } from "../manage/RestaurantForm";
@@ -36,6 +37,7 @@ export function AdminRestaurantsPage() {
       <div className="grid gap-3 md:grid-cols-2">
         {list.data?.map((r) => (
           <Card key={r.id} label={r.name} className="flex flex-wrap items-center gap-3 p-4">
+            <Picture src={r.imageUrl} text={r.name} className="size-12 shrink-0 rounded-lg text-sm" />
             <div className="min-w-0 flex-1">
               <p className="font-semibold">{r.name} <span className="font-normal text-ink-muted">· {r.cuisine}</span></p>
               <p className="truncate text-sm text-ink-muted">{r.address}</p>

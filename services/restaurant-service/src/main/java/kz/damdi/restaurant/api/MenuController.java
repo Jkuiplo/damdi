@@ -11,6 +11,8 @@ import kz.damdi.restaurant.api.dto.CategoryRequest;
 import kz.damdi.restaurant.api.dto.MenuItemDto;
 import kz.damdi.restaurant.api.dto.MenuItemRequest;
 import kz.damdi.restaurant.config.CurrentUser;
+import kz.damdi.restaurant.domain.MenuItem;
+import kz.damdi.restaurant.service.ImageUrls;
 import kz.damdi.restaurant.service.MenuService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -33,9 +35,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class MenuController {
 
     private final MenuService menuService;
+    private final ImageUrls imageUrls;
 
-    public MenuController(MenuService menuService) {
+    public MenuController(MenuService menuService, ImageUrls imageUrls) {
         this.menuService = menuService;
+        this.imageUrls = imageUrls;
     }
 
     @PostMapping("/categories")
@@ -71,15 +75,15 @@ public class MenuController {
     @Operation(summary = "Add a menu item")
     public MenuItemDto createItem(@PathVariable UUID restaurantId, @Valid @RequestBody MenuItemRequest req,
                                   @AuthenticationPrincipal Jwt jwt) {
-        return MenuItemDto.from(menuService.createItem(restaurantId, req, CurrentUser.from(jwt)));
+        return dto(menuService.createItem(restaurantId, req, CurrentUser.from(jwt)));
     }
 
     @PutMapping("/items/{itemId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'RESTAURANT_OWNER')")
-    @Operation(summary = "Update a menu item")
+    @Operation(summary = "Update a menu item. imageUrl: missing = unchanged (pictures are uploaded via .../image)")
     public MenuItemDto updateItem(@PathVariable UUID restaurantId, @PathVariable UUID itemId,
                                   @Valid @RequestBody MenuItemRequest req, @AuthenticationPrincipal Jwt jwt) {
-        return MenuItemDto.from(menuService.updateItem(restaurantId, itemId, req, CurrentUser.from(jwt)));
+        return dto(menuService.updateItem(restaurantId, itemId, req, CurrentUser.from(jwt)));
     }
 
     @PatchMapping("/items/{itemId}/availability")
@@ -87,7 +91,7 @@ public class MenuController {
     @Operation(summary = "Mark an item sold out or available (staff can do this too)")
     public MenuItemDto setAvailability(@PathVariable UUID restaurantId, @PathVariable UUID itemId,
                                        @Valid @RequestBody AvailabilityRequest req, @AuthenticationPrincipal Jwt jwt) {
-        return MenuItemDto.from(menuService.setAvailable(restaurantId, itemId, req.available(), CurrentUser.from(jwt)));
+        return dto(menuService.setAvailable(restaurantId, itemId, req.available(), CurrentUser.from(jwt)));
     }
 
     @DeleteMapping("/items/{itemId}")
@@ -97,5 +101,9 @@ public class MenuController {
     public void deleteItem(@PathVariable UUID restaurantId, @PathVariable UUID itemId,
                            @AuthenticationPrincipal Jwt jwt) {
         menuService.deleteItem(restaurantId, itemId, CurrentUser.from(jwt));
+    }
+
+    private MenuItemDto dto(MenuItem item) {
+        return MenuItemDto.from(item, imageUrls.url(item.getImageKey(), item.getImageUrl()));
     }
 }

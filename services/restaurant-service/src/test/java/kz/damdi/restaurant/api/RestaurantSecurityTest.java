@@ -16,6 +16,7 @@ import java.util.UUID;
 import kz.damdi.restaurant.config.CurrentUser;
 import kz.damdi.restaurant.config.SecurityConfig;
 import kz.damdi.restaurant.config.TokenVersions;
+import kz.damdi.restaurant.service.ImageUrls;
 import kz.damdi.restaurant.service.MenuService;
 import kz.damdi.restaurant.service.OpenStatus;
 import kz.damdi.restaurant.service.RestaurantService;
@@ -52,6 +53,8 @@ class RestaurantSecurityTest {
     OpenStatus openStatus;
     @MockitoBean
     TokenVersions tokenVersions;
+    @MockitoBean
+    ImageUrls imageUrls;
 
     private static RequestPostProcessor as(String role, UUID restaurantId) {
         return jwt()
