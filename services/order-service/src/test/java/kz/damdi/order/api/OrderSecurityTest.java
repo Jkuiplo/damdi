@@ -14,6 +14,7 @@ import kz.damdi.order.config.JwtConfig;
 import kz.damdi.order.config.SecurityConfig;
 import kz.damdi.order.service.AnalyticsService;
 import kz.damdi.order.service.AuthService;
+import kz.damdi.order.service.KitchenStatsService;
 import kz.damdi.order.service.OrderService;
 import kz.damdi.order.service.RatingService;
 import kz.damdi.order.service.UserAdminService;
@@ -50,6 +51,8 @@ class OrderSecurityTest {
     UserAdminService userAdminService;
     @MockitoBean
     AnalyticsService analyticsService;
+    @MockitoBean
+    KitchenStatsService kitchenStatsService;
     @MockitoBean
     AuditService auditService;
 

@@ -6,11 +6,13 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import kz.damdi.order.api.dto.CreateOrderRequest;
+import kz.damdi.order.api.dto.KitchenTodayDto;
 import kz.damdi.order.api.dto.OrderDto;
 import kz.damdi.order.api.dto.QuoteDto;
 import kz.damdi.order.api.dto.QuoteRequest;
 import kz.damdi.order.api.dto.TransitionRequest;
 import kz.damdi.order.config.CurrentUser;
+import kz.damdi.order.service.KitchenStatsService;
 import kz.damdi.order.service.OrderService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -31,9 +33,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrderController {
 
     private final OrderService orderService;
+    private final KitchenStatsService kitchenStats;
 
-    public OrderController(OrderService orderService) {
+    public OrderController(OrderService orderService, KitchenStatsService kitchenStats) {
         this.orderService = orderService;
+        this.kitchenStats = kitchenStats;
     }
 
     @PostMapping
@@ -82,6 +86,14 @@ public class OrderController {
                                            @RequestParam(defaultValue = "true") boolean active,
                                            @AuthenticationPrincipal Jwt jwt) {
         return orderService.restaurantOrders(restaurantId, active, CurrentUser.from(jwt));
+    }
+
+    @GetMapping("/restaurant/{restaurantId}/today")
+    @PreAuthorize("hasAnyRole('RESTAURANT_STAFF', 'RESTAURANT_OWNER', 'ADMIN')")
+    @Operation(summary = "The kitchen's day: orders today, queue, average Accept -> Ready minutes (today, 7 days), "
+        + "on-time share, late now, orders per hour. No money fields")
+    public KitchenTodayDto today(@PathVariable UUID restaurantId, @AuthenticationPrincipal Jwt jwt) {
+        return kitchenStats.today(restaurantId, CurrentUser.from(jwt));
     }
 
     @GetMapping("/available")

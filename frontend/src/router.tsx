@@ -13,7 +13,9 @@ import { KitchenPage } from "./features/restaurant/KitchenPage";
 import { OwnerPage } from "./features/owner/OwnerPage";
 import { OwnerRestaurantPage } from "./features/owner/OwnerRestaurantPage";
 import { OwnerMenuPage } from "./features/owner/OwnerMenuPage";
+import { StaffLayout } from "./features/restaurant/StaffLayout";
 import { StopListPage } from "./features/restaurant/StopListPage";
+import { TodayPage } from "./features/restaurant/TodayPage";
 import { AdminDashboard } from "./features/admin/AdminDashboard";
 import { AdminOrdersPage } from "./features/admin/AdminOrdersPage";
 import { AdminRestaurantsPage } from "./features/admin/AdminRestaurantsPage";
@@ -59,10 +61,14 @@ export const router = createBrowserRouter([
               { element: <RequireRole roles={["COURIER"]} />, children: [{ path: "/courier", element: <CourierPage /> }] },
               {
                 element: <RequireRole roles={["RESTAURANT_STAFF"]} />,
-                children: [
-                  { path: "/kitchen", element: <KitchenPage /> },
-                  { path: "/kitchen/stop-list", element: <StopListPage /> },
-                ],
+                children: [{
+                  element: <StaffLayout />,      // new-order alert on every staff page
+                  children: [
+                    { path: "/kitchen", element: <KitchenPage /> },
+                    { path: "/kitchen/today", element: <TodayPage /> },
+                    { path: "/kitchen/stop-list", element: <StopListPage /> },
+                  ],
+                }],
               },
               {
                 element: <RequireRole roles={["RESTAURANT_OWNER"]} />,

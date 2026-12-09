@@ -192,7 +192,6 @@ All config is env vars (12-factor); the same images run everywhere. Full list wi
 - Cloud database migrations run from the services at startup. Running them as a separate job is an alternative, not decided.
 - Where photo-verifier runs: as a Cloud Function, which needs a small adapter from the cloud event format to `handler.ts`, or as a container.
 - Remaining phases that will add requirements:
-  - Phase 6: staff dashboard and alerts
   - Phase 7: partner requests
   - Phase 8: AI support chat with Gemini (an outbound API and a key)
 

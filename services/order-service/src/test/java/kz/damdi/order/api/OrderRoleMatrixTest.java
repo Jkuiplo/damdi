@@ -9,6 +9,7 @@ import kz.damdi.order.config.JwtConfig;
 import kz.damdi.order.config.SecurityConfig;
 import kz.damdi.order.service.AnalyticsService;
 import kz.damdi.order.service.AuthService;
+import kz.damdi.order.service.KitchenStatsService;
 import kz.damdi.order.service.OrderService;
 import kz.damdi.order.service.RatingService;
 import kz.damdi.order.service.UserAdminService;
@@ -54,6 +55,8 @@ class OrderRoleMatrixTest {
     @MockitoBean
     AnalyticsService analyticsService;
     @MockitoBean
+    KitchenStatsService kitchenStatsService;
+    @MockitoBean
     AuditService auditService;
 
     static Stream<RoleMatrix.Row> endpoints() {
@@ -79,6 +82,7 @@ class OrderRoleMatrixTest {
             // who may make WHICH step is decided by OrderTransitions (see OrderTransitionsTest)
             row("POST", "/api/orders/" + ID + "/transitions", "{\"to\":\"ACCEPTED\"}",   "U    A    A     F   A    A     F  F"),
             row("GET", "/api/orders/restaurant/" + R + "?active=true",                    "U    F    A     A   F    A     F  F"),
+            row("GET", "/api/orders/restaurant/" + R + "/today",                          "U    F    A     A   F    A     F  F"),
             row("GET", "/api/orders/available",                                           "U    F    F     F   A    F     F  F"),
             row("GET", "/api/orders/courier?active=true",                                 "U    F    F     F   A    F     F  F"),
 

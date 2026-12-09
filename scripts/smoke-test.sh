@@ -267,4 +267,23 @@ expect 200 POST "/api/admin/orders/$A_ORDER/force-status" "$ADMIN" '{"status":"C
 for t in "$COURIER" "$COURIER2"; do expect 200 PATCH /api/couriers/me/availability "$t" '{"available":false}' >/dev/null; done
 ok "clean up: orders cancelled, couriers offline"
 
+step "14. Kitchen dashboard: today's numbers"
+TODAY="/api/orders/restaurant/$RESTAURANT_ID/today"
+BEFORE=$(expect 200 GET "$TODAY" "$STAFF")
+check "staff get today's numbers, without any money field" \
+  '(.byHour | length == 24) and ([paths | map(tostring) | join(".") | test("(?i)minor|total|revenue|price")] | any | not)' "$BEFORE"
+K_ORDER=$(expect 201 POST /api/orders "$CUSTOMER" "{\"restaurantId\":\"$RESTAURANT_ID\",\"items\":$ITEMS,
+  \"dropoffAddress\":\"Smoke kitchen, Turan 5\",\"dropoffLat\":51.1220,\"dropoffLng\":71.4400}" | jq -r .id)
+R=$(expect 200 GET "$TODAY" "$STAFF")
+check "a new order counts today and waits in New" \
+  ".ordersToday == $(jq '.ordersToday + 1' <<<"$BEFORE") and .inQueue.CREATED == $(jq '.inQueue.CREATED + 1' <<<"$BEFORE")" "$R"
+for st in ACCEPTED PREPARING READY; do expect 200 POST "/api/orders/$K_ORDER/transitions" "$STAFF" "{\"to\":\"$st\"}" >/dev/null; done
+R=$(expect 200 GET "$TODAY" "$STAFF")
+check "once ready it counts as ready today, with a preparation time" \
+  ".readyToday == $(jq '.readyToday + 1' <<<"$BEFORE") and .avgPrepMinutes != null and .onTimePercent != null" "$R"
+check "the owner sees the same numbers" ".ordersToday == $(jq .ordersToday <<<"$R")" "$(expect 200 GET "$TODAY" "$OWNER")"
+expect 403 GET "$TODAY" "$OTHER_STAFF" >/dev/null && ok "staff of another restaurant: 403"
+expect 403 GET "$TODAY" "$CUSTOMER" >/dev/null && ok "customers: 403"
+expect 200 POST "/api/orders/$K_ORDER/transitions" "$STAFF" '{"to":"CANCELLED","reason":"smoke test"}' >/dev/null && ok "clean up: order cancelled"
+
 printf '\n\033[32mAll %d checks passed.\033[0m Logs: grep %s across services.\n' "$pass" "$RUN_ID"
