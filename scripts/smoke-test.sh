@@ -178,4 +178,19 @@ expect 403 POST "/api/restaurants/$RESTAURANT_ID/images/upload-url" "$STAFF" \
   "{\"target\":\"RESTAURANT\",\"targetId\":\"$RESTAURANT_ID\",\"contentType\":\"image/jpeg\",\"sizeBytes\":1000}" >/dev/null \
   && ok "staff cannot change pictures (403)"
 
+step "11. Dish details and ratings"
+check "menu items carry nutrition and rating" '[.categories[].items[] | select(.nutrition != null and .rating != null)] | length > 0' "$MENU"
+R=$(expect 200 GET "/api/orders/$ORDER_ID/ratings" "$CUSTOMER")
+check "the delivered order can be rated" '.canRate == true' "$R"
+DISH=$(jq -r '.dishes[0].menuItemId' <<<"$R")
+count() { expect 200 GET "/api/restaurants/$RESTAURANT_ID/menu" "" | jq --arg d "$DISH" '.categories[].items[] | select(.id == $d) | .rating.count'; }
+BEFORE=$(count)
+R=$(expect 200 POST "/api/orders/$ORDER_ID/ratings" "$CUSTOMER" "{\"ratings\":[{\"menuItemId\":\"$DISH\",\"stars\":5}]}")
+check "customer rates a dish" '.dishes[0].stars == 5' "$R"
+# both sides agree: restaurant-service's count is exactly one more (also proves the seed totals match)
+[[ $(count) == $((BEFORE + 1)) ]] && ok "dish rating count went from $BEFORE to $((BEFORE + 1))" || fail "rating count not updated"
+expect 409 POST "/api/orders/$ORDER_ID/ratings" "$CUSTOMER" "{\"ratings\":[{\"menuItemId\":\"$DISH\",\"stars\":1}]}" >/dev/null \
+  && ok "a rating is final (409 the second time)"
+expect 404 GET "/api/orders/$ORDER_ID/ratings" "$(login customer2@damdi.kz)" >/dev/null && ok "another customer cannot see it (404)"
+
 printf '\n\033[32mAll %d checks passed.\033[0m Logs: grep %s across services.\n' "$pass" "$RUN_ID"

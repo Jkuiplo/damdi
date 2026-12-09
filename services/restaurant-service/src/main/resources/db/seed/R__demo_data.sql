@@ -103,3 +103,47 @@ UPDATE menu_items SET image_key = 'seed/philadelphia-roll.jpg' WHERE id = '33333
 UPDATE menu_items SET image_key = 'seed/chicken-ramen.jpg' WHERE id = '33333333-0000-4000-8000-000000000403' AND image_key IS NULL AND image_url IS NULL;
 UPDATE menu_items SET image_key = 'seed/classic-smash.jpg' WHERE id = '33333333-0000-4000-8000-000000000501' AND image_key IS NULL AND image_url IS NULL;
 UPDATE menu_items SET image_key = 'seed/fries.jpg' WHERE id = '33333333-0000-4000-8000-000000000503' AND image_key IS NULL AND image_url IS NULL;
+
+-- Dish details: nutrition per portion (approximate demo values) and rating totals. The totals
+-- are the same as order-service's seeded dish_ratings (count, average per dish).
+UPDATE menu_items SET weight_grams = 180, kcal = 520, protein_g = 18, fat_g = 30, carbs_g = 44 WHERE id = '33333333-0000-4000-8000-000000000101' AND kcal IS NULL;
+UPDATE menu_items SET weight_grams = 170, kcal = 450, protein_g = 20, fat_g = 22, carbs_g = 42 WHERE id = '33333333-0000-4000-8000-000000000102' AND kcal IS NULL;
+UPDATE menu_items SET weight_grams = 170, kcal = 380, protein_g = 7, fat_g = 18, carbs_g = 48 WHERE id = '33333333-0000-4000-8000-000000000103' AND kcal IS NULL;
+UPDATE menu_items SET weight_grams = 500, kcal = 170, protein_g = 9, fat_g = 9, carbs_g = 13 WHERE id = '33333333-0000-4000-8000-000000000104' AND kcal IS NULL;
+UPDATE menu_items SET weight_grams = 800, kcal = 10, protein_g = 0, fat_g = 0, carbs_g = 2 WHERE id = '33333333-0000-4000-8000-000000000105' AND kcal IS NULL;
+UPDATE menu_items SET weight_grams = 400, kcal = 780, protein_g = 28, fat_g = 34, carbs_g = 90 WHERE id = '33333333-0000-4000-8000-000000000201' AND kcal IS NULL;
+UPDATE menu_items SET weight_grams = 450, kcal = 620, protein_g = 30, fat_g = 20, carbs_g = 78 WHERE id = '33333333-0000-4000-8000-000000000202' AND kcal IS NULL;
+UPDATE menu_items SET weight_grams = 300, kcal = 560, protein_g = 26, fat_g = 28, carbs_g = 48 WHERE id = '33333333-0000-4000-8000-000000000203' AND kcal IS NULL;
+UPDATE menu_items SET weight_grams = 200, kcal = 70, protein_g = 2, fat_g = 4, carbs_g = 8 WHERE id = '33333333-0000-4000-8000-000000000204' AND kcal IS NULL;
+UPDATE menu_items SET weight_grams = 350, kcal = 520, protein_g = 38, fat_g = 16, carbs_g = 52 WHERE id = '33333333-0000-4000-8000-000000000301' AND kcal IS NULL;
+UPDATE menu_items SET weight_grams = 350, kcal = 560, protein_g = 18, fat_g = 24, carbs_g = 66 WHERE id = '33333333-0000-4000-8000-000000000302' AND kcal IS NULL;
+UPDATE menu_items SET weight_grams = 300, kcal = 120, protein_g = 2, fat_g = 0, carbs_g = 26 WHERE id = '33333333-0000-4000-8000-000000000303' AND kcal IS NULL;
+UPDATE menu_items SET weight_grams = 300, kcal = 135, protein_g = 2, fat_g = 0, carbs_g = 31 WHERE id = '33333333-0000-4000-8000-000000000304' AND kcal IS NULL;
+UPDATE menu_items SET weight_grams = 240, kcal = 420, protein_g = 16, fat_g = 14, carbs_g = 56 WHERE id = '33333333-0000-4000-8000-000000000401' AND kcal IS NULL;
+UPDATE menu_items SET weight_grams = 240, kcal = 380, protein_g = 10, fat_g = 14, carbs_g = 52 WHERE id = '33333333-0000-4000-8000-000000000402' AND kcal IS NULL;
+UPDATE menu_items SET weight_grams = 500, kcal = 560, protein_g = 34, fat_g = 18, carbs_g = 62 WHERE id = '33333333-0000-4000-8000-000000000403' AND kcal IS NULL;
+UPDATE menu_items SET weight_grams = 380, kcal = 540, protein_g = 30, fat_g = 20, carbs_g = 58 WHERE id = '33333333-0000-4000-8000-000000000404' AND kcal IS NULL;
+UPDATE menu_items SET weight_grams = 260, kcal = 690, protein_g = 36, fat_g = 40, carbs_g = 42 WHERE id = '33333333-0000-4000-8000-000000000501' AND kcal IS NULL;
+UPDATE menu_items SET weight_grams = 280, kcal = 650, protein_g = 32, fat_g = 32, carbs_g = 58 WHERE id = '33333333-0000-4000-8000-000000000502' AND kcal IS NULL;
+UPDATE menu_items SET weight_grams = 150, kcal = 430, protein_g = 5, fat_g = 21, carbs_g = 55 WHERE id = '33333333-0000-4000-8000-000000000503' AND kcal IS NULL;
+UPDATE menu_items SET weight_grams = 500, kcal = 210, protein_g = 0, fat_g = 0, carbs_g = 53 WHERE id = '33333333-0000-4000-8000-000000000504' AND kcal IS NULL;
+UPDATE menu_items SET rating_count = 14, rating_average = 4.14 WHERE id = '33333333-0000-4000-8000-000000000101' AND rating_count = 0;
+UPDATE menu_items SET rating_count = 14, rating_average = 4.43 WHERE id = '33333333-0000-4000-8000-000000000102' AND rating_count = 0;
+UPDATE menu_items SET rating_count = 12, rating_average = 3.75 WHERE id = '33333333-0000-4000-8000-000000000103' AND rating_count = 0;
+UPDATE menu_items SET rating_count = 12, rating_average = 4.00 WHERE id = '33333333-0000-4000-8000-000000000104' AND rating_count = 0;
+UPDATE menu_items SET rating_count = 12, rating_average = 4.67 WHERE id = '33333333-0000-4000-8000-000000000201' AND rating_count = 0;
+UPDATE menu_items SET rating_count = 12, rating_average = 4.17 WHERE id = '33333333-0000-4000-8000-000000000202' AND rating_count = 0;
+UPDATE menu_items SET rating_count = 13, rating_average = 4.62 WHERE id = '33333333-0000-4000-8000-000000000203' AND rating_count = 0;
+UPDATE menu_items SET rating_count = 13, rating_average = 4.46 WHERE id = '33333333-0000-4000-8000-000000000204' AND rating_count = 0;
+UPDATE menu_items SET rating_count = 13, rating_average = 4.15 WHERE id = '33333333-0000-4000-8000-000000000301' AND rating_count = 0;
+UPDATE menu_items SET rating_count = 13, rating_average = 4.69 WHERE id = '33333333-0000-4000-8000-000000000302' AND rating_count = 0;
+UPDATE menu_items SET rating_count = 13, rating_average = 4.15 WHERE id = '33333333-0000-4000-8000-000000000303' AND rating_count = 0;
+UPDATE menu_items SET rating_count = 13, rating_average = 4.69 WHERE id = '33333333-0000-4000-8000-000000000304' AND rating_count = 0;
+UPDATE menu_items SET rating_count = 12, rating_average = 4.25 WHERE id = '33333333-0000-4000-8000-000000000401' AND rating_count = 0;
+UPDATE menu_items SET rating_count = 13, rating_average = 4.31 WHERE id = '33333333-0000-4000-8000-000000000402' AND rating_count = 0;
+UPDATE menu_items SET rating_count = 13, rating_average = 4.23 WHERE id = '33333333-0000-4000-8000-000000000403' AND rating_count = 0;
+UPDATE menu_items SET rating_count = 12, rating_average = 3.83 WHERE id = '33333333-0000-4000-8000-000000000404' AND rating_count = 0;
+UPDATE menu_items SET rating_count = 12, rating_average = 4.58 WHERE id = '33333333-0000-4000-8000-000000000501' AND rating_count = 0;
+UPDATE menu_items SET rating_count = 12, rating_average = 4.33 WHERE id = '33333333-0000-4000-8000-000000000502' AND rating_count = 0;
+UPDATE menu_items SET rating_count = 12, rating_average = 4.42 WHERE id = '33333333-0000-4000-8000-000000000503' AND rating_count = 0;
+UPDATE menu_items SET rating_count = 13, rating_average = 4.15 WHERE id = '33333333-0000-4000-8000-000000000504' AND rating_count = 0;

@@ -94,6 +94,8 @@ class RestaurantRoleMatrixTest {
                 "{\"restaurantId\":\"" + RoleMatrix.RESTAURANT + "\",\"itemIds\":[\"" + ID + "\"]}",
                                                                                    "U    F    F     F   F    F     A  F"),
             row("PUT", "/internal/users/" + ID + "/token-version", "{\"version\":2}", "U    F    F     F   F    F     A  F"),
+            row("PUT", "/internal/menu-items/" + ID + "/rating", "{\"count\":3,\"average\":4.5}",
+                                                                                   "U    F    F     F   F    F     A  F"),
 
             row("GET", "/api/admin/restaurant-audit",                              "U    F    F     F   F    A     F  F"));
     }

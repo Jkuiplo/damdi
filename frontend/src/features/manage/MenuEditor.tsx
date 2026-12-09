@@ -6,10 +6,11 @@ import {
   type ItemBody,
 } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
-import type { Menu, MenuItem } from "../../api/types";
+import type { Menu, MenuItem, Nutrition } from "../../api/types";
 import { Button, Card, Dialog, EmptyState, ErrorBox, Field, Input, Select, Spinner } from "../../components/ui";
 import { money } from "../../lib/format";
 import { Picture } from "../../components/Picture";
+import { RatingBadge } from "../../components/Stars";
 import { ImagePicker } from "./ImagePicker";
 import { useToggleSoldOut } from "./useToggleSoldOut";
 
@@ -79,6 +80,7 @@ export function MenuEditor({ restaurantId }: { restaurantId: string }) {
                   <p className={`font-semibold ${item.available ? "" : "text-ink-muted line-through"}`}>{item.name}</p>
                   {item.description && <p className="truncate text-sm text-ink-muted">{item.description}</p>}
                 </div>
+                <RatingBadge rating={item.rating} />
                 <span className="font-semibold">{money(item.priceMinor)}</span>
                 <label className="flex items-center gap-1.5 text-sm">
                   <input type="checkbox" checked={!item.available} onChange={() => toggle.mutate(item)} />
@@ -144,6 +146,13 @@ function CategoryDialog({ restaurantId, category, nextPosition, onClose, onSaved
   );
 }
 
+type NutritionKey = keyof Nutrition;
+/** [field, label, max]: the same limits as the server. */
+const NUTRITION_FIELDS: [NutritionKey, string, number][] = [
+  ["weightGrams", "Weight (g)", 5000], ["kcal", "kcal", 5000], ["proteinG", "Protein (g)", 1000],
+  ["fatG", "Fat (g)", 1000], ["carbsG", "Carbs (g)", 1000],
+];
+
 function ItemDialog({ restaurantId, item, categoryId, categories, currentImageUrl, onClose, onSaved }: {
   restaurantId: string; item?: MenuItem; categoryId: string; categories: Category[]; currentImageUrl?: string | null;
   onClose: () => void; onSaved: () => void;
@@ -154,12 +163,17 @@ function ItemDialog({ restaurantId, item, categoryId, categories, currentImageUr
     price: item ? String(item.priceMinor / 100) : "",   // shown in tenge, stored in tiyn
     categoryId,
     available: item?.available ?? true,
+    nutrition: Object.fromEntries(NUTRITION_FIELDS.map(([key]) => [key, item?.nutrition?.[key]?.toString() ?? ""])) as
+      Record<NutritionKey, string>,
   });
   const save = useMutation({
     mutationFn: () => {
       const body: ItemBody = {
         categoryId: form.categoryId, name: form.name.trim(), description: form.description.trim() || null,
         priceMinor: Math.round(Number(form.price) * 100), available: form.available,
+        // an empty field = not given
+        nutrition: Object.fromEntries(NUTRITION_FIELDS.map(([key]) =>
+          [key, form.nutrition[key] === "" ? null : Number(form.nutrition[key])])) as unknown as Nutrition,
       };
       return item ? updateItem(restaurantId, item.id, body) : createItem(restaurantId, body);
     },
@@ -182,6 +196,18 @@ function ItemDialog({ restaurantId, item, categoryId, categories, currentImageUr
             {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
         </Field>
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-medium">Nutrition per portion <span className="font-normal text-ink-muted">(optional)</span></legend>
+          <div className="grid grid-cols-3 gap-2">
+            {NUTRITION_FIELDS.map(([key, label, max]) => (
+              <Field key={key} label={label}>
+                <Input type="number" min={key === "weightGrams" ? 1 : 0} max={max} step="1" inputMode="numeric"
+                  value={form.nutrition[key]}
+                  onChange={(e) => setForm({ ...form, nutrition: { ...form.nutrition, [key]: e.target.value } })} />
+              </Field>
+            ))}
+          </div>
+        </fieldset>
         <div>
           <p className="mb-1.5 text-sm font-medium">Picture</p>
           {item ? (

@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -159,6 +160,14 @@ public class Order {
         history.add(new OrderStatusChange(status, to, actor, reason, forced, now));
         status = to;
         updatedAt = now;
+    }
+
+    /** When the order was delivered (the last change to DELIVERED, normal or forced by an admin). */
+    public Optional<Instant> deliveredAt() {
+        return history.stream()
+            .filter(c -> c.getToStatus() == OrderStatus.DELIVERED)
+            .map(OrderStatusChange::getChangedAt)
+            .max(Instant::compareTo);
     }
 
     public UUID getId() { return id; }

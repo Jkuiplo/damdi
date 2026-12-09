@@ -1,5 +1,6 @@
 package kz.damdi.restaurant.service;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -10,6 +11,7 @@ import java.util.UUID;
 import kz.damdi.restaurant.api.ApiException;
 import kz.damdi.restaurant.api.dto.CategoryRequest;
 import kz.damdi.restaurant.api.dto.MenuItemRequest;
+import kz.damdi.restaurant.api.dto.NutritionDto;
 import kz.damdi.restaurant.audit.AuditAction;
 import kz.damdi.restaurant.audit.AuditService;
 import kz.damdi.restaurant.config.CurrentUser;
@@ -156,6 +158,15 @@ public class MenuService {
             Map.of("name", item.getName(), "price", item.getPriceMinor()));
     }
 
+    /**
+     * From order-service after a customer rated the dish. A deleted dish is simply skipped:
+     * the rating stays in order-service. Not audited: it is not a change anyone made here.
+     */
+    @Transactional
+    public void setRating(UUID itemId, int count, BigDecimal average) {
+        items.findById(itemId).ifPresent(item -> item.applyRating(count, average));
+    }
+
     /** For order-service: current names and prices of the items being ordered. */
     @Transactional(readOnly = true)
     public List<MenuItem> findItems(UUID restaurantId, Collection<UUID> itemIds) {
@@ -184,6 +195,10 @@ public class MenuService {
         if (req.available() != null && req.available() != item.isAvailable()) {
             changed.add("available");
         }
+        if (req.nutrition() != null && !req.nutrition().equals(new NutritionDto(item.getWeightGrams(), item.getKcal(),
+            item.getProteinG(), item.getFatG(), item.getCarbsG()))) {
+            changed.add("nutrition");
+        }
         return changed;
     }
 
@@ -199,6 +214,10 @@ public class MenuService {
         }
         if (req.available() != null) {
             item.setAvailable(req.available());
+        }
+        if (req.nutrition() != null) {
+            NutritionDto n = req.nutrition();
+            item.setNutrition(n.weightGrams(), n.kcal(), n.proteinG(), n.fatG(), n.carbsG());
         }
     }
 

@@ -15,6 +15,7 @@ import kz.damdi.order.config.SecurityConfig;
 import kz.damdi.order.service.AnalyticsService;
 import kz.damdi.order.service.AuthService;
 import kz.damdi.order.service.OrderService;
+import kz.damdi.order.service.RatingService;
 import kz.damdi.order.service.UserAdminService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,6 +42,8 @@ class OrderSecurityTest {
     MockMvc mvc;
     @MockitoBean
     OrderService orderService;
+    @MockitoBean
+    RatingService ratingService;
     @MockitoBean
     AuthService authService;
     @MockitoBean

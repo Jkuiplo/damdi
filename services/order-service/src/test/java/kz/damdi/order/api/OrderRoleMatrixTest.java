@@ -10,6 +10,7 @@ import kz.damdi.order.config.SecurityConfig;
 import kz.damdi.order.service.AnalyticsService;
 import kz.damdi.order.service.AuthService;
 import kz.damdi.order.service.OrderService;
+import kz.damdi.order.service.RatingService;
 import kz.damdi.order.service.UserAdminService;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -32,6 +33,7 @@ class OrderRoleMatrixTest {
 
     private static final String ID = UUID.randomUUID().toString();
     private static final String R = RoleMatrix.RESTAURANT.toString();
+    private static final String RATE = "{\"ratings\":[{\"menuItemId\":\"" + ID + "\",\"stars\":5}]}";
     private static final String NEW_ORDER = "{\"restaurantId\":\"" + R + "\",\"items\":[{\"menuItemId\":\"" + ID
         + "\",\"quantity\":1}],\"dropoffAddress\":\"x\",\"dropoffLat\":51.1,\"dropoffLng\":71.4}";
     private static final String NEW_USER = "{\"email\":\"n@damdi.kz\",\"password\":\"password1\","
@@ -41,6 +43,8 @@ class OrderRoleMatrixTest {
     MockMvc mvc;
     @MockitoBean
     OrderService orderService;
+    @MockitoBean
+    RatingService ratingService;
     @MockitoBean
     AuthService authService;
     @MockitoBean
@@ -63,6 +67,10 @@ class OrderRoleMatrixTest {
 
             row("POST", "/api/orders", NEW_ORDER,                                         "U    A    F     F   F    F     F  F"),
             row("GET", "/api/orders/my",                                                  "U    A    F     F   F    F     F  F"),
+            // dish ratings: customers only, and RatingService answers 404 unless it is their order
+            row("GET", "/api/orders/my/to-rate",                                          "U    A    F     F   F    F     F  F"),
+            row("GET", "/api/orders/" + ID + "/ratings",                                  "U    A    F     F   F    F     F  F"),
+            row("POST", "/api/orders/" + ID + "/ratings", RATE,                           "U    A    F     F   F    F     F  F"),
             // any logged-in user may ask; OrderAccess then answers 404 unless it is "their" order
             row("GET", "/api/orders/" + ID,                                               "U    A    A     A   A    A     F  F"),
             // who may make WHICH step is decided by OrderTransitions (see OrderTransitionsTest)

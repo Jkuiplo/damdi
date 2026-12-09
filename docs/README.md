@@ -44,7 +44,7 @@ automated tests order there at any hour) and ~30 days of past orders, so the cha
 
 ## Demo script (about 5 minutes)
 1. **Customer** (phone-sized window): open http://localhost:8080 (landing page), *Order now* or log
-   in, pick *Tandyr & Co*, add items, open the cart, *Use my location* or tap the map (the street
+   in, pick *Tandyr & Co*, tap a dish for its details (nutrition, rating; *Back* closes it), add items, open the cart, *Use my location* or tap the map (the street
    address fills itself in), place the order. The tracking page opens. Try a point more than
    15 km away: the cart warns and the server refuses the order.
 2. **Staff** (another browser profile or private window): the new order flashes in *New*.
@@ -57,10 +57,13 @@ automated tests order there at any hour) and ~30 days of past orders, so the cha
    (Or log in as courier in the UI: *Go online*, *Take order*, *I picked up the order*.)
 4. At the door the simulator uploads a photo; the storage event triggers the verifier,
    and the order becomes **Delivered** about a second later. In the UI, use *Take delivery photo*.
+   The customer's order page now asks *How was the food?*: stars per dish. Unrated deliveries are
+   also asked about at the top of the restaurant list and marked in *My orders*.
 5. **Admin**: dashboard (live pipeline, courier map, platform KPIs), *Orders* → click any order
    → audit trail and *Override status* (reason required). Users / couriers / restaurants management.
 6. **Owner**: revenue, orders, average order, top items, 7/30/90 days; every chart has a table view.
    *Restaurant*: pause orders (the customer's page says so at once), details, opening hours.
+   *Menu*: each dish shows its rating ("New" below 3 ratings). *Edit* a dish: nutrition per portion.
    *Menu*: change a price; an order placed before keeps its old price. *Edit* a dish → *Add
    picture*: the customer's menu shows it at once. *Restaurant* → *Picture* for the card.
 7. **Staff**: *Stop list* → mark a dish sold out; the customer cannot add it any more.
@@ -104,12 +107,12 @@ local HTTPS listener: `BASE_URL=https://localhost:8443` (curl must accept the ce
 ```
 | Suite | Tests | What |
 |---|---|---|
-| order-service | 181 | role matrix (every endpoint × every caller, incl. temporary-password tokens), who may see an order, status graph, cancel at every status × every caller, login lock, password change/reset, block, token version, audit entries |
-| restaurant-service | 68 | role matrix, owner/staff only for their own restaurant, opening hours (past midnight, closed days, time zone), partial update, audit entries (price old → new), token version, pictures (key checks, real file type, size, delete after commit, link reuse) |
+| order-service | 192 | role matrix (every endpoint × every caller, incl. temporary-password tokens), who may see an order, status graph, cancel at every status × every caller, login lock, password change/reset, block, token version, audit entries, dish ratings (who, when, once) |
+| restaurant-service | 72 | role matrix, owner/staff only for their own restaurant, opening hours (past midnight, closed days, time zone), partial update, audit entries (price old → new), token version, pictures (key checks, real file type, size, delete after commit, link reuse), nutrition kept when not sent, rating totals never go back |
 | courier-service | 51 | role matrix (the mobile app's endpoints), who may watch a delivery, claim/photo rules, profile sync from order-service |
-| photo-verifier, frontend | 5, 14 | mock verifier, helpers (opening hours, picture downscaling) |
-| `scripts/smoke-test.sh` | 49 checks | the whole flow through the gateway with curl, plus blocked login, the audit logs, pausing a restaurant, picture upload and the private bucket |
-| `e2e/` (Playwright) | 24 | A-vs-B isolation through the gateway; the main flow in three browsers; accounts: reset → set a new password, block, lockout, Account page; restaurants: price change vs. placed order, stop list, pause, hours, other owner, blocked owner; pictures: upload in the browser, signed links only, fake/oversized files, fallback |
+| photo-verifier, frontend | 5, 16 | mock verifier, helpers (opening hours, picture downscaling, ratings) |
+| `scripts/smoke-test.sh` | 55 checks | the whole flow through the gateway with curl, plus blocked login, the audit logs, pausing a restaurant, picture upload and the private bucket, rating a delivered order |
+| `e2e/` (Playwright) | 28 | A-vs-B isolation through the gateway; the main flow in three browsers; accounts: reset → set a new password, block, lockout, Account page; restaurants: price change vs. placed order, stop list, pause, hours, other owner, blocked owner; pictures: upload in the browser, signed links only, fake/oversized files, fallback; dishes: bottom sheet, nutrition, asked to rate, stars, "New" until 3 ratings |
 
 Single suites: `cd services/order-service && ./mvnw test`, `cd frontend && npm test`, and so on.
 
@@ -122,7 +125,7 @@ npx playwright show-report                # after a failure: screenshots and a t
 ```
 `BASE_URL` points it elsewhere (default `http://localhost:8080`). The tests leave the demo data
 usable (the API test cancels its order; the accounts and restaurants tests work on throwaway
-`e2e-*@test.damdi.kz` users and "E2E Kitchen" / "E2E Pictures" restaurants, blocked / deactivated at the end); `./scripts/reset-demo.sh` cleans up completely.
+`e2e-*@test.damdi.kz` users and "E2E Kitchen" / "E2E Pictures" / "E2E Dishes" restaurants, blocked / deactivated at the end); `./scripts/reset-demo.sh` cleans up completely.
 
 ## Useful local URLs
 | URL | What |

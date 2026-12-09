@@ -1,8 +1,8 @@
 // One function per backend endpoint. The comment says which service answers.
 import { api } from "./client";
 import type {
-  Address, Analytics, AuditEntry, AuthResponse, Courier, Menu, MenuItem, OpeningHours, Order, OrderStatus, Page, Photo,
-  PictureUpload, Restaurant, RestaurantAuditEntry, Route, Role, Tracking, UploadUrl, User,
+  Address, Analytics, AuditEntry, AuthResponse, Courier, DishRatings, Menu, MenuItem, OpeningHours, Order, OrderStatus, Page, Photo,
+  Nutrition, PictureUpload, Restaurant, RestaurantAuditEntry, Route, Role, Tracking, UploadUrl, User,
 } from "./types";
 
 // ---- auth (order-service) ----
@@ -42,7 +42,7 @@ export const deleteCategory = (rid: string, id: string) =>
 
 /** imageUrl is left out on purpose: missing = unchanged. Pictures are uploaded with uploadPicture. */
 export type ItemBody = { categoryId: string; name: string; description: string | null; priceMinor: number;
-  available?: boolean };
+  available?: boolean; nutrition?: Nutrition };
 export const createItem = (rid: string, body: ItemBody) =>
   api<MenuItem>(`/api/restaurants/${rid}/items`, { method: "POST", json: body });
 export const updateItem = (rid: string, id: string, body: ItemBody) =>
@@ -66,6 +66,12 @@ export async function uploadPicture(rid: string, target: PictureTarget, targetId
 }
 export const removePicture = (rid: string, target: PictureTarget, targetId: string) =>
   api<unknown>(picturePath(rid, target, targetId), { method: "DELETE" });
+
+// ---- dish ratings (order-service) ----
+export const orderRatings = (orderId: string) => api<DishRatings>(`/api/orders/${orderId}/ratings`);
+export const rateDishes = (orderId: string, ratings: { menuItemId: string; stars: number }[]) =>
+  api<DishRatings>(`/api/orders/${orderId}/ratings`, { method: "POST", json: { ratings } });
+export const ordersToRate = () => api<DishRatings[]>("/api/orders/my/to-rate");
 
 // ---- orders (order-service) ----
 export const createOrder = (body: {

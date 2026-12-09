@@ -1,0 +1,56 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { rateDishes } from "../../api/endpoints";
+import { errorMessage } from "../../api/client";
+import type { DishRatings } from "../../api/types";
+import { StarInput } from "../../components/Stars";
+import { Button, Card, ErrorBox } from "../../components/ui";
+
+/**
+ * "How was the food?": 1-5 stars per dish of a delivered order. Ratings are final, so already
+ * rated dishes show their stars read-only. Dishes left without stars can be rated later.
+ */
+export function RateFood({ ratings, onNotNow }: { ratings: DishRatings; onNotNow?: () => void }) {
+  const queryClient = useQueryClient();
+  const [stars, setStars] = useState<Record<string, number>>({});
+  const send = useMutation({
+    mutationFn: () => rateDishes(ratings.orderId,
+      Object.entries(stars).map(([menuItemId, s]) => ({ menuItemId, stars: s }))),
+    onSuccess: (updated) => {
+      setStars({});
+      queryClient.setQueryData(["ratings", ratings.orderId], updated);
+      queryClient.invalidateQueries({ queryKey: ["ratings"] });
+      queryClient.invalidateQueries({ queryKey: ["to-rate"] });
+      queryClient.invalidateQueries({ queryKey: ["menu"] });   // the dishes' averages changed
+    },
+  });
+  const allDone = ratings.dishes.every((d) => d.stars != null);
+
+  return (
+    <Card label="How was the food?" className="p-5">
+      <h2 className="font-bold">{allDone ? "Thank you for rating!" : "How was the food?"}</h2>
+      <p className="mb-3 text-sm text-ink-muted">
+        {allDone ? "Your stars help other customers choose." : `Your order from ${ratings.restaurantName}. Ratings are anonymous.`}
+      </p>
+      <ul className="space-y-2">
+        {ratings.dishes.map((d) => (
+          <li key={d.menuItemId} className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-medium">{d.name}</span>
+            <StarInput label={`Rating for ${d.name}`} value={d.stars ?? stars[d.menuItemId] ?? null}
+              disabled={d.stars != null || send.isPending || !ratings.canRate}
+              onChange={(s) => setStars({ ...stars, [d.menuItemId]: s })} />
+          </li>
+        ))}
+      </ul>
+      {send.error && <div className="mt-3"><ErrorBox>{errorMessage(send.error)}</ErrorBox></div>}
+      {!allDone && ratings.canRate && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button loading={send.isPending} disabled={Object.keys(stars).length === 0} onClick={() => send.mutate()}>
+            Send rating
+          </Button>
+          {onNotNow && <Button variant="secondary" onClick={onNotNow} disabled={send.isPending}>Not now</Button>}
+        </div>
+      )}
+    </Card>
+  );
+}
