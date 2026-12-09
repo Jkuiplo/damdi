@@ -12,18 +12,20 @@ import { LocationPicker } from "../../map/LocationPicker";
  * Restaurant details, for creating (admin) and editing (admin, owner). Moving the pin fills the
  * address from the map, like in the cart; the address can still be typed by hand afterwards.
  */
-export function RestaurantForm({ initial, submitLabel, onSave, onSaved }: {
+export function RestaurantForm({ initial, prefill, submitLabel, onSave, onSaved }: {
   initial?: Restaurant;
+  /** a new restaurant started from a partner request: fields to fill in (the admin can change them) */
+  prefill?: { name?: string; phone?: string; description?: string };
   submitLabel: string;
   onSave: (details: RestaurantDetails) => Promise<unknown>;
   onSaved?: () => void;
 }) {
   const [lng, lat] = runtimeConfig().mapCenter;
   const [form, setForm] = useState({
-    name: initial?.name ?? "",
+    name: initial?.name ?? prefill?.name ?? "",
     cuisine: initial?.cuisine ?? "",
-    description: initial?.description ?? "",
-    phone: initial?.phone ?? "",
+    description: initial?.description ?? prefill?.description ?? "",
+    phone: initial?.phone ?? prefill?.phone ?? "",
     address: initial?.address ?? "",
     avgPrepMinutes: initial?.avgPrepMinutes ?? 20,
   });

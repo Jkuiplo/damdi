@@ -1,7 +1,7 @@
 // One function per backend endpoint. The comment says which service answers.
 import { api } from "./client";
 import type {
-  Address, Analytics, AuditEntry, AuthResponse, Courier, DeliveryAddress, DispatchAlert, DispatchDetails, DishRatings, KitchenToday, Menu, MenuItem, OpeningHours, Order, OrderStatus, Page, PaymentMethod, Photo, Quote,
+  Address, Analytics, AuditEntry, AuthResponse, Courier, DeliveryAddress, DispatchAlert, DispatchDetails, DishRatings, KitchenToday, Menu, MenuItem, OpeningHours, Order, OrderStatus, Page, PartnerRequest, PartnerRequestPage, PartnerRequestStatus, PaymentMethod, Photo, Quote,
   Nutrition, Offer, PictureUpload, Restaurant, RestaurantAuditEntry, Route, Role, Tracking, UploadUrl, User,
 } from "./types";
 
@@ -175,3 +175,13 @@ export async function uploadToStorage(target: Pick<UploadUrl, "url" | "method" |
   const res = await fetch(target.url, { method: target.method, headers: target.headers, body: file });
   if (!res.ok) throw new Error(`Upload failed (${res.status})`);
 }
+
+// ---- partner requests (order-service) ----
+/** Public, no login. `website` is the honeypot: always "" from a real person. */
+export const submitPartnerRequest = (body: { name: string; restaurantName: string; contact: string; message: string; website: string }) =>
+  api<{ received: boolean }>("/api/partner-requests", { method: "POST", json: body, anonymous: true });
+export const partnerRequests = (status: PartnerRequestStatus | "", page = 0) =>
+  api<PartnerRequestPage>(`/api/admin/partner-requests?page=${page}&size=20${status ? `&status=${status}` : ""}`);
+export const partnerRequest = (id: string) => api<PartnerRequest>(`/api/admin/partner-requests/${id}`);
+export const updatePartnerRequest = (id: string, body: { status?: PartnerRequestStatus; note?: string; restaurantId?: string }) =>
+  api<PartnerRequest>(`/api/admin/partner-requests/${id}`, { method: "PATCH", json: body });

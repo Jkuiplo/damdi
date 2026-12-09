@@ -104,6 +104,10 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 | GET, POST `/api/admin/users`, PATCH `/api/admin/users/{id}` | admin | user management; PATCH `{enabled:false}` blocks (sessions end at once) |
 | POST `/api/admin/users/{id}/reset-password` | admin | → `{temporaryPassword}`, shown once; user must set a new one at next login |
 | GET `/api/admin/audit?actorId=&action=&targetType=&targetId=&from=&to=&page=&size=` | admin | audit log, newest first |
+| POST `/api/partner-requests` `{name, restaurantName, contact, message?, website}` | **public** (no login) | phase 7: "add your restaurant". `contact`: a phone or an email. `website` is a honeypot: leave it empty (filled → 202, nothing stored). 202 `{received:true}`; 400 per-field `errors`; 429 too many from one IP (gateway: 10/min; server: `PARTNER_REQUESTS_PER_HOUR`, 5 in production) |
+| GET `/api/admin/partner-requests?status=&page=&size=` | admin | `{requests: page, counts: {NEW, CONTACTED, CREATED, REJECTED}}`, newest first |
+| GET `/api/admin/partner-requests/{id}` | admin | one request; `contactKind` PHONE/EMAIL, `handledByName`, `restaurantId` once CREATED |
+| PATCH `/api/admin/partner-requests/{id}` `{status?, note?, restaurantId?}` | admin | NEW ⇄ CONTACTED ⇄ REJECTED; CREATED needs `restaurantId` (400 otherwise) and is final (409 afterwards). Status changes are audited (`PARTNER_REQUEST_STATUS_CHANGED`, no personal data) |
 | POST `/internal/orders/{id}/assign-courier` | SERVICE | courier claimed the order |
 | GET `/internal/orders/{id}` | SERVICE | read an order |
 | POST `/internal/orders/{id}/status` | SERVICE | DELIVERED after photo check |

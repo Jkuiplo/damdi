@@ -32,6 +32,13 @@ location = /api/auth/login {
     proxy_pass $order_service;
 }
 
+location = /api/partner-requests {
+    limit_req zone=partner burst=5 nodelay;
+    limit_req_status 429;
+    error_page 429 = @too_many_forms;
+    proxy_pass $order_service;
+}
+
 location /api/restaurants  { proxy_pass $restaurant_service; }
 
 location /api/auth         { proxy_pass $order_service; }
@@ -82,6 +89,11 @@ location /actuator/ { return 404; }
 location @too_many {
     default_type application/problem+json;
     return 429 '{"status":429,"title":"Too Many Requests","detail":"Too many login attempts. Try again in a minute."}';
+}
+
+location @too_many_forms {
+    default_type application/problem+json;
+    return 429 '{"status":429,"title":"Too Many Requests","detail":"Too many requests. Please try again in a minute."}';
 }
 
 location = /health {

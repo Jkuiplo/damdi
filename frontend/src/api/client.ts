@@ -22,17 +22,20 @@ export function setUnauthorizedHandler(fn: () => void) {
   onUnauthorized = fn;
 }
 
-export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+/** anonymous: never send the token (public forms: an expired token must not turn into a 401). */
+export async function api<T>(path: string, init: RequestInit & { json?: unknown; anonymous?: boolean } = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
-  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const sendToken = token && !init.anonymous;
+  if (sendToken) headers.set("Authorization", `Bearer ${token}`);
   let body = init.body;
   if (init.json !== undefined) {
     headers.set("Content-Type", "application/json");
     body = JSON.stringify(init.json);
   }
-  const res = await fetch(path, { ...init, headers, body });
-  if (res.status === 401 && token) {
+  const { anonymous: _anonymous, json: _json, ...fetchInit } = init;
+  const res = await fetch(path, { ...fetchInit, headers, body });
+  if (res.status === 401 && sendToken) {
     onUnauthorized(); // expired or invalid token: back to login
   }
   if (!res.ok) {

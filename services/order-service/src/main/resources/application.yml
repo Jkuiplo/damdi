@@ -75,6 +75,10 @@ damdi:
     max-delivery-km: ${MAX_DELIVERY_KM:15}            # straight line, restaurant -> drop-off
   analytics:
     timezone: ${ANALYTICS_TIMEZONE:Asia/Almaty}       # what "a day" means in daily charts
+  partner-requests:
+    # "Add your restaurant" form: requests per sender IP per hour (the gateway also limits bursts).
+    # A soft limit: two replicas at the same instant may let one more in.
+    max-per-hour: ${PARTNER_REQUESTS_PER_HOUR:5}
   accounts:
     max-failed-logins: ${LOGIN_MAX_FAILURES:5}        # wrong passwords in a row before a lock
     lock-duration: ${LOGIN_LOCK_MINUTES:15}m          # then the account is locked this long

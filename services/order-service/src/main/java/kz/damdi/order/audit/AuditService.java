@@ -36,6 +36,7 @@ public class AuditService {
 
     public static final String USER = "USER";
     public static final String ORDER = "ORDER";
+    public static final String PARTNER_REQUEST = "PARTNER_REQUEST";
 
     private final AuditRepository entries;
     private final UserRepository users;

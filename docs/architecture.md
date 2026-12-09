@@ -303,6 +303,31 @@ Tested against a real PostgreSQL with Testcontainers (`DispatchIntegrationTest`)
 at once handle each order once; accept vs claim at the same moment has one winner; even if
 order-service said yes twice, the database keeps one courier).
 
+## Partner requests (phase 7)
+The landing page footer has *Contact us / Add your restaurant*: name, restaurant name, phone
+or email, optional message, **no login**. Stored in order-service (`partner_requests`, V5);
+admins handle them under *Requests* (status NEW → CONTACTED / REJECTED / CREATED, a private
+note, a NEW count in the nav).
+
+- **Spam:** a honeypot field (`website`, invisible to people; filled → the server answers 202 as
+  usual and stores nothing, so a bot learns nothing), validation (lengths, phone-or-email), a
+  gateway limit (10/min per IP, burst 5) and a database count per IP per hour
+  (`PARTNER_REQUESTS_PER_HOUR`: 5 in production; 50 in the local compose file because every
+  automated test run comes from one IP). The database count works with any number of replicas;
+  it is a soft limit (two replicas at the same instant may let one more in).
+- **Personal data:** the IP is stored only as an HMAC (keyed with `JWT_SECRET`, so no new secret;
+  a plain hash of an IPv4 address could simply be reversed by trying all of them). Names,
+  contacts and messages are never logged (ids only) and never go into the audit log (only
+  from/to status and the restaurant id). The client IP is the last `X-Forwarded-For` entry, the
+  one our gateway added; earlier entries come from the client.
+- **Create restaurant:** the request's button opens the existing restaurant form, prefilled
+  (name; phone if the contact is one). After restaurant-service creates the restaurant, the
+  **browser** marks the request CREATED with the new id. The services do not call each other;
+  if the second call fails, the admin sees a message with links to both and can mark it by hand.
+  CREATED is final.
+- The public form sends **no token** (`api(…, { anonymous: true })`): an expired token in the
+  browser would otherwise turn a public call into a 401.
+
 ## Kitchen dashboard and new-order alert (phase 6)
 **Numbers** (`GET /api/orders/restaurant/{id}/today`, order-service): one SQL query returns a
 row per order (placed at, status, promised prep minutes, first Accept and first Ready from
@@ -570,6 +595,7 @@ restaurant-service data. The client never sends prices.
 | Dishes | `e2e/tests/dishes.spec.ts` | bottom sheet (Add, Back, Escape, link); owner's nutrition shown; asked after delivery, stars, final, "New" until 3; other customer 404, not delivered 400 |
 | Courier assignment | `DispatchIntegrationTest` (Testcontainers, real PostgreSQL), `e2e/tests/dispatch.spec.ts` | cascade, give back, reassign, cancel, and the races (see [Courier assignment](#courier-assignment-phase-5)); in the browser: offer with countdown, decline, admin banner and assign, give back, accept |
 | Kitchen dashboard | `KitchenStatsTest`, `newOrders.test.ts`, `e2e/tests/kitchen.spec.ts` | day boundary in Astana time, Accept → Ready over midnight, 7-day window, on time, late now, no money fields; new orders by id; in the browser: tiles, sound on (remembered), chime, banner, NEW badge, title, alert on the Today page |
+| Partner requests | `PartnerRequestServiceTest`, `contact.test.ts`, `e2e/tests/partner.spec.ts` | validation, honeypot stores nothing, per-IP limit, keyed IP hash, CREATED rules, audit without personal data, client IP from the gateway; in the browser: landing form → inbox → prefilled restaurant → CREATED with link |
 | Pictures | `e2e/tests/pictures.spec.ts` | owner uploads in the browser, customer sees it; unsigned link 403; non-images and oversized files refused; other owner / staff 403; broken link → placeholder |
 | Smoke | `scripts/smoke-test.sh` | the whole API flow with curl, in ~5 s |
 

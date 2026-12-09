@@ -15,5 +15,7 @@ public enum AuditAction {
     // orders (the normal kitchen/courier steps are in order_status_history instead)
     ORDER_CANCELLED,
     ORDER_FORCE_STATUS,
-    ORDER_COURIER_REASSIGNED
+    ORDER_COURIER_REASSIGNED,
+    // partner requests from the landing page (an admin handling them)
+    PARTNER_REQUEST_STATUS_CHANGED
 }

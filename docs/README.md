@@ -30,7 +30,7 @@ profile is `dev`. Delete everything including volumes: `docker compose down -v`.
 | courier@damdi.kz | Courier (Timur) | offers (accept / decline), available/assigned orders, map, photo, *Can't deliver this order* |
 | courier2@damdi.kz | Courier (Asel) | used by the dispatch E2E test |
 | courier3@damdi.kz | Courier (Yerlan) | used by the browser E2E test |
-| admin@damdi.kz | Admin | everything, incl. *Users* (edit, block, reset password) and *Audit log* |
+| admin@damdi.kz | Admin | everything, incl. *Users* (edit, block, reset password), *Requests* (partner requests) and *Audit log* |
 | blocked@damdi.kz | Customer, **blocked** | login says the account is blocked |
 | newstaff@damdi.kz | Staff (Tandyr & Co), **temporary password** | after login only *Set a new password* |
 
@@ -73,6 +73,10 @@ automated tests order there at any hour) and ~30 days of past orders, so the cha
    If every courier declines an order (try it with the courier UI), *Orders* shows a banner
    "needs a courier"; click it → *Courier*: who was asked and what they said → *Assign courier*
    (also works for an order on the way). The change is in the *Audit log*.
+   *Requests*: "add your restaurant" requests (the seed has three). Send one yourself from the
+   landing page footer (*Contact us / Add your restaurant*, logged out), then *Requests* → open it
+   → *Create restaurant*: the form is prefilled; after saving, the request says *Restaurant
+   created* with a link.
 6. **Owner**: revenue, orders, average order, top items, 7/30/90 days; every chart has a table view.
    *Restaurant*: pause orders (the customer's page says so at once), details, opening hours.
    *Menu*: each dish shows its rating ("New" below 3 ratings). *Edit* a dish: nutrition per portion.
@@ -104,7 +108,7 @@ a phone that is the phone itself). Plain `http://192.168.x.x:8080` works for eve
 ```bash
 ./scripts/smoke-test.sh                       # BASE_URL=... to point elsewhere
 ```
-89 checks through the gateway: login for every role, order → kitchen → courier → photo →
+101 checks through the gateway: login for every role, order → kitchen → courier → photo →
 DELIVERED, plus the important "must NOT work" cases (wrong role, other restaurant, money hidden
 from staff, `/internal` not exposed, illegal status jump, address too far away). Against the
 local HTTPS listener: `BASE_URL=https://localhost:8443` (curl must accept the certificate, e.g.
@@ -119,12 +123,12 @@ local HTTPS listener: `BASE_URL=https://localhost:8443` (curl must accept the ce
 ```
 | Suite | Tests | What |
 |---|---|---|
-| order-service | 229 | role matrix (every endpoint × every caller, incl. temporary-password tokens), who may see an order, status graph, cancel at every status × every caller, login lock, password change/reset, block, token version, audit entries, dish ratings (who, when, once), checkout (quote = order, changed total → 409, old request shape, who sees the phone, payment status), give back / reassign rules, courier-service told after commit, kitchen "today" numbers (Astana day, prep time over midnight, no money) |
+| order-service | 240 | role matrix (every endpoint × every caller, incl. temporary-password tokens), who may see an order, status graph, cancel at every status × every caller, login lock, password change/reset, block, token version, audit entries, dish ratings (who, when, once), checkout (quote = order, changed total → 409, old request shape, who sees the phone, payment status), give back / reassign rules, courier-service told after commit, kitchen "today" numbers (Astana day, prep time over midnight, no money), partner requests (validation, honeypot, per-IP limit, CREATED rules, audit) |
 | restaurant-service | 72 | role matrix, owner/staff only for their own restaurant, opening hours (past midnight, closed days, time zone), partial update, audit entries (price old → new), token version, pictures (key checks, real file type, size, delete after commit, link reuse), nutrition kept when not sent, rating totals never go back |
 | courier-service | 66 | role matrix (the mobile app's endpoints), who may watch a delivery, photo rules, profile sync from order-service; on a real PostgreSQL (Testcontainers): offer cascade, give back, reassign, cancel, and the races (parallel expiry jobs, accept vs claim, double assign) |
-| photo-verifier, frontend | 5, 24 | mock verifier, helpers (opening hours, picture downscaling, ratings, address and payment text, new orders by id) |
-| `scripts/smoke-test.sh` | 89 checks | the whole flow through the gateway with curl, plus blocked login, the audit logs, pausing a restaurant, picture upload and the private bucket, rating a delivered order, checkout (quote, changed total, structured address, card refund), courier assignment (offer, decline → next courier → admin alert, assign, give back, accept, audit), kitchen "today" numbers |
-| `e2e/` (Playwright) | 34 | A-vs-B isolation through the gateway; the main flow in three browsers; accounts: reset → set a new password, block, lockout, Account page; restaurants: price change vs. placed order, stop list, pause, hours, other owner, blocked owner; pictures: upload in the browser, signed links only, fake/oversized files, fallback; dishes: bottom sheet, nutrition, asked to rate, stars, "New" until 3 ratings; checkout: address fields, card, confirm sheet, price change caught, courier sees phone and cash to collect; dispatch: offer countdown, decline, admin banner and assign, give back, accept; kitchen: tiles, sound on, chime, banner, NEW badge |
+| photo-verifier, frontend | 5, 26 | mock verifier, helpers (opening hours, picture downscaling, ratings, address and payment text, new orders by id, phone-or-email) |
+| `scripts/smoke-test.sh` | 101 checks | the whole flow through the gateway with curl, plus blocked login, the audit logs, pausing a restaurant, picture upload and the private bucket, rating a delivered order, checkout (quote, changed total, structured address, card refund), courier assignment (offer, decline → next courier → admin alert, assign, give back, accept, audit), kitchen "today" numbers, partner requests (public form, honeypot, 400s, inbox, status, audit) |
+| `e2e/` (Playwright) | 35 | A-vs-B isolation through the gateway; the main flow in three browsers; accounts: reset → set a new password, block, lockout, Account page; restaurants: price change vs. placed order, stop list, pause, hours, other owner, blocked owner; pictures: upload in the browser, signed links only, fake/oversized files, fallback; dishes: bottom sheet, nutrition, asked to rate, stars, "New" until 3 ratings; checkout: address fields, card, confirm sheet, price change caught, courier sees phone and cash to collect; dispatch: offer countdown, decline, admin banner and assign, give back, accept; kitchen: tiles, sound on, chime, banner, NEW badge; partner: landing form → inbox → prefilled restaurant |
 
 Single suites: `cd services/order-service && ./mvnw test`, `cd frontend && npm test`, and so on.
 
@@ -137,7 +141,7 @@ npx playwright show-report                # after a failure: screenshots and a t
 ```
 `BASE_URL` points it elsewhere (default `http://localhost:8080`). The tests leave the demo data
 usable (the API test cancels its order; the accounts and restaurants tests work on throwaway
-`e2e-*@test.damdi.kz` users and "E2E Kitchen" / "E2E Pictures" / "E2E Dishes" / "E2E Checkout" restaurants, blocked / deactivated at the end); `./scripts/reset-demo.sh` cleans up completely.
+`e2e-*@test.damdi.kz` users and "E2E Kitchen" / "E2E Pictures" / "E2E Dishes" / "E2E Checkout" / "E2E Partner …" restaurants, blocked / deactivated at the end); `./scripts/reset-demo.sh` cleans up completely.
 
 ## Useful local URLs
 | URL | What |

@@ -102,6 +102,7 @@ Files: `deploy/compose/gateway/default.conf.template`, `routes.inc.template`.
 
 Also done by the gateway, so the replacement must do it too (or keep nginx):
 - **Rate limit on `POST /api/auth/login`: 30 per minute per IP** (burst 20) → 429.
+- **Rate limit on `POST /api/partner-requests` (public form): 10 per minute per IP** (burst 5) → 429. order-service adds a per-IP hourly count in the database. Both need the real client IP: the load balancer must pass it in `X-Forwarded-For` (order-service reads the last entry).
 - Body size limits: 1 MB for the API; 10 MB for photo uploads; 5 MB for pictures.
 - Generates `X-Request-Id` if missing (correlation id, passed through all services and logs).
 - **HTTPS is required in production**: phones only allow location access over HTTPS. Locally
@@ -151,6 +152,7 @@ All config is env vars (12-factor); the same images run everywhere. Full list wi
 - `DELIVERY_FEE_MINOR` (50000 = 500 ₸, flat), `MAX_DELIVERY_KM` (15).
 - `PLATFORM_TIMEZONE` and `ANALYTICS_TIMEZONE` (`Asia/Almaty`).
 - `LOGIN_MAX_FAILURES`, `LOGIN_LOCK_MINUTES`.
+- `PARTNER_REQUESTS_PER_HOUR`: public "add your restaurant" form, per IP (**5 in production**; the local compose default is 50 for automated tests).
 - `IMAGE_MAX_BYTES`, bucket names, `S3_REGION`, `S3_PUBLIC_ENDPOINT`.
 - Map and city: `MAP_*`, `CITY_NAME`, `ROUTING_PROVIDER`, `GEOCODING_PROVIDER`, `OSRM_URL`, `VERIFIER_PROVIDER`.
 - Courier offers (courier-service, phase 5; not secrets): `DISPATCH_TRIGGER` (`PREPARING`|`READY`), `DISPATCH_OFFER_SECONDS` (45), `DISPATCH_TICK` (5s), `DISPATCH_LOCATION_MAX_AGE` (2m), `DISPATCH_JOB_ENABLED` (true; leave on in every replica).
@@ -192,7 +194,6 @@ All config is env vars (12-factor); the same images run everywhere. Full list wi
 - Cloud database migrations run from the services at startup. Running them as a separate job is an alternative, not decided.
 - Where photo-verifier runs: as a Cloud Function, which needs a small adapter from the cloud event format to `handler.ts`, or as a container.
 - Remaining phases that will add requirements:
-  - Phase 7: partner requests
   - Phase 8: AI support chat with Gemini (an outbound API and a key)
 
 ## 12. Local → cloud mapping (from `docs/architecture.md`)

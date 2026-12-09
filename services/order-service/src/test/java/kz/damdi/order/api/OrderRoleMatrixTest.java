@@ -7,6 +7,7 @@ import java.util.stream.Stream;
 import kz.damdi.order.audit.AuditService;
 import kz.damdi.order.config.JwtConfig;
 import kz.damdi.order.config.SecurityConfig;
+import kz.damdi.order.partner.PartnerRequestService;
 import kz.damdi.order.service.AnalyticsService;
 import kz.damdi.order.service.AuthService;
 import kz.damdi.order.service.KitchenStatsService;
@@ -57,6 +58,8 @@ class OrderRoleMatrixTest {
     @MockitoBean
     KitchenStatsService kitchenStatsService;
     @MockitoBean
+    PartnerRequestService partnerRequestService;
+    @MockitoBean
     AuditService auditService;
 
     static Stream<RoleMatrix.Row> endpoints() {
@@ -98,6 +101,12 @@ class OrderRoleMatrixTest {
             row("PATCH", "/api/admin/users/" + ID, "{\"enabled\":false}",                 "U    F    F     F   F    A     F  F"),
             row("POST", "/api/admin/users/" + ID + "/reset-password",                     "U    F    F     F   F    A     F  F"),
             row("GET", "/api/admin/audit?action=USER_BLOCKED",                            "U    F    F     F   F    A     F  F"),
+            row("POST", "/api/partner-requests",
+                "{\"name\":\"Ai\",\"restaurantName\":\"Baursak\",\"contact\":\"+77015550101\"}", "A    A    A     A   A    A     A  A"),
+            row("GET", "/api/admin/partner-requests?status=NEW",                         "U    F    F     F   F    A     F  F"),
+            row("GET", "/api/admin/partner-requests/" + RoleMatrix.RESTAURANT,                     "U    F    F     F   F    A     F  F"),
+            row("PATCH", "/api/admin/partner-requests/" + RoleMatrix.RESTAURANT, "{\"status\":\"CONTACTED\"}",
+                                                                                          "U    F    F     F   F    A     F  F"),
 
             row("POST", "/internal/orders/" + ID + "/assign-courier",
                 "{\"courierId\":\"" + RoleMatrix.COURIER + "\"}",                         "U    F    F     F   F    F     A  F"),

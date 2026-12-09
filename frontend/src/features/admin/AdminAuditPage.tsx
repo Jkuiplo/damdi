@@ -19,6 +19,7 @@ const ACTIONS: Record<AuditAction, string> = {
   ORDER_CANCELLED: "Order cancelled",
   ORDER_FORCE_STATUS: "Order status overridden",
   ORDER_COURIER_REASSIGNED: "Courier changed by admin",
+  PARTNER_REQUEST_STATUS_CHANGED: "Partner request handled",
 };
 
 const RESTAURANT_ACTIONS: Record<RestaurantAuditAction, string> = {
@@ -95,7 +96,8 @@ export function AdminAuditPage() {
         details: e.details,
         about: (
           <button className="hover:underline" title="Show only this" onClick={() => update({ targetType: e.targetType, targetId: e.targetId })}>
-            {e.targetType === "USER" ? (e.targetName ?? "Deleted user") : `Order #${shortId(e.targetId)}`}
+            {e.targetType === "USER" ? (e.targetName ?? "Deleted user")
+              : e.targetType === "PARTNER_REQUEST" ? `Request #${shortId(e.targetId)}` : `Order #${shortId(e.targetId)}`}
           </button>
         ),
       }))
@@ -118,7 +120,7 @@ export function AdminAuditPage() {
       }));
   const actions: Record<string, string> = source === "accounts" ? ACTIONS : RESTAURANT_ACTIONS;
   const about: [string, string][] = source === "accounts"
-    ? [["", "Users and orders"], ["USER", "Users"], ["ORDER", "Orders"]]
+    ? [["", "Users, orders, requests"], ["USER", "Users"], ["ORDER", "Orders"], ["PARTNER_REQUEST", "Partner requests"]]
     : [["", "Restaurants and menus"], ["RESTAURANT", "Restaurants"], ["CATEGORY", "Categories"], ["MENU_ITEM", "Dishes"]];
 
   return (

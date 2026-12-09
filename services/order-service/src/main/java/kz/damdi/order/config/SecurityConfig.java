@@ -62,7 +62,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/**").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register", "/api/partner-requests")
+                .permitAll()
                 .requestMatchers("/internal/**").hasRole(Roles.SERVICE)
                 .requestMatchers("/api/admin/**").access(ADMIN)
                 // the only two calls a token for a temporary password may make
