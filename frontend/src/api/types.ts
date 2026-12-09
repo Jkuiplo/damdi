@@ -249,7 +249,8 @@ export interface Address {
 
 export type AuditAction =
   | "USER_CREATED" | "USER_UPDATED" | "USER_BLOCKED" | "USER_UNBLOCKED" | "PASSWORD_RESET"
-  | "PROFILE_UPDATED" | "PASSWORD_CHANGED" | "ACCOUNT_LOCKED" | "ORDER_CANCELLED" | "ORDER_FORCE_STATUS";
+  | "PROFILE_UPDATED" | "PASSWORD_CHANGED" | "ACCOUNT_LOCKED" | "ORDER_CANCELLED" | "ORDER_FORCE_STATUS"
+  | "ORDER_COURIER_REASSIGNED";
 
 /** restaurant-service's audit log (restaurants and menus) */
 export type RestaurantAuditAction =
@@ -284,4 +285,37 @@ export interface AuditEntry {
   targetId: string;
   targetName: string | null;       // users only
   details: Record<string, unknown>;
+}
+
+/** "Do you take this order?" (courier-service). secondsLeft comes from the server clock. */
+export interface Offer {
+  offerId: string;
+  orderId: string;
+  restaurantName: string;
+  restaurantAddress: string;
+  pickupLat: number;
+  pickupLng: number;
+  dropoffAddress: string;
+  dropoffLat: number;
+  dropoffLng: number;
+  distanceKm: number;
+  cashToCollectMinor: number;
+  expiresAt: string;
+  secondsLeft: number;
+}
+
+/** An order nobody accepted: every nearby courier declined or let the offer run out. */
+export interface DispatchAlert {
+  orderId: string;
+  restaurantName: string;
+  dropoffAddress: string;
+  since: string;
+  offersMade: number;
+}
+
+export interface DispatchDetails {
+  orderId: string;
+  status: "WAITING" | "OFFERING" | "ASSIGNED" | "NOBODY_ACCEPTED" | "CLOSED" | null;
+  offers: { courierId: string; courierName: string | null; status: string; distanceKm: number; offeredAt: string; answeredAt: string | null }[];
+  couriers: { courierId: string; courierName: string | null; assignedAt: string; releasedAt: string | null; releaseReason: string | null; finishedAt: string | null }[];
 }

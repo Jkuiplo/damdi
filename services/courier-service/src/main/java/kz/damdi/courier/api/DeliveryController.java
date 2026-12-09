@@ -6,12 +6,15 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import kz.damdi.courier.api.dto.AssignmentDto;
+import kz.damdi.courier.api.dto.GiveBackRequest;
 import kz.damdi.courier.api.dto.PhotoDto;
 import kz.damdi.courier.api.dto.TrackingDto;
 import kz.damdi.courier.api.dto.UploadUrlRequest;
 import kz.damdi.courier.api.dto.UploadUrlResponse;
 import kz.damdi.courier.config.CurrentUser;
 import kz.damdi.courier.service.DeliveryService;
+import kz.damdi.courier.service.DispatchService;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -20,6 +23,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -28,16 +32,27 @@ import org.springframework.web.bind.annotation.RestController;
 public class DeliveryController {
 
     private final DeliveryService deliveryService;
+    private final DispatchService dispatchService;
 
-    public DeliveryController(DeliveryService deliveryService) {
+    public DeliveryController(DeliveryService deliveryService, DispatchService dispatchService) {
         this.deliveryService = deliveryService;
+        this.dispatchService = dispatchService;
     }
 
     @PostMapping("/claim")
     @PreAuthorize("hasRole('COURIER')")
     @Operation(summary = "Take an available order")
     public AssignmentDto claim(@PathVariable UUID orderId, @AuthenticationPrincipal Jwt jwt) {
-        return deliveryService.claim(orderId, CurrentUser.from(jwt));
+        return dispatchService.claim(orderId, CurrentUser.from(jwt));
+    }
+
+    @PostMapping("/give-back")
+    @PreAuthorize("hasRole('COURIER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Can't deliver after all (only before pickup): the order goes to the next courier")
+    public void giveBack(@PathVariable UUID orderId, @Valid @RequestBody(required = false) GiveBackRequest req,
+                         @AuthenticationPrincipal Jwt jwt) {
+        dispatchService.giveBack(orderId, req == null ? null : req.reason(), CurrentUser.from(jwt));
     }
 
     @GetMapping("/tracking")

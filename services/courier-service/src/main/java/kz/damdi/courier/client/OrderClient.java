@@ -43,6 +43,21 @@ public class OrderClient {
             .body(new AssignRequest(courierId)).retrieve().body(OrderView.class));
     }
 
+    /** The courier gives the order back before pickup. 409 if picked up or not theirs. */
+    public OrderView unassignCourier(UUID orderId, UUID courierId) {
+        return call(() -> http.post().uri("/internal/orders/{id}/unassign-courier", orderId)
+            .body(new AssignRequest(courierId)).retrieve().body(OrderView.class));
+    }
+
+    record ReassignRequest(UUID courierId, UUID adminUserId, String reason) {
+    }
+
+    /** An admin hands the order to another courier (order-service writes the audit entry). */
+    public OrderView reassignCourier(UUID orderId, UUID courierId, UUID adminUserId, String reason) {
+        return call(() -> http.post().uri("/internal/orders/{id}/reassign-courier", orderId)
+            .body(new ReassignRequest(courierId, adminUserId, reason)).retrieve().body(OrderView.class));
+    }
+
     public OrderView markDelivered(UUID orderId) {
         return call(() -> http.post().uri("/internal/orders/{id}/status", orderId)
             .body(new StatusRequest("DELIVERED", "Delivery photo verified")).retrieve().body(OrderView.class));

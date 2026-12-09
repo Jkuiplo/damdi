@@ -4,7 +4,6 @@ import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 import kz.damdi.courier.api.ApiException;
-import kz.damdi.courier.api.dto.AssignmentDto;
 import kz.damdi.courier.api.dto.LocationDto;
 import kz.damdi.courier.api.dto.PhotoDto;
 import kz.damdi.courier.api.dto.TrackingDto;
@@ -27,13 +26,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Claiming orders, live tracking, and the delivery-photo flow. */
+/** Live tracking and the delivery-photo flow. (Who delivers an order: {@link DispatchService}.) */
 @Service
 public class DeliveryService {
 
     private static final Logger log = LoggerFactory.getLogger(DeliveryService.class);
 
-    private final CourierService courierService;
     private final CourierRepository couriers;
     private final CourierLocationRepository locations;
     private final AssignmentRepository assignments;
@@ -42,10 +40,9 @@ public class DeliveryService {
     private final FileStorage storage;
     private final Clock clock;
 
-    public DeliveryService(CourierService courierService, CourierRepository couriers,
+    public DeliveryService(CourierRepository couriers,
                            CourierLocationRepository locations, AssignmentRepository assignments,
                            DeliveryPhotoRepository photos, OrderClient orderClient, FileStorage storage, Clock clock) {
-        this.courierService = courierService;
         this.couriers = couriers;
         this.locations = locations;
         this.assignments = assignments;
@@ -53,32 +50,6 @@ public class DeliveryService {
         this.orderClient = orderClient;
         this.storage = storage;
         this.clock = clock;
-    }
-
-    /**
-     * A courier takes an order. order-service is the source of truth: it sets the
-     * courier only if nobody else has (otherwise 409). Then we keep our own copy
-     * for tracking. Retrying is safe: both steps are idempotent for the same courier.
-     */
-    @Transactional
-    public AssignmentDto claim(UUID orderId, CurrentUser user) {
-        Courier courier = courierService.ownProfile(user);
-        if (!courier.canTakeOrders()) {
-            throw ApiException.conflict("Go online (and be active) to take orders");
-        }
-        var existing = assignments.findByOrderId(orderId);
-        if (existing.isPresent()) {
-            if (existing.get().getCourierId().equals(courier.getId())) {
-                return AssignmentDto.from(existing.get());
-            }
-            throw ApiException.conflict("Another courier already took this order");
-        }
-        OrderClient.OrderView order = orderClient.assignCourier(orderId, courier.getId());
-        Assignment a = assignments.save(new Assignment(order.id(), courier.getId(), order.customerId(),
-            order.restaurantId(), order.pickupLat(), order.pickupLng(), order.dropoffLat(), order.dropoffLng(),
-            clock.instant()));
-        log.info("Order claimed orderId={} courierId={}", orderId, courier.getId());
-        return AssignmentDto.from(a);
     }
 
     /** One poll of the live map: courier position plus pickup and drop-off points. */
@@ -99,7 +70,7 @@ public class DeliveryService {
      */
     @Transactional
     public UploadUrlResponse requestUploadUrl(UUID orderId, String contentType, CurrentUser user) {
-        Assignment a = assignments.findByOrderId(orderId).orElseThrow(() -> ApiException.notFound("Delivery"));
+        Assignment a = assignments.current(orderId).orElseThrow(() -> ApiException.notFound("Delivery"));
         if (!a.getCourierId().equals(user.courierId())) {
             throw ApiException.forbidden("This order is not assigned to you");
         }
@@ -145,6 +116,7 @@ public class DeliveryService {
         if (result.verified()) {
             try {
                 orderClient.markDelivered(photo.getOrderId());
+                assignments.current(photo.getOrderId()).ifPresent(a -> a.finish(clock.instant()));   // free again
             } catch (ApiException e) {
                 if (e.getStatusCode().value() == HttpStatus.SERVICE_UNAVAILABLE.value()) {
                     // order-service is down: fail the whole call. The transaction rolls back (photo stays
@@ -160,7 +132,7 @@ public class DeliveryService {
     }
 
     private Assignment watchable(UUID orderId, CurrentUser user) {
-        Assignment a = assignments.findByOrderId(orderId)
+        Assignment a = assignments.current(orderId)
             .orElseThrow(() -> ApiException.notFound("Delivery")); // no courier yet
         if (!DeliveryAccess.canWatch(user, a)) {
             throw ApiException.notFound("Delivery");

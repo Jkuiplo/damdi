@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldAlert, X } from "lucide-react";
+import { CourierAlerts } from "./CourierAlerts";
+import { ReassignCourier } from "./ReassignCourier";
 import { adminOrders, forceStatus, getOrder, listRestaurants } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import type { Order, OrderStatus } from "../../api/types";
@@ -38,6 +40,7 @@ export function AdminOrdersPage() {
   return (
     <div>
       <PageHeader title="Orders" subtitle="Every order on the platform. Click one to inspect or override." />
+      <CourierAlerts onOpen={setSelected} />
       <div className="mb-4 grid gap-3 sm:max-w-xl sm:grid-cols-2">
         <Select value={status} onChange={(e) => setFilter("status", e.target.value)} aria-label="Status">
           <option value="">All statuses</option>
@@ -116,6 +119,7 @@ function OrderDetails({ order }: { order: Order }) {
         <p><span className="text-ink-muted">Courier:</span> {order.courierId ? (live.courierName ?? shortId(order.courierId)) : "not assigned"}</p>
       </Card>
       <DeliveryMap live={live} order={order} className="h-64" />
+      <ReassignCourier order={order} />
       <ForceStatus order={order} />
       <Card className="p-4">
         <h3 className="mb-2 font-bold">Audit trail</h3>

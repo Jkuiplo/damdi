@@ -1,12 +1,13 @@
 // Courier movement simulator for demos. Plays the courier app over the public API
 // (through the gateway, exactly like a phone would):
-//   log in -> go online -> take an order (optional) -> drive the real route to the
+//   log in -> go online -> accept an offer or take an order (optional) -> drive the real route to the
 //   restaurant -> pick up when READY -> drive to the customer -> upload a delivery photo.
 //
 // Run (Node 24+ runs TypeScript directly, no build, no dependencies):
 //   node scripts/courier-sim/sim.ts                       # courier@damdi.kz, full auto
 //   node scripts/courier-sim/sim.ts --order <orderId>     # only this order
 //   node scripts/courier-sim/sim.ts --no-claim --no-photo # just move along assigned orders
+//   node scripts/courier-sim/sim.ts --no-accept           # ignore offers (they run out and move on)
 // Options: --base http://localhost:8080 --email courier@damdi.kz --password demo1234
 //          --speed 40 (km/h)  --interval 3 (seconds between position updates)
 
@@ -24,6 +25,7 @@ const SPEED_KMH = Number(opt("speed", "40"));
 const INTERVAL_S = Number(opt("interval", "3"));
 const ONLY_ORDER = opt("order", "");
 const AUTO_CLAIM = !flag("no-claim");
+const AUTO_ACCEPT = !flag("no-accept");
 const AUTO_PICKUP = !flag("no-pickup");
 const AUTO_PHOTO = !flag("no-photo");
 
@@ -154,6 +156,20 @@ async function main() {
   for (;;) {
     let mine = await api<Order[]>("/api/orders/courier?active=true");
     if (ONLY_ORDER) mine = mine.filter((o) => o.id === ONLY_ORDER);
+    if (mine.length === 0 && AUTO_ACCEPT) {
+      // an offer from the auto-dispatch: the order is meant for us (we are the nearest courier)
+      const offers = (await api<{ offerId: string; orderId: string; restaurantName: string; secondsLeft: number }[]>(
+        "/api/deliveries/offers")).filter((o) => !ONLY_ORDER || o.orderId === ONLY_ORDER);
+      if (offers.length > 0) {
+        try {
+          await api(`/api/deliveries/offers/${offers[0].offerId}/accept`, { method: "POST" });
+          log(`Accepted the offer for order ${offers[0].orderId.slice(0, 8)} from ${offers[0].restaurantName}`);
+        } catch (err) {
+          log(`Offer no longer open: ${String(err)}`);   // ran out or someone took the order
+        }
+        continue;
+      }
+    }
     if (mine.length === 0 && AUTO_CLAIM) {
       const open = (await api<Order[]>("/api/orders/available"))
         .filter((o) => !ONLY_ORDER || o.id === ONLY_ORDER);

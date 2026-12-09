@@ -60,4 +60,31 @@ public class CourierClient {
             throw new ServiceUnavailableException("Courier service is temporarily unavailable");
         }
     }
+
+    /**
+     * What courier-service needs to offer an order to couriers, or to stop offering it.
+     * cashToCollectMinor: what the courier collects at the door (0 when paid by card).
+     */
+    public record OrderUpdate(UUID orderId, String status, UUID courierId, UUID restaurantId, UUID customerId,
+                              String restaurantName, String restaurantAddress, double pickupLat, double pickupLng,
+                              String dropoffAddress, double dropoffLat, double dropoffLng, long cashToCollectMinor) {
+    }
+
+    /**
+     * Tells courier-service about a status change that matters for offering the order (cooking
+     * started, ready, cancelled). Best effort, called after our commit: the kitchen's step must
+     * not fail because courier-service is down. The order then simply stays in the open list,
+     * where couriers can take it by hand and the admin sees it in the alert.
+     */
+    public void orderUpdated(OrderUpdate update) {
+        try {
+            http.put().uri("/internal/dispatches/{orderId}", update.orderId())
+                .body(update)
+                .retrieve()
+                .toBodilessEntity();
+        } catch (RestClientException e) {
+            log.warn("courier-service not told about order update orderId={} status={}: {}", update.orderId(),
+                update.status(), e.getMessage());
+        }
+    }
 }

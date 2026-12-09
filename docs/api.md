@@ -106,6 +106,8 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 | POST `/internal/orders/{id}/assign-courier` | SERVICE | courier claimed the order |
 | GET `/internal/orders/{id}` | SERVICE | read an order |
 | POST `/internal/orders/{id}/status` | SERVICE | DELIVERED after photo check |
+| POST `/internal/orders/{id}/unassign-courier` `{courierId}` | SERVICE | phase 5: the courier gives the order back; only that courier, only before pickup (409 otherwise) |
+| POST `/internal/orders/{id}/reassign-courier` `{courierId, adminUserId, reason?}` | SERVICE | phase 5: admin hands an active order to another courier; audited as `ORDER_COURIER_REASSIGNED` |
 
 ### courier-service
 | Method & path | Who | What |
@@ -115,7 +117,14 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 | PUT `/api/couriers/me/location` `{lat, lng, heading?}` | courier | position, every 3–5 s |
 | GET `/api/couriers` | admin | all couriers with positions |
 | PATCH `/api/couriers/{id}/active` | admin | (de)activate |
-| POST `/api/deliveries/{orderId}/claim` | courier (online) | take an order |
+| POST `/api/deliveries/{orderId}/claim` | courier (online) | take an order from the list (unchanged); 409 if another courier has it. Withdraws an open offer for it |
+| GET `/api/deliveries/offers` | courier | phase 5: the open offer (list of 0 or 1): order, pickup/drop-off, `distanceKm`, `cashToCollectMinor`, `expiresAt`, `secondsLeft` (server clock). Poll every ~2 s while online |
+| POST `/api/deliveries/offers/{offerId}/accept` | courier (online, own offer) | → the assignment (same as claim). 409 when the offer ran out, was withdrawn or answered; 404 for someone else's offer |
+| POST `/api/deliveries/offers/{offerId}/decline` | courier (own offer) | 204; the next courier gets the offer at once. This courier is not offered this order again |
+| POST `/api/deliveries/{orderId}/give-back` `{reason?}` | assigned courier | phase 5: "can't deliver" before pickup; 204, the order is offered to the next courier (not to this one again). 409 after pickup, 404 if not yours |
+| GET `/api/admin/deliveries/alerts` | admin | phase 5: orders nobody accepted (`orderId, restaurantName, dropoffAddress, since, offersMade`) |
+| GET `/api/admin/deliveries/{orderId}` | admin | offers made (who, distance, answer) and every courier the order had (`releaseReason`: `GIVEN_BACK`, `REASSIGNED`, `CANCELLED`) |
+| POST `/api/admin/deliveries/{orderId}/assign` `{courierId, reason?}` | admin | give an active order (also on the way) to this courier; the previous one is released; audited in order-service |
 | GET `/api/deliveries/{orderId}/tracking` | customer, courier, restaurant of the order; admin | live position + pickup/drop-off |
 | POST `/api/deliveries/{orderId}/photos/upload-url` `{contentType}` | assigned courier, PICKED_UP | presigned PUT (locally a relative URL: send it to the same origin) |
 | GET `/api/deliveries/{orderId}/photos` | involved users, admin | photos + status + presigned GET |
@@ -124,6 +133,7 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 | POST `/internal/couriers` | SERVICE | courier profile for a new courier user |
 | PATCH `/internal/couriers/by-user/{userId}` `{name?, phone?, active?}` | SERVICE | order-service keeps name/phone in step; `active:false` when the user is blocked |
 | POST `/internal/photos/result` | SERVICE | verification result from the function |
+| PUT `/internal/dispatches/{orderId}` | SERVICE | phase 5: order-service after PREPARING / READY / CANCELLED (and any admin override), with what an offer shows; idempotent |
 
 ## Example: place and follow an order with curl
 ```bash

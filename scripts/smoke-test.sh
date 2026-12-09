@@ -211,4 +211,60 @@ check "an order in the old shape is a cash order" '.paymentMethod == "CASH" and 
 R=$(expect 200 POST "/api/orders/$CARD_ORDER/transitions" "$CUSTOMER" '{"to":"CANCELLED","reason":"smoke test"}')
 check "cancelled card order is refunded (demo)" '.paymentStatus == "REFUNDED"' "$R"
 
+step "13. Courier assignment: offers, decline, give back, admin reassign"
+# Two couriers online right at / near the restaurant; offers go nearest first. READY starts offers
+# with either DISPATCH_TRIGGER. Assumes no other courier is online nearby (true after a demo reset).
+COURIER2=$(login courier2@damdi.kz)
+C1=$(expect 200 GET /api/couriers/me "$COURIER" | jq -r .id); C2=$(expect 200 GET /api/couriers/me "$COURIER2" | jq -r .id)
+RLAT=$(jq .lat <<<"$(expect 200 GET "/api/restaurants/$RESTAURANT_ID" "")"); RLNG=$(jq .lng <<<"$(expect 200 GET "/api/restaurants/$RESTAURANT_ID" "")")
+for t in "$COURIER" "$COURIER2"; do expect 200 PATCH /api/couriers/me/availability "$t" '{"available":true}' >/dev/null; done
+expect 204 PUT /api/couriers/me/location "$COURIER" "{\"lat\":$RLAT,\"lng\":$RLNG}" >/dev/null
+expect 204 PUT /api/couriers/me/location "$COURIER2" "{\"lat\":$(jq -n "$RLAT + 0.01"),\"lng\":$RLNG}" >/dev/null
+ok "two couriers online next to the restaurant"
+ready_order() {   # places an order and moves it to READY; prints its id
+  local id; id=$(expect 201 POST /api/orders "$CUSTOMER" "{\"restaurantId\":\"$RESTAURANT_ID\",\"items\":$ITEMS,
+    \"dropoffAddress\":\"Smoke dispatch, Turan 5\",\"dropoffLat\":51.1220,\"dropoffLng\":71.4400}" | jq -r .id)
+  for s in ACCEPTED PREPARING READY; do expect 200 POST "/api/orders/$id/transitions" "$STAFF" "{\"to\":\"$s\"}" >/dev/null; done
+  echo "$id"
+}
+offer_for() { expect 200 GET /api/deliveries/offers "$1" | jq -r --arg o "$2" '.[] | select(.orderId == $o) | .offerId'; }
+D_ORDER=$(ready_order)
+OFFER=$(offer_for "$COURIER" "$D_ORDER")
+[[ -n $OFFER ]] && ok "the nearest courier gets the offer" || fail "no offer for the nearest courier"
+check "the offer has a countdown and the cash to collect" '.[0].secondsLeft > 0 and .[0].cashToCollectMinor > 0' \
+  "$(expect 200 GET /api/deliveries/offers "$COURIER")"
+expect 403 GET /api/deliveries/offers "$CUSTOMER" >/dev/null && ok "customers have no offers (403)"
+expect 204 POST "/api/deliveries/offers/$OFFER/decline" "$COURIER" >/dev/null && ok "first courier declines"
+expect 409 POST "/api/deliveries/offers/$OFFER/accept" "$COURIER" >/dev/null && ok "a declined offer cannot be accepted (409)"
+OFFER2=$(offer_for "$COURIER2" "$D_ORDER")
+[[ -n $OFFER2 ]] && ok "the offer moved on to the next courier at once" || fail "no offer for the second courier"
+expect 404 POST "/api/deliveries/offers/$OFFER2/accept" "$COURIER" >/dev/null && ok "someone else's offer is not found (404)"
+expect 204 POST "/api/deliveries/offers/$OFFER2/decline" "$COURIER2" >/dev/null
+R=$(expect 200 GET /api/admin/deliveries/alerts "$ADMIN")
+check "nobody left: the admin sees an alert" "any(.orderId == \"$D_ORDER\" and .offersMade == 2)" "$R"
+expect 403 GET /api/admin/deliveries/alerts "$COURIER" >/dev/null && ok "couriers cannot see alerts (403)"
+R=$(expect 200 POST "/api/admin/deliveries/$D_ORDER/assign" "$ADMIN" "{\"courierId\":\"$C1\",\"reason\":\"smoke test\"}")
+check "admin gives the order to a courier" ".courierId == \"$C1\"" "$R"
+check "order-service agrees" ".courierId == \"$C1\"" "$(expect 200 GET "/api/orders/$D_ORDER" "$ADMIN")"
+R=$(expect 200 GET "/api/admin/audit?action=ORDER_COURIER_REASSIGNED&targetId=$D_ORDER" "$ADMIN")
+check "the reassignment is in the audit log, with the reason" '.content | length == 1 and .[0].details.reason == "smoke test"' "$R"
+expect 204 POST "/api/deliveries/$D_ORDER/give-back" "$COURIER" '{"reason":"smoke test"}' >/dev/null && ok "courier gives it back before pickup"
+check "the order has no courier again" '.courierId == null' "$(expect 200 GET "/api/orders/$D_ORDER" "$ADMIN")"
+expect 404 POST "/api/deliveries/$D_ORDER/give-back" "$COURIER" '{}' >/dev/null && ok "giving back twice -> 404"
+R=$(expect 200 GET "/api/admin/deliveries/$D_ORDER" "$ADMIN")
+check "admin sees both offers and the courier history" \
+  '[.offers[].status] == ["DECLINED","DECLINED"] and [.couriers[].releaseReason] == ["GIVEN_BACK"]' "$R"
+expect 200 POST "/api/admin/orders/$D_ORDER/force-status" "$ADMIN" '{"status":"CANCELLED","reason":"smoke test"}' >/dev/null
+# order-service tells courier-service after its commit: allow it a moment
+for _ in 1 2 3 4 5; do [[ $(expect 200 GET "/api/admin/deliveries/$D_ORDER" "$ADMIN" | jq -r .status) == CLOSED ]] && break; sleep 1; done
+check "cancelling closes the offering" '.status == "CLOSED"' "$(expect 200 GET "/api/admin/deliveries/$D_ORDER" "$ADMIN")"
+A_ORDER=$(ready_order)
+OFFER=$(offer_for "$COURIER" "$A_ORDER")
+R=$(expect 200 POST "/api/deliveries/offers/$OFFER/accept" "$COURIER")
+check "the courier accepts a new offer and gets the order" ".courierId == \"$C1\"" "$R"
+expect 409 POST "/api/deliveries/$A_ORDER/claim" "$COURIER2" >/dev/null && ok "nobody else can take it from the list (409)"
+expect 200 POST "/api/admin/orders/$A_ORDER/force-status" "$ADMIN" '{"status":"CANCELLED","reason":"smoke test"}' >/dev/null
+for t in "$COURIER" "$COURIER2"; do expect 200 PATCH /api/couriers/me/availability "$t" '{"available":false}' >/dev/null; done
+ok "clean up: orders cancelled, couriers offline"
+
 printf '\n\033[32mAll %d checks passed.\033[0m Logs: grep %s across services.\n' "$pass" "$RUN_ID"

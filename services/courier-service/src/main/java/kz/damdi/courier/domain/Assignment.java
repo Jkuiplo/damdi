@@ -11,6 +11,8 @@ import java.util.UUID;
  * "Courier X delivers order Y". Keeps a copy of who may watch the delivery
  * (customer, restaurant) and where it goes, so tracking polls every 3 seconds
  * never need a call to order-service.
+ * An order can have several over time (given back, reassigned); the current one has
+ * releasedAt == null. finishedAt is set when the order is delivered.
  */
 @Entity
 @Table(name = "assignments")
@@ -36,6 +38,17 @@ public class Assignment {
     private double dropoffLng;
     @Column(name = "assigned_at")
     private Instant assignedAt;
+    @Column(name = "released_at")
+    private Instant releasedAt;
+    @Column(name = "release_reason")
+    private String releaseReason;
+    @Column(name = "finished_at")
+    private Instant finishedAt;
+
+    /** Why a courier stopped being the order's courier before delivering it. */
+    public static final String GIVEN_BACK = "GIVEN_BACK";
+    public static final String REASSIGNED = "REASSIGNED";
+    public static final String CANCELLED = "CANCELLED";
 
     protected Assignment() {
     }
@@ -54,6 +67,17 @@ public class Assignment {
         this.assignedAt = now;
     }
 
+    public void release(String reason, Instant now) {
+        releasedAt = now;
+        releaseReason = reason;
+    }
+
+    public void finish(Instant now) {
+        if (finishedAt == null) {
+            finishedAt = now;
+        }
+    }
+
     public UUID getId() { return id; }
     public UUID getOrderId() { return orderId; }
     public UUID getCourierId() { return courierId; }
@@ -64,4 +88,7 @@ public class Assignment {
     public double getDropoffLat() { return dropoffLat; }
     public double getDropoffLng() { return dropoffLng; }
     public Instant getAssignedAt() { return assignedAt; }
+    public Instant getReleasedAt() { return releasedAt; }
+    public String getReleaseReason() { return releaseReason; }
+    public Instant getFinishedAt() { return finishedAt; }
 }

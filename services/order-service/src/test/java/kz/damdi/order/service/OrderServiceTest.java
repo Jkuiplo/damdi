@@ -21,6 +21,7 @@ import kz.damdi.order.api.dto.OrderDto;
 import kz.damdi.order.api.dto.QuoteRequest;
 import kz.damdi.order.audit.AuditAction;
 import kz.damdi.order.audit.AuditService;
+import kz.damdi.order.client.CourierClient;
 import kz.damdi.order.client.RestaurantClient.LookupResponse;
 import kz.damdi.order.client.RestaurantClient;
 import kz.damdi.order.config.CurrentUser;
@@ -48,6 +49,7 @@ class OrderServiceTest {
     RestaurantClient restaurants = mock(RestaurantClient.class);
     AuditService audit = mock(AuditService.class);
     UserRepository users = mock(UserRepository.class);
+    CourierClient courierClient = mock(CourierClient.class);
     OrderService service;
 
     @BeforeEach
@@ -55,7 +57,7 @@ class OrderServiceTest {
         var props = new DamdiProperties(null, null, new DamdiProperties.Orders(50_000, 15),
             new DamdiProperties.Analytics("Asia/Almaty"), null);
         Clock clock = Clock.fixed(Instant.parse("2026-01-01T10:00:00Z"), ZoneOffset.UTC);
-        service = new OrderService(orders, restaurants, users, audit, props, clock);
+        service = new OrderService(orders, restaurants, users, courierClient, audit, props, clock);
     }
 
     private static LookupResponse menu(boolean active, boolean plovAvailable) {
@@ -357,5 +359,68 @@ class OrderServiceTest {
         // once the delivery is over the courier no longer needs them
         order.force(OrderStatus.DELIVERED, admin.toActor(), "test", Instant.now());
         assertThat(service.get(order.getId(), courier).contactPhone()).isNull();
+    }
+
+    // ---- phase 5: courier assignment ----
+
+    private static final CurrentUser STAFF = new CurrentUser(UUID.randomUUID().toString(), Roles.RESTAURANT_STAFF,
+        RESTAURANT, null);
+
+    @Test
+    void courierServiceHearsWhenCookingStartsAndWhenTheOrderIsCancelled() {
+        Order order = placed();
+        service.transition(order.getId(), OrderStatus.ACCEPTED, null, STAFF);
+        verify(courierClient, never()).orderUpdated(any());       // accepting alone does not start offers
+
+        service.transition(order.getId(), OrderStatus.PREPARING, null, STAFF);
+        var captor = org.mockito.ArgumentCaptor.forClass(CourierClient.OrderUpdate.class);
+        verify(courierClient).orderUpdated(captor.capture());
+        assertThat(captor.getValue().status()).isEqualTo("PREPARING");
+        assertThat(captor.getValue().cashToCollectMinor()).isEqualTo(order.getTotalMinor());   // a cash order
+
+        service.transition(order.getId(), OrderStatus.CANCELLED, "Out of rice", STAFF);
+        verify(courierClient, org.mockito.Mockito.times(2)).orderUpdated(captor.capture());
+        assertThat(captor.getValue().status()).isEqualTo("CANCELLED");
+    }
+
+    @Test
+    void aCourierCanGiveBackOnlyTheirOwnOrderBeforePickup() {
+        Order order = placed();
+        CurrentUser admin = new CurrentUser(UUID.randomUUID().toString(), Roles.ADMIN, null, null);
+        UUID courierA = UUID.randomUUID();
+        service.transition(order.getId(), OrderStatus.ACCEPTED, null, STAFF);
+        order.assignCourier(courierA, Instant.now());
+
+        assertThatThrownBy(() -> service.unassignCourier(order.getId(), UUID.randomUUID()))
+            .hasMessageContaining("assigned to another courier");
+        service.unassignCourier(order.getId(), courierA);
+        assertThat(order.getCourierId()).isNull();
+        service.unassignCourier(order.getId(), courierA);           // a retry changes nothing
+
+        order.assignCourier(courierA, Instant.now());
+        order.force(OrderStatus.PICKED_UP, admin.toActor(), "test", Instant.now());
+        assertThatThrownBy(() -> service.unassignCourier(order.getId(), courierA))
+            .hasMessageContaining("only be given back before pickup");
+    }
+
+    @Test
+    void anAdminReassignIsAuditedAndWorksOnTheWay() {
+        Order order = placed();
+        UUID adminId = UUID.randomUUID();
+        UUID courierA = UUID.randomUUID();
+        UUID courierB = UUID.randomUUID();
+        assertThatThrownBy(() -> service.reassignCourier(order.getId(), courierB, adminId, "x"))
+            .hasMessageContaining("Only an accepted");                // not accepted yet
+
+        service.transition(order.getId(), OrderStatus.ACCEPTED, null, STAFF);
+        order.assignCourier(courierA, Instant.now());
+        order.force(OrderStatus.PICKED_UP, new CurrentUser(adminId.toString(), Roles.ADMIN, null, null).toActor(),
+            "test", Instant.now());
+        service.reassignCourier(order.getId(), courierB, adminId, "Bike broke");
+
+        assertThat(order.getCourierId()).isEqualTo(courierB);
+        verify(audit).record(any(), eq(AuditAction.ORDER_COURIER_REASSIGNED), eq(AuditService.ORDER),
+            eq(order.getId()), eq(java.util.Map.of("fromCourier", courierA.toString(), "toCourier", courierB.toString(),
+                "reason", "Bike broke")));
     }
 }

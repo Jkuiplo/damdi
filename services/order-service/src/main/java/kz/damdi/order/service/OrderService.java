@@ -24,6 +24,7 @@ import kz.damdi.order.api.dto.QuoteDto;
 import kz.damdi.order.api.dto.QuoteRequest;
 import kz.damdi.order.audit.AuditAction;
 import kz.damdi.order.audit.AuditService;
+import kz.damdi.order.client.CourierClient;
 import kz.damdi.order.client.RestaurantClient;
 import kz.damdi.order.config.CurrentUser;
 import kz.damdi.order.config.DamdiProperties;
@@ -32,6 +33,7 @@ import kz.damdi.order.domain.Order;
 import kz.damdi.order.domain.OrderItem;
 import kz.damdi.order.domain.OrderStatus;
 import kz.damdi.order.domain.PaymentMethod;
+import kz.damdi.order.domain.PaymentStatus;
 import kz.damdi.order.domain.Roles;
 import kz.damdi.order.domain.User;
 import kz.damdi.order.repository.OrderRepository;
@@ -43,6 +45,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Order use cases. Methods return DTOs (built inside the transaction), so lazy
@@ -61,12 +65,14 @@ public class OrderService {
     private final OrderRepository orders;
     private final RestaurantClient restaurantClient;
     private final UserRepository users;
+    private final CourierClient courierClient;
     private final DamdiProperties props;
     private final AuditService audit;
     private final Clock clock;
 
     public OrderService(OrderRepository orders, RestaurantClient restaurantClient, UserRepository users,
-                        AuditService audit, DamdiProperties props, Clock clock) {
+                        CourierClient courierClient, AuditService audit, DamdiProperties props, Clock clock) {
+        this.courierClient = courierClient;
         this.orders = orders;
         this.restaurantClient = restaurantClient;
         this.users = users;
@@ -201,6 +207,9 @@ public class OrderService {
         if (to == OrderStatus.CANCELLED) {   // the normal steps are in the order history only
             audit.record(user, AuditAction.ORDER_CANCELLED, AuditService.ORDER, id, statusDetails(from, to, reason));
         }
+        if (DISPATCH_STATUSES.contains(to)) {
+            tellCourierService(order);
+        }
         return view(order, user);
     }
 
@@ -246,6 +255,33 @@ public class OrderService {
         return OrderDto.from(order);
     }
 
+    /** Called by courier-service when the courier gives the order back before pickup. */
+    @Transactional
+    public OrderDto unassignCourier(UUID id, UUID courierId) {
+        Order order = find(id);
+        order.unassignCourier(courierId, now());
+        log.info("Courier gave the order back orderId={} courierId={}", id, courierId);
+        return OrderDto.from(order);
+    }
+
+    /** Called by courier-service when an admin hands the order to another courier. Audited here. */
+    @Transactional
+    public OrderDto reassignCourier(UUID id, UUID courierId, UUID adminUserId, String reason) {
+        Order order = find(id);
+        UUID previous = order.getCourierId();
+        order.reassignCourier(courierId, now());
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("fromCourier", previous == null ? "none" : previous.toString());
+        details.put("toCourier", courierId.toString());
+        if (reason != null && !reason.isBlank()) {
+            details.put("reason", reason);
+        }
+        audit.record(new CurrentUser(adminUserId.toString(), Roles.ADMIN, null, null),
+            AuditAction.ORDER_COURIER_REASSIGNED, AuditService.ORDER, id, details);
+        log.warn("Courier reassigned by admin orderId={} from={} to={}", id, previous, courierId);
+        return OrderDto.from(order);
+    }
+
     // ---- admin ----
 
     @Transactional(readOnly = true)
@@ -269,6 +305,7 @@ public class OrderService {
         // WARN: not an error, but an override worth noticing in the logs.
         log.warn("Order status forced by admin orderId={} from={} to={}", id, from, to);
         audit.record(admin, AuditAction.ORDER_FORCE_STATUS, AuditService.ORDER, id, statusDetails(from, to, reason));
+        tellCourierService(order);   // any forced status may start or stop offering it to couriers
         return OrderDto.from(order);
     }
 
@@ -280,6 +317,28 @@ public class OrderService {
             details.put("reason", reason);
         }
         return details;
+    }
+
+    /** Status changes courier-service hears about: when to start offering an order, and when to stop. */
+    private static final Set<OrderStatus> DISPATCH_STATUSES =
+        EnumSet.of(OrderStatus.PREPARING, OrderStatus.READY, OrderStatus.CANCELLED);
+
+    /** After our commit (never for a change that rolled back), best effort; see CourierClient#orderUpdated. */
+    private void tellCourierService(Order o) {
+        long cash = o.paymentStatus() == PaymentStatus.PAY_ON_DELIVERY ? o.getTotalMinor() : 0;
+        var update = new CourierClient.OrderUpdate(o.getId(), o.getStatus().name(), o.getCourierId(),
+            o.getRestaurantId(), o.getCustomerId(), o.getRestaurantName(), o.getRestaurantAddress(),
+            o.getPickupLat(), o.getPickupLng(), o.getDropoffAddress(), o.getDropoffLat(), o.getDropoffLng(), cash);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    courierClient.orderUpdated(update);
+                }
+            });
+        } else {
+            courierClient.orderUpdated(update);   // no transaction (unit tests)
+        }
     }
 
     // ---- helpers ----
