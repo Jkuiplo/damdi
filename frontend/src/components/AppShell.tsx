@@ -1,11 +1,13 @@
 import { NavLink, Outlet, useNavigate } from "react-router";
-import { BarChart3, Bike, BookOpen, Inbox, ChefHat, CircleUserRound, LayoutDashboard, ListX, LogOut, Receipt, ScrollText, ShoppingBag, Store, Users, UtensilsCrossed } from "lucide-react";
+import { BarChart3, Bike, BookOpen, Headset, Inbox, ChefHat, CircleUserRound, LayoutDashboard, ListX, LogOut, Receipt, ScrollText, ShoppingBag, Store, Users, UtensilsCrossed } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Role } from "../api/types";
 import { homeFor, useAuth } from "../auth/AuthContext";
 import { useCart } from "../cart/CartContext";
 import { APP_NAME } from "../config";
 import { NewRequestsBadge } from "../features/admin/NewRequestsBadge";
+import { SupportChat } from "../features/support/SupportChat";
+import { SupportWaitingBadge } from "../features/support/SupportWaitingBadge";
 
 interface NavItem {
   to: string;
@@ -36,6 +38,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/admin/restaurants", label: "Restaurants", icon: <Store className="size-4" /> },
     { to: "/admin/couriers", label: "Couriers", icon: <Bike className="size-4" /> },
     { to: "/admin/users", label: "Users", icon: <Users className="size-4" /> },
+    { to: "/admin/support", label: "Support", icon: <Headset className="size-4" />, badge: <SupportWaitingBadge /> },
     { to: "/admin/requests", label: "Requests", icon: <Inbox className="size-4" />, badge: <NewRequestsBadge /> },
     { to: "/admin/audit", label: "Audit log", icon: <ScrollText className="size-4" /> },
   ],
@@ -107,6 +110,7 @@ export function AppShell() {
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">
         <Outlet />
       </main>
+      {user.role === "CUSTOMER" && <SupportChat />}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import kz.damdi.order.service.KitchenStatsService;
 import kz.damdi.order.service.OrderService;
 import kz.damdi.order.service.RatingService;
 import kz.damdi.order.service.UserAdminService;
+import kz.damdi.order.support.SupportService;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,6 +60,8 @@ class OrderRoleMatrixTest {
     KitchenStatsService kitchenStatsService;
     @MockitoBean
     PartnerRequestService partnerRequestService;
+    @MockitoBean
+    SupportService supportService;
     @MockitoBean
     AuditService auditService;
 
@@ -107,6 +110,14 @@ class OrderRoleMatrixTest {
             row("GET", "/api/admin/partner-requests/" + RoleMatrix.RESTAURANT,                     "U    F    F     F   F    A     F  F"),
             row("PATCH", "/api/admin/partner-requests/" + RoleMatrix.RESTAURANT, "{\"status\":\"CONTACTED\"}",
                                                                                           "U    F    F     F   F    A     F  F"),
+            // support chat: customers talk, admins answer
+            row("GET", "/api/support/conversation",                                       "U    A    F     F   F    F     F  F"),
+            row("POST", "/api/support/messages", "{\"text\":\"where is my order?\"}",  "U    A    F     F   F    F     F  F"),
+            row("GET", "/api/admin/support?status=NEEDS_HUMAN",                           "U    F    F     F   F    A     F  F"),
+            row("GET", "/api/admin/support/waiting",                                      "U    F    F     F   F    A     F  F"),
+            row("GET", "/api/admin/support/" + ID,                                        "U    F    F     F   F    A     F  F"),
+            row("POST", "/api/admin/support/" + ID + "/messages", "{\"text\":\"Hello\"}",  "U    F    F     F   F    A     F  F"),
+            row("POST", "/api/admin/support/" + ID + "/hand-back",                        "U    F    F     F   F    A     F  F"),
 
             row("POST", "/internal/orders/" + ID + "/assign-courier",
                 "{\"courierId\":\"" + RoleMatrix.COURIER + "\"}",                         "U    F    F     F   F    F     A  F"),

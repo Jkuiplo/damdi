@@ -3,6 +3,7 @@ import { api } from "./client";
 import type {
   Address, Analytics, AuditEntry, AuthResponse, Courier, DeliveryAddress, DispatchAlert, DispatchDetails, DishRatings, KitchenToday, Menu, MenuItem, OpeningHours, Order, OrderStatus, Page, PartnerRequest, PartnerRequestPage, PartnerRequestStatus, PaymentMethod, Photo, Quote,
   Nutrition, Offer, PictureUpload, Restaurant, RestaurantAuditEntry, Route, Role, Tracking, UploadUrl, User,
+  AdminSupportConversation, SupportConversation, SupportInbox, SupportStatus,
 } from "./types";
 
 // ---- auth (order-service) ----
@@ -185,3 +186,17 @@ export const partnerRequests = (status: PartnerRequestStatus | "", page = 0) =>
 export const partnerRequest = (id: string) => api<PartnerRequest>(`/api/admin/partner-requests/${id}`);
 export const updatePartnerRequest = (id: string, body: { status?: PartnerRequestStatus; note?: string; restaurantId?: string }) =>
   api<PartnerRequest>(`/api/admin/partner-requests/${id}`, { method: "PATCH", json: body });
+
+// ---- support chat (order-service) ----
+export const supportConversation = () => api<SupportConversation>("/api/support/conversation");
+/** Waits for the bot's answer (up to ~20 s). */
+export const sendSupportMessage = (text: string) =>
+  api<SupportConversation>("/api/support/messages", { method: "POST", json: { text } });
+export const supportInbox = (status: SupportStatus | "", page = 0) =>
+  api<SupportInbox>(`/api/admin/support?page=${page}&size=20${status ? `&status=${status}` : ""}`);
+export const supportWaiting = () => api<{ waiting: number }>("/api/admin/support/waiting");
+export const adminSupportConversation = (id: string) => api<AdminSupportConversation>(`/api/admin/support/${id}`);
+export const replySupport = (id: string, text: string) =>
+  api<AdminSupportConversation>(`/api/admin/support/${id}/messages`, { method: "POST", json: { text } });
+export const handBackSupport = (id: string) =>
+  api<AdminSupportConversation>(`/api/admin/support/${id}/hand-back`, { method: "POST" });

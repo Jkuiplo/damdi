@@ -93,7 +93,7 @@ Files: `deploy/compose/gateway/default.conf.template`, `routes.inc.template`.
 | Path | Goes to |
 |---|---|
 | `/api/restaurants`, `/api/admin/restaurant-audit` | restaurant-service |
-| `/api/auth`, `/api/orders`, `/api/analytics`, `/api/admin` | order-service |
+| `/api/auth`, `/api/orders`, `/api/analytics`, `/api/support`, `/api/admin` | order-service |
 | `/api/couriers`, `/api/deliveries`, `/api/routes`, `/api/geocode`, `/api/admin/deliveries` | courier-service (the last one is more specific than `/api/admin`: longest prefix wins) |
 | `/raw-uploads/…`, `/catalog-images/…` | storage (local only; not needed when `S3_PUBLIC_ENDPOINT` is set) |
 | `/internal/…`, `/actuator/…` | **blocked (404)**: internal service-to-service and probes only |
@@ -102,6 +102,7 @@ Files: `deploy/compose/gateway/default.conf.template`, `routes.inc.template`.
 
 Also done by the gateway, so the replacement must do it too (or keep nginx):
 - **Rate limit on `POST /api/auth/login`: 30 per minute per IP** (burst 20) → 429.
+- `POST /api/support/messages` waits for the AI answer (up to ~20 s): keep the load balancer's backend timeout above 30 s (nginx default 60 s).
 - **Rate limit on `POST /api/partner-requests` (public form): 10 per minute per IP** (burst 5) → 429. order-service adds a per-IP hourly count in the database. Both need the real client IP: the load balancer must pass it in `X-Forwarded-For` (order-service reads the last entry).
 - Body size limits: 1 MB for the API; 10 MB for photo uploads; 5 MB for pictures.
 - Generates `X-Request-Id` if missing (correlation id, passed through all services and logs).
@@ -131,7 +132,7 @@ Also done by the gateway, so the replacement must do it too (or keep nginx):
 | Nominatim (OSM geocoding) | courier-service (pin → street address) | no | ~1 request/s policy: use 2GIS (`GEOCODING_PROVIDER=2gis`) |
 | 2GIS (tiles, routing, geocoding) | optional, all three above | `TWOGIS_API_KEY` | key stays server-side except tile URLs |
 | Yandex Vision | photo-verifier (planned, not built) | yes | replaces the `mock` verifier |
-| Google Gemini | AI support chat (Phase 8, not built) | yes, from env only | |
+| Google Gemini (`generativelanguage.googleapis.com`) | order-service, support chat (when `SUPPORT_ASSISTANT=gemini`) | `GEMINI_API_KEY` | order-service needs outbound HTTPS to Google. Data sent: chat messages and a short summary of the customer's own recent orders (no addresses, phones or names); mention it in the privacy policy. Paid per token: set a budget/quota in Google Cloud. Without a key use `demo` |
 
 The services therefore need **outbound internet** (NAT) for routing/geocoding; browsers load tiles directly.
 
@@ -145,7 +146,8 @@ All config is env vars (12-factor); the same images run everywhere. Full list wi
 - `RESTAURANT_DB_PASSWORD`, `ORDER_DB_PASSWORD`, `COURIER_DB_PASSWORD` (+ the DB admin password).
 - `S3_ACCESS_KEY`, `S3_SECRET_KEY`.
 - `WEBHOOK_TOKEN` (storage event → photo-verifier; in the cloud depends on how the trigger calls it).
-- `TWOGIS_API_KEY` (if used); later the Vision and Gemini keys.
+- `TWOGIS_API_KEY` (if used); later the Vision key.
+- `GEMINI_API_KEY` (only with `SUPPORT_ASSISTANT=gemini`; order-service refuses to start without it then).
 
 **Plain settings:**
 - `SPRING_PROFILES_ACTIVE`: must be `prod` in production.
@@ -153,6 +155,7 @@ All config is env vars (12-factor); the same images run everywhere. Full list wi
 - `PLATFORM_TIMEZONE` and `ANALYTICS_TIMEZONE` (`Asia/Almaty`).
 - `LOGIN_MAX_FAILURES`, `LOGIN_LOCK_MINUTES`.
 - `PARTNER_REQUESTS_PER_HOUR`: public "add your restaurant" form, per IP (**5 in production**; the local compose default is 50 for automated tests).
+- Support chat (order-service): `SUPPORT_ASSISTANT` (`demo`|`gemini`; local default `demo`), `GEMINI_MODEL` (`gemini-3.5-flash-lite`), optional `GEMINI_BASE_URL`.
 - `IMAGE_MAX_BYTES`, bucket names, `S3_REGION`, `S3_PUBLIC_ENDPOINT`.
 - Map and city: `MAP_*`, `CITY_NAME`, `ROUTING_PROVIDER`, `GEOCODING_PROVIDER`, `OSRM_URL`, `VERIFIER_PROVIDER`.
 - Courier offers (courier-service, phase 5; not secrets): `DISPATCH_TRIGGER` (`PREPARING`|`READY`), `DISPATCH_OFFER_SECONDS` (45), `DISPATCH_TICK` (5s), `DISPATCH_LOCATION_MAX_AGE` (2m), `DISPATCH_JOB_ENABLED` (true; leave on in every replica).
@@ -193,8 +196,6 @@ All config is env vars (12-factor); the same images run everywhere. Full list wi
 **Not chosen yet:**
 - Cloud database migrations run from the services at startup. Running them as a separate job is an alternative, not decided.
 - Where photo-verifier runs: as a Cloud Function, which needs a small adapter from the cloud event format to `handler.ts`, or as a container.
-- Remaining phases that will add requirements:
-  - Phase 8: AI support chat with Gemini (an outbound API and a key)
 
 ## 12. Local → cloud mapping (from `docs/architecture.md`)
 

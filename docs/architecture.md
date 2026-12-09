@@ -303,6 +303,40 @@ Tested against a real PostgreSQL with Testcontainers (`DispatchIntegrationTest`)
 at once handle each order once; accept vs claim at the same moment has one winner; even if
 order-service said yes twice, the database keeps one courier).
 
+## Support chat (phase 8)
+Customers have a chat button on every page; admins answer under *Support*. In order-service
+(`support` package, V6: `support_conversations`, one per customer, and `support_messages`).
+No new role: admins are the operators.
+
+- **Who answers:** while the conversation is `BOT`, the assistant answers each message. It hands
+  over (`NEEDS_HUMAN`) when the customer asks for a person or when it can't help (refunds,
+  complaints, anything not in its facts). When an admin replies, the conversation becomes `HUMAN`
+  and the bot stays silent until the admin presses *Hand back to the bot*.
+- **The assistant** is an interface with two implementations, chosen by `SUPPORT_ASSISTANT`:
+  `gemini` (Google Gemini, REST `generateContent`, the answer requested as JSON
+  `{reply, needsHuman}`) and `demo` (offline keyword rules; the local default, so the demo and the
+  tests need no key or internet).
+- **Synchronous, but no connection held:** the customer's message is saved in its own short
+  transaction, the provider is called with **no transaction open**, then the answer is saved in a
+  second one. If an operator took over meanwhile, the bot's answer is dropped. Writes lock the
+  conversation row (`SELECT … FOR UPDATE`), so the customer, the bot and an admin take turns.
+- **Failures:** 8 s per try, at most 2 retries (1 s, 2 s backoff) only for timeouts, 429 and 5xx,
+  everything within 20 s. 400/401/403 are not retried. A blocked, empty or malformed answer counts
+  as a failure. On failure the customer gets "Thanks for your message. An operator will reply here
+  soon." and the chat goes to `NEEDS_HUMAN`. Provider errors are never shown, and only the kind
+  (`HTTP_503`, `TIMEOUT_OR_NETWORK`, `MALFORMED_ANSWER`, …) is logged.
+- **What Google receives:** the system rules (`SupportPrompt`), the last 10 messages of this
+  conversation, and a summary of this customer's own orders from the last 30 days (at most 5):
+  short id, restaurant name, status, time placed, payment method/status, courier assigned yes/no.
+  Never addresses, phones, names, comments or other customers. The bot is told to answer only
+  Dämdi questions, in the customer's language, never to invent refunds or policies, and never to
+  ask for card details. The chat shows "Don't share card details. Messages may be answered by an
+  AI assistant."
+- **Limits:** 1000 characters a message; 10 messages a minute and 100 a day per customer, counted
+  in the database (works with several replicas). Message texts are never logged.
+- **Polling, like the rest:** the open chat every 3 s, the closed button every 20 s (a dot when a
+  new reply arrived; "seen" is kept in the browser), the admin inbox every 10 s.
+
 ## Partner requests (phase 7)
 The landing page footer has *Contact us / Add your restaurant*: name, restaurant name, phone
 or email, optional message, **no login**. Stored in order-service (`partner_requests`, V5);
@@ -595,6 +629,7 @@ restaurant-service data. The client never sends prices.
 | Dishes | `e2e/tests/dishes.spec.ts` | bottom sheet (Add, Back, Escape, link); owner's nutrition shown; asked after delivery, stars, final, "New" until 3; other customer 404, not delivered 400 |
 | Courier assignment | `DispatchIntegrationTest` (Testcontainers, real PostgreSQL), `e2e/tests/dispatch.spec.ts` | cascade, give back, reassign, cancel, and the races (see [Courier assignment](#courier-assignment-phase-5)); in the browser: offer with countdown, decline, admin banner and assign, give back, accept |
 | Kitchen dashboard | `KitchenStatsTest`, `newOrders.test.ts`, `e2e/tests/kitchen.spec.ts` | day boundary in Astana time, Accept → Ready over midnight, 7-day window, on time, late now, no money fields; new orders by id; in the browser: tiles, sound on (remembered), chime, banner, NEW badge, title, alert on the Today page |
+| Support chat | `GeminiAssistantTest`, `SupportServiceTest`, `DemoAssistantTest`, `supportUnread.test.ts`, `e2e/tests/support.spec.ts` | Gemini against a fake server (request shape, key header, retry on 429/503 with backoff, no retry on 400, timeout, total budget, blocked/empty/malformed answers); fallback → NEEDS_HUMAN; bot silent with an operator; late bot answer dropped; only whitelisted order fields reach the bot; rate limits; in the browser: bot answer → hand-over → admin reply → "new reply" dot → hand back |
 | Partner requests | `PartnerRequestServiceTest`, `contact.test.ts`, `e2e/tests/partner.spec.ts` | validation, honeypot stores nothing, per-IP limit, keyed IP hash, CREATED rules, audit without personal data, client IP from the gateway; in the browser: landing form → inbox → prefilled restaurant → CREATED with link |
 | Pictures | `e2e/tests/pictures.spec.ts` | owner uploads in the browser, customer sees it; unsigned link 403; non-images and oversized files refused; other owner / staff 403; broken link → placeholder |
 | Smoke | `scripts/smoke-test.sh` | the whole API flow with curl, in ~5 s |

@@ -79,6 +79,16 @@ damdi:
     # "Add your restaurant" form: requests per sender IP per hour (the gateway also limits bursts).
     # A soft limit: two replicas at the same instant may let one more in.
     max-per-hour: ${PARTNER_REQUESTS_PER_HOUR:5}
+  support:
+    # The support chat bot: "demo" (offline, fixed answers; local default and tests) or "gemini".
+    assistant: ${SUPPORT_ASSISTANT:demo}
+    gemini:
+      base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com}
+      model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+      api-key: ${GEMINI_API_KEY:}        # secret; only needed with assistant=gemini
+      timeout: 8s                        # per try
+      max-retries: 2                     # on timeouts, 429 and 5xx only
+      budget: 20s                        # all tries together; then "an operator will reply"
   accounts:
     max-failed-logins: ${LOGIN_MAX_FAILURES:5}        # wrong passwords in a row before a lock
     lock-duration: ${LOGIN_LOCK_MINUTES:15}m          # then the account is locked this long

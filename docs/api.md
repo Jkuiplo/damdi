@@ -108,6 +108,13 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 | GET `/api/admin/partner-requests?status=&page=&size=` | admin | `{requests: page, counts: {NEW, CONTACTED, CREATED, REJECTED}}`, newest first |
 | GET `/api/admin/partner-requests/{id}` | admin | one request; `contactKind` PHONE/EMAIL, `handledByName`, `restaurantId` once CREATED |
 | PATCH `/api/admin/partner-requests/{id}` `{status?, note?, restaurantId?}` | admin | NEW ⇄ CONTACTED ⇄ REJECTED; CREATED needs `restaurantId` (400 otherwise) and is final (409 afterwards). Status changes are audited (`PARTNER_REQUEST_STATUS_CHANGED`, no personal data) |
+| GET `/api/support/conversation` | customer | phase 8: `{id, status, messages[{id, author, authorName, text, createdAt}]}`; `id` null before the first message. `status`: BOT / HUMAN / NEEDS_HUMAN; `author`: CUSTOMER / BOT / ADMIN (operators are shown as "Operator") |
+| POST `/api/support/messages` `{text}` | customer | max 1000 characters. **Waits for the bot** (up to ~20 s) and returns the whole conversation. When the bot hands over, `status` becomes NEEDS_HUMAN; if the AI provider fails, the reply is the fixed "an operator will reply" text. 429: more than 10 a minute or 100 a day |
+| GET `/api/admin/support?status=&page=&size=` | admin | `{conversations: page of {id, customerId, customerName, status, waiting, lastAuthor, lastText, lastMessageAt}, counts, waiting}`, waiting for an operator first |
+| GET `/api/admin/support/waiting` | admin | `{waiting}` for the nav badge |
+| GET `/api/admin/support/{id}` | admin | the whole conversation, with the customer's name and email and the operators' names |
+| POST `/api/admin/support/{id}/messages` `{text}` | admin | answer as an operator; the conversation becomes HUMAN (the bot stays silent) |
+| POST `/api/admin/support/{id}/hand-back` | admin | the bot answers the next message again |
 | POST `/internal/orders/{id}/assign-courier` | SERVICE | courier claimed the order |
 | GET `/internal/orders/{id}` | SERVICE | read an order |
 | POST `/internal/orders/{id}/status` | SERVICE | DELIVERED after photo check |
