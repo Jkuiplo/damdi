@@ -56,7 +56,7 @@ class DeliveryServiceTest {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-        service = new DeliveryService(new CourierService(couriers, locations, clock), couriers, locations,
+        service = new DeliveryService(couriers, locations,
             assignments, photos, orderClient, storage, clock);
         courier = new Courier(UUID.randomUUID(), "Timur", null, "BICYCLE", NOW);
         courier.setAvailable(true);
@@ -74,33 +74,8 @@ class DeliveryServiceTest {
     }
 
     @Test
-    void claimAssignsInOrderServiceThenStoresAssignment() {
-        when(assignments.findByOrderId(ORDER)).thenReturn(Optional.empty());
-        when(orderClient.assignCourier(ORDER, courier.getId())).thenReturn(order("READY", courier.getId()));
-
-        var dto = service.claim(ORDER, courierUser);
-
-        assertThat(dto.courierId()).isEqualTo(courier.getId());
-        verify(assignments).save(any(Assignment.class));
-    }
-
-    @Test
-    void offlineCourierCannotClaim() {
-        courier.setAvailable(false);
-        assertThatThrownBy(() -> service.claim(ORDER, courierUser)).hasMessageContaining("Go online");
-        verify(orderClient, never()).assignCourier(any(), any());
-    }
-
-    @Test
-    void cannotClaimOrderTakenByAnotherCourier() {
-        Assignment other = new Assignment(ORDER, UUID.randomUUID(), CUSTOMER, UUID.randomUUID(), 0, 0, 0, 0, NOW);
-        when(assignments.findByOrderId(ORDER)).thenReturn(Optional.of(other));
-        assertThatThrownBy(() -> service.claim(ORDER, courierUser)).hasMessageContaining("Another courier");
-    }
-
-    @Test
     void uploadUrlOnlyAfterPickup() {
-        when(assignments.findByOrderId(ORDER)).thenReturn(Optional.of(assignment()));
+        when(assignments.current(ORDER)).thenReturn(Optional.of(assignment()));
         when(orderClient.get(ORDER)).thenReturn(order("READY", courier.getId()));
         assertThatThrownBy(() -> service.requestUploadUrl(ORDER, "image/jpeg", courierUser))
             .isInstanceOf(ApiException.class)
@@ -109,7 +84,7 @@ class DeliveryServiceTest {
 
     @Test
     void uploadUrlIsIssuedWithKeyUnderTheOrder() {
-        when(assignments.findByOrderId(ORDER)).thenReturn(Optional.of(assignment()));
+        when(assignments.current(ORDER)).thenReturn(Optional.of(assignment()));
         when(orderClient.get(ORDER)).thenReturn(order("PICKED_UP", courier.getId()));
         when(storage.presignUpload(anyString(), anyString())).thenAnswer(inv -> new FileStorage.PresignedUpload(
             URI.create("http://s3/" + inv.getArgument(0)), "PUT", Map.of("Content-Type", "image/png"), NOW));
@@ -122,7 +97,7 @@ class DeliveryServiceTest {
 
     @Test
     void otherCourierCannotUpload() {
-        when(assignments.findByOrderId(ORDER)).thenReturn(Optional.of(assignment()));
+        when(assignments.current(ORDER)).thenReturn(Optional.of(assignment()));
         CurrentUser other = new CurrentUser(UUID.randomUUID().toString(), Roles.COURIER, null, UUID.randomUUID());
         assertThatThrownBy(() -> service.requestUploadUrl(ORDER, "image/jpeg", other))
             .hasMessageContaining("not assigned to you");
@@ -134,11 +109,15 @@ class DeliveryServiceTest {
         when(photos.findByObjectKey("k1")).thenReturn(Optional.of(photo));
         var result = new VerificationResult("k1", true, 0.93, "Door and package visible", "results/k1.json");
 
+        Assignment current = assignment();
+        when(assignments.current(ORDER)).thenReturn(Optional.of(current));
+
         service.applyVerification(result);
         service.applyVerification(result); // storage events may arrive twice
 
         assertThat(photo.getStatus()).isEqualTo(PhotoStatus.VERIFIED);
         verify(orderClient, times(1)).markDelivered(ORDER);
+        assertThat(current.getFinishedAt()).isEqualTo(NOW);   // the courier is free for new offers
     }
 
     @Test
@@ -176,7 +155,7 @@ class DeliveryServiceTest {
 
     @Test
     void trackingIsHiddenFromOtherCustomers() {
-        when(assignments.findByOrderId(ORDER)).thenReturn(Optional.of(assignment()));
+        when(assignments.current(ORDER)).thenReturn(Optional.of(assignment()));
         CurrentUser stranger = new CurrentUser(UUID.randomUUID().toString(), Roles.CUSTOMER, null, null);
         assertThatThrownBy(() -> service.tracking(ORDER, stranger)).hasMessageContaining("not found");
 

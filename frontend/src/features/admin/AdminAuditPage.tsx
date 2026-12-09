@@ -18,6 +18,7 @@ const ACTIONS: Record<AuditAction, string> = {
   ACCOUNT_LOCKED: "Locked: too many wrong passwords",
   ORDER_CANCELLED: "Order cancelled",
   ORDER_FORCE_STATUS: "Order status overridden",
+  ORDER_COURIER_REASSIGNED: "Courier changed by admin",
 };
 
 const RESTAURANT_ACTIONS: Record<RestaurantAuditAction, string> = {

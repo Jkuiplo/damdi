@@ -70,6 +70,8 @@ Data that another service needs is **copied at the moment it matters**, not join
 | courier → order `POST /internal/orders/{id}/assign-courier` | courier claims an order | claim fails, courier can retry; idempotent |
 | courier → order `GET /internal/orders/{id}` | before issuing a photo upload URL | upload URL refused, retry |
 | courier → order `POST /internal/orders/{id}/status` (DELIVERED) | photo verified | the result is not saved and the call fails; storage re-sends the event until it works |
+| order → courier `PUT /internal/dispatches/{id}` | after commit of PREPARING / READY / CANCELLED / admin override | logged and skipped (best effort): no offers for that order, it stays in the open list; the admin's "ready 5+ min, no courier" banner catches it |
+| courier → order `POST /internal/orders/{id}/unassign-courier`, `/reassign-courier` | give back, admin reassign | the request fails, nothing changes (courier-service's transaction rolls back) |
 
 All calls have connect/read timeouts and forward the `X-Request-Id`.
 
@@ -253,6 +255,54 @@ moved into its own service later without touching the other two. They only ever 
   server answers 409 and the app shows the new total to confirm again, so nobody pays a total
   they did not see.
 
+## Courier assignment (phase 5)
+Two ways to get a courier, side by side: a courier **takes an order from the list** (unchanged,
+also for the mobile app), or the order is **offered** to the nearest free courier, who has
+`DISPATCH_OFFER_SECONDS` (45) to accept; no answer or "decline" → the next nearest.
+
+- **When offers start:** `DISPATCH_TRIGGER=PREPARING` (default, the courier rides while the
+  kitchen cooks) or `READY`. An order nobody accepted while cooking gets one more round when it
+  becomes READY (only couriers who have not already said no).
+- **Who is asked:** active, online, position younger than `DISPATCH_LOCATION_MAX_AGE` (2 min),
+  no delivery in progress, no other open offer, and not someone who declined, let it run out or
+  gave this order back. Nearest first, straight-line distance (good enough to rank, and free).
+- **Nobody left:** the dispatch is `NOBODY_ACCEPTED`. The order stays in the open list and the
+  admin's Orders page shows a banner; the admin can assign any courier. The banner also lists
+  READY orders without a courier for 5+ minutes (from order-service), which catches orders never
+  offered at all (nobody online, or courier-service was down when order-service told it).
+- **Give back** (before pickup): order-service clears the courier (only that courier, only
+  ACCEPTED/PREPARING/READY), the assignment is released, the next courier is asked.
+- **Admin reassign** (any active order, also on the way): order-service sets the courier and
+  writes `ORDER_COURIER_REASSIGNED` to the audit log (from, to, reason).
+
+**Data (courier DB, V2).** `dispatches`: one row per order that is being or was offered, with a
+copy of what an offer shows (restaurant, addresses, coordinates, cash), so offering never calls
+order-service. `offers`: one row per question asked (`PENDING` → `ACCEPTED` / `DECLINED` /
+`EXPIRED` / `WITHDRAWN`, `expires_at`). `assignments` keep history now: `released_at` +
+`release_reason` (`GIVEN_BACK`, `REASSIGNED`, `CANCELLED`) and `finished_at` (delivered).
+
+**Safe with several replicas.** No in-memory timers, no leader election, no extra library:
+- Every change for an order (accept, decline, claim, give back, reassign, cancel, the job)
+  first locks that order's `dispatches` row (`SELECT … FOR UPDATE`). So per order, everything
+  happens one after the other, whichever replica it lands on.
+- The expiry job (`DispatchJob`, every `DISPATCH_TICK`, on every replica) picks orders whose
+  offer ran out with `FOR UPDATE SKIP LOCKED`: two replicas never take the same order, nobody
+  waits. One order per transaction, so two replicas never hold half-finished offers that block
+  each other.
+- Accept is one conditional `UPDATE offers … WHERE status = 'PENDING' AND expires_at > now`:
+  a tap one second late gets 409, never the order.
+- Hard limits in the database, in case code is ever wrong: partial unique indexes allow one
+  `PENDING` offer per order and per courier, and one current assignment per order
+  (`released_at IS NULL`). order-service's assign is conditional too (no courier yet, or the
+  same one). Two couriers can never both get an order; the second gets 409.
+- order-service tells courier-service **after its commit**, so an offer never exists for a
+  status change that rolled back. Lost messages are covered by the admin banner (above).
+
+Tested against a real PostgreSQL with Testcontainers (`DispatchIntegrationTest`): the cascade
+(decline → run out → next → nobody), give back, reassign, cancel, and the races (three job runs
+at once handle each order once; accept vs claim at the same moment has one winner; even if
+order-service said yes twice, the database keeps one courier).
+
 ## Order life cycle
 
 ```
@@ -276,7 +326,7 @@ trail the admin sees.
 
 Two people acting at once (e.g. a customer cancels while the kitchen accepts) is solved by
 **optimistic locking** (`@Version` on the order). The second writer gets `409 Conflict` and
-the UI reloads. A courier can only claim an order once (unique `order_id` in assignments).
+the UI reloads. An order has at most one current courier (see [Courier assignment](#courier-assignment-phase-5)).
 
 Restaurant staff never receive money fields: `OrderDto.forViewer` sets them to `null` for
 that role, on the server.
@@ -498,6 +548,7 @@ restaurant-service data. The client never sends prices.
 | Restaurants | `e2e/tests/restaurants.spec.ts` | a placed order keeps its price; owner edits menu, staff stop list, customer sees both; pause and hours refuse orders; other owner 403; blocked owner 401 in restaurant-service |
 | Checkout | `e2e/tests/checkout.spec.ts` | address fields, card, confirm sheet, refund on cancel; price changed between quote and confirm → 409 → new total; phone only for the courier who took the order, cash to collect; old request shape |
 | Dishes | `e2e/tests/dishes.spec.ts` | bottom sheet (Add, Back, Escape, link); owner's nutrition shown; asked after delivery, stars, final, "New" until 3; other customer 404, not delivered 400 |
+| Courier assignment | `DispatchIntegrationTest` (Testcontainers, real PostgreSQL), `e2e/tests/dispatch.spec.ts` | cascade, give back, reassign, cancel, and the races (see [Courier assignment](#courier-assignment-phase-5)); in the browser: offer with countdown, decline, admin banner and assign, give back, accept |
 | Pictures | `e2e/tests/pictures.spec.ts` | owner uploads in the browser, customer sees it; unsigned link 403; non-images and oversized files refused; other owner / staff 403; broken link → placeholder |
 | Smoke | `scripts/smoke-test.sh` | the whole API flow with curl, in ~5 s |
 

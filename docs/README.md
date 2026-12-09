@@ -2,7 +2,8 @@
 
 ## Requirements
 Docker with Compose v2. Nothing else for running the app. For development:
-Java 21, Node 24+, `jq` (smoke test).
+Java 21, Node 24+, `jq` (smoke test). courier-service tests start a PostgreSQL container
+(Testcontainers), so Docker must be running for them.
 
 ## Start
 ```bash
@@ -26,8 +27,8 @@ profile is `dev`. Delete everything including volumes: `docker compose down -v`.
 | staff2@damdi.kz | Restaurant staff (Plov Republic) | — |
 | owner@damdi.kz | Restaurant owner (Tandyr & Co) | analytics, *Restaurant* (pause, details, opening hours), *Menu* |
 | owner2@damdi.kz | Restaurant owner (Plov Republic) | — |
-| courier@damdi.kz | Courier (Timur) | available/assigned orders, map, photo |
-| courier2@damdi.kz | Courier (Asel) | — |
+| courier@damdi.kz | Courier (Timur) | offers (accept / decline), available/assigned orders, map, photo, *Can't deliver this order* |
+| courier2@damdi.kz | Courier (Asel) | used by the dispatch E2E test |
 | courier3@damdi.kz | Courier (Yerlan) | used by the browser E2E test |
 | admin@damdi.kz | Admin | everything, incl. *Users* (edit, block, reset password) and *Audit log* |
 | blocked@damdi.kz | Customer, **blocked** | login says the account is blocked |
@@ -53,16 +54,22 @@ automated tests order there at any hour) and ~30 days of past orders, so the cha
    Accept → Start cooking → Mark ready. The customer timeline updates within ~3 s.
 3. **Courier**: start the simulator, which plays a courier phone through the public API:
    ```bash
-   node scripts/courier-sim/sim.ts            # takes the order, drives the real road route
+   node scripts/courier-sim/sim.ts            # accepts the offer (or takes the order), drives the real road route
    ```
-   The customer map shows the courier moving along the route with ETA and distance.
-   (Or log in as courier in the UI: *Go online*, *Take order*, *I picked up the order*.)
+   Once cooking starts the order is **offered** to the nearest online courier (45 s to accept,
+   then the next one). The customer map shows the courier moving along the route with ETA and distance.
+   (Or log in as courier in the UI: *Go online*; the offer card counts down → *Accept* or
+   *Decline*; or *Take order* from the list; *I picked up the order*. Before pickup,
+   *Can't deliver this order* gives it back to the next courier.)
 4. At the door the simulator uploads a photo; the storage event triggers the verifier,
    and the order becomes **Delivered** about a second later. In the UI, use *Take delivery photo*.
    The customer's order page now asks *How was the food?*: stars per dish. Unrated deliveries are
    also asked about at the top of the restaurant list and marked in *My orders*.
 5. **Admin**: dashboard (live pipeline, courier map, platform KPIs), *Orders* → click any order
    → audit trail and *Override status* (reason required). Users / couriers / restaurants management.
+   If every courier declines an order (try it with the courier UI), *Orders* shows a banner
+   "needs a courier"; click it → *Courier*: who was asked and what they said → *Assign courier*
+   (also works for an order on the way). The change is in the *Audit log*.
 6. **Owner**: revenue, orders, average order, top items, 7/30/90 days; every chart has a table view.
    *Restaurant*: pause orders (the customer's page says so at once), details, opening hours.
    *Menu*: each dish shows its rating ("New" below 3 ratings). *Edit* a dish: nutrition per portion.
@@ -70,7 +77,7 @@ automated tests order there at any hour) and ~30 days of past orders, so the cha
    picture*: the customer's menu shows it at once. *Restaurant* → *Picture* for the card.
 7. **Staff**: *Stop list* → mark a dish sold out; the customer cannot add it any more.
 
-Simulator options: `--order <id>` (only that order), `--no-claim`, `--no-pickup`, `--no-photo`
+Simulator options: `--order <id>` (only that order), `--no-accept` (ignore offers), `--no-claim`, `--no-pickup`, `--no-photo`
 (leave those steps to a human in the UI), `--speed 40` (km/h), `--interval 3` (s),
 `--email courier2@damdi.kz`, `--base http://host:port`.
 
@@ -94,7 +101,7 @@ a phone that is the phone itself). Plain `http://192.168.x.x:8080` works for eve
 ```bash
 ./scripts/smoke-test.sh                       # BASE_URL=... to point elsewhere
 ```
-29 checks through the gateway: login for every role, order → kitchen → courier → photo →
+82 checks through the gateway: login for every role, order → kitchen → courier → photo →
 DELIVERED, plus the important "must NOT work" cases (wrong role, other restaurant, money hidden
 from staff, `/internal` not exposed, illegal status jump, address too far away). Against the
 local HTTPS listener: `BASE_URL=https://localhost:8443` (curl must accept the certificate, e.g.
@@ -109,12 +116,12 @@ local HTTPS listener: `BASE_URL=https://localhost:8443` (curl must accept the ce
 ```
 | Suite | Tests | What |
 |---|---|---|
-| order-service | 216 | role matrix (every endpoint × every caller, incl. temporary-password tokens), who may see an order, status graph, cancel at every status × every caller, login lock, password change/reset, block, token version, audit entries, dish ratings (who, when, once), checkout (quote = order, changed total → 409, old request shape, who sees the phone, payment status) |
+| order-service | 221 | role matrix (every endpoint × every caller, incl. temporary-password tokens), who may see an order, status graph, cancel at every status × every caller, login lock, password change/reset, block, token version, audit entries, dish ratings (who, when, once), checkout (quote = order, changed total → 409, old request shape, who sees the phone, payment status), give back / reassign rules, courier-service told after commit |
 | restaurant-service | 72 | role matrix, owner/staff only for their own restaurant, opening hours (past midnight, closed days, time zone), partial update, audit entries (price old → new), token version, pictures (key checks, real file type, size, delete after commit, link reuse), nutrition kept when not sent, rating totals never go back |
-| courier-service | 51 | role matrix (the mobile app's endpoints), who may watch a delivery, claim/photo rules, profile sync from order-service |
+| courier-service | 66 | role matrix (the mobile app's endpoints), who may watch a delivery, photo rules, profile sync from order-service; on a real PostgreSQL (Testcontainers): offer cascade, give back, reassign, cancel, and the races (parallel expiry jobs, accept vs claim, double assign) |
 | photo-verifier, frontend | 5, 20 | mock verifier, helpers (opening hours, picture downscaling, ratings, address and payment text) |
-| `scripts/smoke-test.sh` | 61 checks | the whole flow through the gateway with curl, plus blocked login, the audit logs, pausing a restaurant, picture upload and the private bucket, rating a delivered order, checkout (quote, changed total, structured address, card refund) |
-| `e2e/` (Playwright) | 32 | A-vs-B isolation through the gateway; the main flow in three browsers; accounts: reset → set a new password, block, lockout, Account page; restaurants: price change vs. placed order, stop list, pause, hours, other owner, blocked owner; pictures: upload in the browser, signed links only, fake/oversized files, fallback; dishes: bottom sheet, nutrition, asked to rate, stars, "New" until 3 ratings; checkout: address fields, card, confirm sheet, price change caught, courier sees phone and cash to collect |
+| `scripts/smoke-test.sh` | 82 checks | the whole flow through the gateway with curl, plus blocked login, the audit logs, pausing a restaurant, picture upload and the private bucket, rating a delivered order, checkout (quote, changed total, structured address, card refund), courier assignment (offer, decline → next courier → admin alert, assign, give back, accept, audit) |
+| `e2e/` (Playwright) | 33 | A-vs-B isolation through the gateway; the main flow in three browsers; accounts: reset → set a new password, block, lockout, Account page; restaurants: price change vs. placed order, stop list, pause, hours, other owner, blocked owner; pictures: upload in the browser, signed links only, fake/oversized files, fallback; dishes: bottom sheet, nutrition, asked to rate, stars, "New" until 3 ratings; checkout: address fields, card, confirm sheet, price change caught, courier sees phone and cash to collect; dispatch: offer countdown, decline, admin banner and assign, give back, accept |
 
 Single suites: `cd services/order-service && ./mvnw test`, `cd frontend && npm test`, and so on.
 

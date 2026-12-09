@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import java.util.UUID;
 import kz.damdi.order.api.dto.AssignCourierRequest;
 import kz.damdi.order.api.dto.OrderDto;
+import kz.damdi.order.api.dto.ReassignCourierRequest;
 import kz.damdi.order.api.dto.TransitionRequest;
 import kz.damdi.order.config.CurrentUser;
 import kz.damdi.order.service.OrderService;
@@ -34,6 +35,18 @@ public class InternalController {
     @Operation(summary = "courier-service: a courier claimed this order")
     public OrderDto assignCourier(@PathVariable UUID id, @Valid @RequestBody AssignCourierRequest req) {
         return orderService.assignCourier(id, req.courierId());
+    }
+
+    @PostMapping("/{id}/unassign-courier")
+    @Operation(summary = "courier-service: the courier gives the order back before pickup (only the same courier)")
+    public OrderDto unassignCourier(@PathVariable UUID id, @Valid @RequestBody AssignCourierRequest req) {
+        return orderService.unassignCourier(id, req.courierId());
+    }
+
+    @PostMapping("/{id}/reassign-courier")
+    @Operation(summary = "courier-service: an admin hands the order to another courier (audited here)")
+    public OrderDto reassignCourier(@PathVariable UUID id, @Valid @RequestBody ReassignCourierRequest req) {
+        return orderService.reassignCourier(id, req.courierId(), req.adminUserId(), req.reason());
     }
 
     @PostMapping("/{id}/status")

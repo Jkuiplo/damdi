@@ -10,6 +10,7 @@ import kz.damdi.courier.geocoding.GeocodingService;
 import kz.damdi.courier.routing.RoutingService;
 import kz.damdi.courier.service.CourierService;
 import kz.damdi.courier.service.DeliveryService;
+import kz.damdi.courier.service.DispatchService;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +45,8 @@ class CourierRoleMatrixTest {
     @MockitoBean
     DeliveryService deliveryService;
     @MockitoBean
+    DispatchService dispatchService;
+    @MockitoBean
     RoutingService routingService;
     @MockitoBean
     GeocodingService geocodingService;
@@ -59,6 +62,14 @@ class CourierRoleMatrixTest {
                 "{\"active\":false}",                                                   "U    F    F     F   F    A     F  F"),
 
             row("POST", D + "/claim",                                                   "U    F    F     F   A    F     F  F"),
+            row("POST", D + "/give-back", "{\"reason\":\"flat tyre\"}",              "U    F    F     F   A    F     F  F"),
+            row("GET", "/api/deliveries/offers",                                        "U    F    F     F   A    F     F  F"),
+            row("POST", "/api/deliveries/offers/" + ORDER + "/accept",                  "U    F    F     F   A    F     F  F"),
+            row("POST", "/api/deliveries/offers/" + ORDER + "/decline",                 "U    F    F     F   A    F     F  F"),
+            row("GET", "/api/admin/deliveries/alerts",                                  "U    F    F     F   F    A     F  F"),
+            row("GET", "/api/admin/deliveries/" + ORDER,                                "U    F    F     F   F    A     F  F"),
+            row("POST", "/api/admin/deliveries/" + ORDER + "/assign",
+                "{\"courierId\":\"" + RoleMatrix.COURIER + "\"}",                         "U    F    F     F   F    A     F  F"),
             row("POST", D + "/photos/upload-url", "{\"contentType\":\"image/jpeg\"}",  "U    F    F     F   A    F     F  F"),
             row("GET", D + "/tracking",                                                 "U    A    A     A   A    A     F  F"),
             row("GET", D + "/photos",                                                   "U    A    A     A   A    A     F  F"),
@@ -70,6 +81,9 @@ class CourierRoleMatrixTest {
                 "{\"userId\":\"" + UUID.randomUUID() + "\",\"name\":\"N\"}",            "U    F    F     F   F    F     A  F"),
             row("PATCH", "/internal/couriers/by-user/" + UUID.randomUUID(), "{\"active\":false}",
                                                                                         "U    F    F     F   F    F     A  F"),
+            row("PUT", "/internal/dispatches/" + ORDER, "{\"orderId\":\"" + ORDER + "\",\"status\":\"READY\","
+                + "\"restaurantId\":\"" + ORDER + "\",\"customerId\":\"" + ORDER + "\",\"restaurantName\":\"R\","
+                + "\"restaurantAddress\":\"A\",\"dropoffAddress\":\"B\"}",                     "U    F    F     F   F    F     A  F"),
             row("POST", "/internal/photos/result",
                 "{\"objectKey\":\"deliveries/x.jpg\",\"verified\":true}",               "U    F    F     F   F    F     A  F"));
     }

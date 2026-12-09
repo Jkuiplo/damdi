@@ -1,8 +1,8 @@
 // One function per backend endpoint. The comment says which service answers.
 import { api } from "./client";
 import type {
-  Address, Analytics, AuditEntry, AuthResponse, Courier, DeliveryAddress, DishRatings, Menu, MenuItem, OpeningHours, Order, OrderStatus, Page, PaymentMethod, Photo, Quote,
-  Nutrition, PictureUpload, Restaurant, RestaurantAuditEntry, Route, Role, Tracking, UploadUrl, User,
+  Address, Analytics, AuditEntry, AuthResponse, Courier, DeliveryAddress, DispatchAlert, DispatchDetails, DishRatings, Menu, MenuItem, OpeningHours, Order, OrderStatus, Page, PaymentMethod, Photo, Quote,
+  Nutrition, Offer, PictureUpload, Restaurant, RestaurantAuditEntry, Route, Role, Tracking, UploadUrl, User,
 } from "./types";
 
 // ---- auth (order-service) ----
@@ -151,6 +151,15 @@ export const listCouriers = () => api<Courier[]>("/api/couriers");
 export const setCourierActive = (id: string, active: boolean) =>
   api<Courier>(`/api/couriers/${id}/active`, { method: "PATCH", json: { active } });
 export const claimOrder = (orderId: string) => api<unknown>(`/api/deliveries/${orderId}/claim`, { method: "POST" });
+export const giveBackOrder = (orderId: string, reason: string) =>
+  api<void>(`/api/deliveries/${orderId}/give-back`, { method: "POST", json: { reason: reason || null } });
+export const myOffers = () => api<Offer[]>("/api/deliveries/offers");
+export const acceptOffer = (offerId: string) => api<unknown>(`/api/deliveries/offers/${offerId}/accept`, { method: "POST" });
+export const declineOffer = (offerId: string) => api<void>(`/api/deliveries/offers/${offerId}/decline`, { method: "POST" });
+export const dispatchAlerts = () => api<DispatchAlert[]>("/api/admin/deliveries/alerts");
+export const dispatchDetails = (orderId: string) => api<DispatchDetails>(`/api/admin/deliveries/${orderId}`);
+export const reassignCourier = (orderId: string, courierId: string, reason: string) =>
+  api<unknown>(`/api/admin/deliveries/${orderId}/assign`, { method: "POST", json: { courierId, reason: reason || null } });
 export const tracking = (orderId: string) => api<Tracking>(`/api/deliveries/${orderId}/tracking`);
 export const photos = (orderId: string) => api<Photo[]>(`/api/deliveries/${orderId}/photos`);
 export const uploadUrl = (orderId: string, contentType: string) =>

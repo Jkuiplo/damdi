@@ -76,6 +76,12 @@ damdi:
     bucket-raw: ${S3_BUCKET_RAW:raw-uploads}
     upload-url-ttl: 5m
     download-url-ttl: 10m
+  dispatch:
+    trigger: ${DISPATCH_TRIGGER:PREPARING}           # PREPARING | READY: when offers to couriers start
+    offer-timeout: ${DISPATCH_OFFER_SECONDS:45}s     # time a courier has to accept an offer
+    tick: ${DISPATCH_TICK:5s}                        # how often expired offers are passed on
+    location-max-age: ${DISPATCH_LOCATION_MAX_AGE:2m}
+    job-enabled: ${DISPATCH_JOB_ENABLED:true}
   routing:
     provider: ${ROUTING_PROVIDER:osrm}        # osrm | 2gis
     osrm-url: ${OSRM_URL:https://router.project-osrm.org}

@@ -97,6 +97,10 @@ class OrderRoleMatrixTest {
 
             row("POST", "/internal/orders/" + ID + "/assign-courier",
                 "{\"courierId\":\"" + RoleMatrix.COURIER + "\"}",                         "U    F    F     F   F    F     A  F"),
+            row("POST", "/internal/orders/" + ID + "/unassign-courier", "{\"courierId\":\"" + ID + "\"}",
+                                                                                          "U    F    F     F   F    F     A  F"),
+            row("POST", "/internal/orders/" + ID + "/reassign-courier",
+                "{\"courierId\":\"" + ID + "\",\"adminUserId\":\"" + ID + "\"}",             "U    F    F     F   F    F     A  F"),
             row("POST", "/internal/orders/" + ID + "/status", "{\"to\":\"DELIVERED\"}",  "U    F    F     F   F    F     A  F"),
             row("GET", "/internal/orders/" + ID,                                          "U    F    F     F   F    F     A  F"));
     }

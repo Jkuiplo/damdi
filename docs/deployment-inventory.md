@@ -94,7 +94,7 @@ Files: `deploy/compose/gateway/default.conf.template`, `routes.inc.template`.
 |---|---|
 | `/api/restaurants`, `/api/admin/restaurant-audit` | restaurant-service |
 | `/api/auth`, `/api/orders`, `/api/analytics`, `/api/admin` | order-service |
-| `/api/couriers`, `/api/deliveries`, `/api/routes`, `/api/geocode` | courier-service |
+| `/api/couriers`, `/api/deliveries`, `/api/routes`, `/api/geocode`, `/api/admin/deliveries` | courier-service (the last one is more specific than `/api/admin`: longest prefix wins) |
 | `/raw-uploads/…`, `/catalog-images/…` | storage (local only; not needed when `S3_PUBLIC_ENDPOINT` is set) |
 | `/internal/…`, `/actuator/…` | **blocked (404)**: internal service-to-service and probes only |
 | `/health` | gateway's own health check |
@@ -112,8 +112,8 @@ Also done by the gateway, so the replacement must do it too (or keep nginx):
 | From → To | What for | Env var |
 |---|---|---|
 | order → restaurant | prices at order time, push token versions, push dish rating totals | `RESTAURANT_SERVICE_URL` |
-| order → courier | create/update courier profiles | `COURIER_SERVICE_URL` |
-| courier → order | assign courier, set status (picked up / delivered), read order | `ORDER_SERVICE_URL` |
+| order → courier | create/update courier profiles; after an order starts cooking / is ready / is cancelled (start or stop offers; best effort, after commit) | `COURIER_SERVICE_URL` |
+| courier → order | assign / unassign / reassign courier, set status (delivered), read order | `ORDER_SERVICE_URL` |
 | photo-verifier → courier | save the verification result | `COURIER_SERVICE_URL` |
 
 - These use `/internal/**` endpoints with a 1-minute JWT of role `SERVICE`, signed with the same
@@ -153,6 +153,7 @@ All config is env vars (12-factor); the same images run everywhere. Full list wi
 - `LOGIN_MAX_FAILURES`, `LOGIN_LOCK_MINUTES`.
 - `IMAGE_MAX_BYTES`, bucket names, `S3_REGION`, `S3_PUBLIC_ENDPOINT`.
 - Map and city: `MAP_*`, `CITY_NAME`, `ROUTING_PROVIDER`, `GEOCODING_PROVIDER`, `OSRM_URL`, `VERIFIER_PROVIDER`.
+- Courier offers (courier-service, phase 5; not secrets): `DISPATCH_TRIGGER` (`PREPARING`|`READY`), `DISPATCH_OFFER_SECONDS` (45), `DISPATCH_TICK` (5s), `DISPATCH_LOCATION_MAX_AGE` (2m), `DISPATCH_JOB_ENABLED` (true; leave on in every replica).
 - Service URLs: `*_SERVICE_URL`. Ports: `SERVER_PORT` (8080), `MANAGEMENT_PORT` (8081).
 
 ## 9. Health, logs, metrics
@@ -170,13 +171,13 @@ All config is env vars (12-factor); the same images run everywhere. Full list wi
 - **Orders** use optimistic locking: concurrent changes get a 409 instead of being lost.
 - **restaurant-service** keeps a small in-memory cache of presigned picture links per instance. It is harmless: each replica just signs its own links.
 - **Flyway** is safe when several replicas start at once.
-- **Phase 5** will add a scheduled job for courier offers. It is planned to be replica-safe, using `SELECT … FOR UPDATE SKIP LOCKED` in Postgres, with no extra service.
+- **courier-service** runs a scheduled job (every `DISPATCH_TICK`) that passes run-out courier offers on. Every replica runs it; Postgres row locks (`FOR UPDATE SKIP LOCKED`) share the work, so nothing is done twice. No extra service, no leader election, no sticky sessions. Clocks: offer deadlines are compared with the service clock, so keep NTP on (managed platforms do).
 - **The frontend** is static files plus `config.json`. It could move to static hosting with a CDN, but then `config.json` would have to be generated at deploy time.
 
 ## 11. What does not exist yet (to plan)
 
 **Infrastructure and delivery (none of it is built):**
-- CI/CD: images are built locally with `docker compose build`.
+- CI/CD: images are built locally with `docker compose build`. A future CI needs Docker for the tests too: courier-service tests start a PostgreSQL container (Testcontainers, test scope only, not in the image).
 - A container registry. Images are tagged `damdi/<service>:${IMAGE_TAG}`.
 - Infrastructure as code (Terraform), or Kubernetes manifests or Helm charts.
 - A domain name, a real TLS certificate, and DNS.
@@ -191,7 +192,6 @@ All config is env vars (12-factor); the same images run everywhere. Full list wi
 - Cloud database migrations run from the services at startup. Running them as a separate job is an alternative, not decided.
 - Where photo-verifier runs: as a Cloud Function, which needs a small adapter from the cloud event format to `handler.ts`, or as a container.
 - Remaining phases that will add requirements:
-  - Phase 5: courier auto-assignment (scheduled job, still Postgres only)
   - Phase 6: staff dashboard and alerts
   - Phase 7: partner requests
   - Phase 8: AI support chat with Gemini (an outbound API and a key)

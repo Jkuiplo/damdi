@@ -178,6 +178,33 @@ public class Order {
         updatedAt = now;
     }
 
+    /**
+     * The courier gives the order back before pickup (courier-service then offers it to others).
+     * Only the order's own courier, only before PICKED_UP. A repeated call is a no-op.
+     */
+    public void unassignCourier(UUID courier, Instant now) {
+        if (courierId == null) {
+            return; // idempotent retry
+        }
+        if (!courierId.equals(courier)) {
+            throw TransitionDeniedException.wrongState("This order is assigned to another courier");
+        }
+        if (status != OrderStatus.ACCEPTED && status != OrderStatus.PREPARING && status != OrderStatus.READY) {
+            throw TransitionDeniedException.wrongState("The order can only be given back before pickup");
+        }
+        courierId = null;
+        updatedAt = now;
+    }
+
+    /** Admin: hand any active order (also on the way) to another courier. */
+    public void reassignCourier(UUID courier, Instant now) {
+        if (status == OrderStatus.CREATED || status.isTerminal()) {
+            throw TransitionDeniedException.wrongState("Only an accepted, not yet finished order can get a courier");
+        }
+        courierId = courier;
+        updatedAt = now;
+    }
+
     private void changeStatus(OrderStatus to, Actor actor, String reason, boolean forced, Instant now) {
         history.add(new OrderStatusChange(status, to, actor, reason, forced, now));
         status = to;

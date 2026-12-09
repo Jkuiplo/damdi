@@ -17,6 +17,11 @@ public class TransitionDeniedException extends RuntimeException {
         return new TransitionDeniedException("Cannot change order from " + from + " to " + to, true);
     }
 
+    /** Wrong state, with a message that says more than the two statuses (409). */
+    public static TransitionDeniedException wrongState(String message) {
+        return new TransitionDeniedException(message, true);
+    }
+
     public static TransitionDeniedException notAllowed(String message) {
         return new TransitionDeniedException(message, false);
     }

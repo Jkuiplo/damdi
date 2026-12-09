@@ -150,6 +150,10 @@ services:
       OSRM_URL: ${OSRM_URL:-https://router.project-osrm.org}
       TWOGIS_API_KEY: ${TWOGIS_API_KEY:-}
       GEOCODING_PROVIDER: ${GEOCODING_PROVIDER:-nominatim}
+      DISPATCH_TRIGGER: ${DISPATCH_TRIGGER:-PREPARING}
+      DISPATCH_OFFER_SECONDS: ${DISPATCH_OFFER_SECONDS:-45}
+      DISPATCH_TICK: ${DISPATCH_TICK:-5s}
+      DISPATCH_LOCATION_MAX_AGE: ${DISPATCH_LOCATION_MAX_AGE:-2m}
     depends_on:
       postgres:
         condition: service_healthy

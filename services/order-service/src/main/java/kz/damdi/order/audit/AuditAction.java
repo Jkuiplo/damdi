@@ -14,5 +14,6 @@ public enum AuditAction {
     ACCOUNT_LOCKED,      // by the system, after too many wrong passwords
     // orders (the normal kitchen/courier steps are in order_status_history instead)
     ORDER_CANCELLED,
-    ORDER_FORCE_STATUS
+    ORDER_FORCE_STATUS,
+    ORDER_COURIER_REASSIGNED
 }

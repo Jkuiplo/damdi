@@ -10,6 +10,8 @@ import { km, minutes, money, shortId } from "../../lib/format";
 import { addressDetails } from "../../lib/address";
 import { DeliveryMap } from "../../map/DeliveryMap";
 import { useLiveDelivery } from "../../map/useLiveDelivery";
+import { GiveBack } from "./GiveBack";
+import { OfferCards } from "./OfferCard";
 import { PhotoUpload } from "./PhotoUpload";
 import { useLocationReporter, type ReporterState } from "./useLocationReporter";
 
@@ -45,6 +47,8 @@ export function CourierPage() {
           </Button>
         } />
       {toggle.error && <ErrorBox>{errorMessage(toggle.error)}</ErrorBox>}
+
+      <OfferCards online={online} />
 
       <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-muted">My deliveries</h2>
       <div className="mb-8 space-y-4">
@@ -134,6 +138,7 @@ function ActiveDelivery({ order }: { order: Order }) {
           </Button>
         )}
         {order.status === "PICKED_UP" && <PhotoUpload orderId={order.id} />}
+        {["ACCEPTED", "PREPARING", "READY"].includes(order.status) && <GiveBack orderId={order.id} />}
       </div>
     </Card>
   );
