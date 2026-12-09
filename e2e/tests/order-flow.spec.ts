@@ -17,10 +17,14 @@ test("customer orders, kitchen cooks, courier delivers", async ({ browser }) => 
   await customer.goto(`/restaurants/${TANDYR}`);
   await customer.getByRole("button", { name: /^Add / }).first().click();
   await customer.goto("/cart");
-  await customer.getByLabel("Street and building").fill(`E2E ${run}, Kenesary St 40`);
-  await customer.getByLabel("Note for the courier (optional)").fill(`e2e ${run}`);
   await customer.getByRole("button", { name: "Use my location" }).click();
-  await customer.getByRole("button", { name: "Place order" }).click();
+  await expect(customer.getByRole("button", { name: "Use my location" })).toBeEnabled();   // pin moved: type after it
+  await customer.getByLabel("Street").fill(`E2E ${run} Kenesary St`);
+  await customer.getByLabel("Building").fill("40");
+  await customer.getByLabel("Note for the courier (optional)").fill(`e2e ${run}`);
+  await expect(customer.getByLabel("Phone")).toHaveValue("+77010000002");   // from the profile
+  await customer.getByRole("button", { name: "Continue" }).click();
+  await customer.getByRole("button", { name: /^Confirm order · / }).click();
   await customer.waitForURL(/\/orders\/[0-9a-f-]{36}$/);
   const orderId = customer.url().split("/").pop()!;
   const card = (page: Page) => page.getByRole("article", { name: `Order #${shortId(orderId)}` });

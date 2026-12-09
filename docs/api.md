@@ -35,6 +35,18 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
   a picture was uploaded, so show it soon after fetching and re-fetch the menu rather than
   storing the URL. `null` = no picture: show a placeholder. Updating a dish without `imageUrl`
   keeps its picture.
+- **Placing an order (phase 4, all optional, so older clients keep working):**
+  - `address {street, building, apartment?, entrance?, floor?, intercom?}`: when given, the server
+    builds `dropoffAddress` from it ("street building") and `dropoffAddress` may be left out;
+    without it, `dropoffAddress` is required as before.
+  - `contactPhone`: missing = the phone from the customer's profile.
+  - `paymentMethod`: `CASH` (default) or `CARD`. Card is a demo: no card data, nothing charged.
+  - `expectedTotalMinor`: the total the customer confirmed (from `/quote`). If the server's total
+    differs (a price changed meanwhile), the answer is **409** and nothing is saved.
+- **Orders** also carry `address`, `contactPhone`, `paymentMethod` and `paymentStatus`
+  (`PAY_ON_DELIVERY`, `PAID`, `REFUNDED` (card, cancelled), `NOT_PAID` (cash, cancelled)).
+  `address` and `contactPhone` are null for restaurant staff/owners, for couriers who have not
+  taken the order (or after it is finished), and on old orders; `dropoffAddress` is always there.
 - **Menu items** also have `nutrition` (`{weightGrams, kcal, proteinG, fatG, carbsG}`, each
   nullable; the whole object null when nothing was given; on update missing = unchanged) and
   `rating` (`{count, average}`; `average` is null below 3 ratings: show "New").
@@ -72,7 +84,8 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 | GET `/api/auth/me` | any (also with a temporary password) | own profile; `mustChangePassword`, `lockedUntil` |
 | PATCH `/api/auth/me` `{fullName?, phone?}` | any | edit own name / phone (`""` removes the phone) |
 | POST `/api/auth/password` `{currentPassword?, newPassword}` | any (also with a temporary password) | new password → new `{token, user}`; other sessions end. `currentPassword` is not needed right after an admin reset |
-| POST `/api/orders` | customer | place order; prices from restaurant-service; 400 if the restaurant is closed or paused, or the drop-off is over `MAX_DELIVERY_KM` from it |
+| POST `/api/orders/quote` `{restaurantId, items, dropoffLat, dropoffLng}` | customer | `{itemsTotalMinor, deliveryFeeMinor, totalMinor, distanceKm}`: what the order would cost now, same checks as placing it; saves nothing |
+| POST `/api/orders` | customer | place order; prices from restaurant-service; 400 if the restaurant is closed or paused, or the drop-off is over `MAX_DELIVERY_KM` from it. Optional (phase 4): `address`, `contactPhone`, `paymentMethod`, `expectedTotalMinor` (see below) |
 | GET `/api/orders/my` | customer | own orders |
 | GET `/api/orders/my/to-rate` | customer | recently delivered orders with dishes still to rate, newest first |
 | GET `/api/orders/{id}/ratings` | customer (own) | the order's dishes with the customer's `stars` (null = not rated), `canRate`, `rateUntil` |

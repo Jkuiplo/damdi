@@ -36,6 +36,8 @@ class OrderRoleMatrixTest {
     private static final String RATE = "{\"ratings\":[{\"menuItemId\":\"" + ID + "\",\"stars\":5}]}";
     private static final String NEW_ORDER = "{\"restaurantId\":\"" + R + "\",\"items\":[{\"menuItemId\":\"" + ID
         + "\",\"quantity\":1}],\"dropoffAddress\":\"x\",\"dropoffLat\":51.1,\"dropoffLng\":71.4}";
+    private static final String QUOTE = "{\"restaurantId\":\"" + R + "\",\"items\":[{\"menuItemId\":\"" + ID
+        + "\",\"quantity\":1}],\"dropoffLat\":51.1,\"dropoffLng\":71.4}";
     private static final String NEW_USER = "{\"email\":\"n@damdi.kz\",\"password\":\"password1\","
         + "\"fullName\":\"N\",\"role\":\"CUSTOMER\"}";
 
@@ -66,6 +68,7 @@ class OrderRoleMatrixTest {
             row("POST", "/api/auth/password", "{\"newPassword\":\"new-password-1\"}", "U    A    A     A   A    A     F  A"),
 
             row("POST", "/api/orders", NEW_ORDER,                                         "U    A    F     F   F    F     F  F"),
+            row("POST", "/api/orders/quote", QUOTE,                                       "U    A    F     F   F    F     F  F"),
             row("GET", "/api/orders/my",                                                  "U    A    F     F   F    F     F  F"),
             // dish ratings: customers only, and RatingService answers 404 unless it is their order
             row("GET", "/api/orders/my/to-rate",                                          "U    A    F     F   F    F     F  F"),

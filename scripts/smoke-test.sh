@@ -193,4 +193,22 @@ expect 409 POST "/api/orders/$ORDER_ID/ratings" "$CUSTOMER" "{\"ratings\":[{\"me
   && ok "a rating is final (409 the second time)"
 expect 404 GET "/api/orders/$ORDER_ID/ratings" "$(login customer2@damdi.kz)" >/dev/null && ok "another customer cannot see it (404)"
 
+step "12. Checkout: quote, structured address, payment"
+CART="{\"restaurantId\":\"$RESTAURANT_ID\",\"items\":$ITEMS,\"dropoffLat\":51.1220,\"dropoffLng\":71.4400}"
+QUOTE=$(expect 200 POST /api/orders/quote "$CUSTOMER" "$CART")
+TOTAL=$(jq .totalMinor <<<"$QUOTE")
+NEW_ORDER="${CART%\}},\"address\":{\"street\":\"Mangilik El\",\"building\":\"20\",\"apartment\":\"7\",\"floor\":\"3\"},
+  \"contactPhone\":\"+77010000002\",\"paymentMethod\":\"CARD\""
+expect 409 POST /api/orders "$CUSTOMER" "$NEW_ORDER,\"expectedTotalMinor\":$((TOTAL + 1))}" >/dev/null \
+  && ok "a total other than the one shown is refused (409)"
+R=$(expect 201 POST /api/orders "$CUSTOMER" "$NEW_ORDER,\"expectedTotalMinor\":$TOTAL}")
+CARD_ORDER=$(jq -r .id <<<"$R")
+check "the order has the quoted total ($TOTAL tiyn)" ".totalMinor == $TOTAL" "$R"
+check "one-line address built from the structured one; card paid (demo)" \
+  '.dropoffAddress == "Mangilik El 20" and .address.apartment == "7" and .paymentStatus == "PAID"' "$R"
+check "staff see no phone or apartment" '.contactPhone == null and .address == null' "$(expect 200 GET "/api/orders/$CARD_ORDER" "$STAFF")"
+check "an order in the old shape is a cash order" '.paymentMethod == "CASH" and .address == null' "$ORDER"
+R=$(expect 200 POST "/api/orders/$CARD_ORDER/transitions" "$CUSTOMER" '{"to":"CANCELLED","reason":"smoke test"}')
+check "cancelled card order is refunded (demo)" '.paymentStatus == "REFUNDED"' "$R"
+
 printf '\n\033[32mAll %d checks passed.\033[0m Logs: grep %s across services.\n' "$pass" "$RUN_ID"

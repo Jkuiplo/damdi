@@ -92,4 +92,26 @@ class OrderAccessTest {
                 .isEqualTo(expected[i].equals("Y"));
         }
     }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+        # viewer         | NEW | OPEN | READY | TAKEN | ONWAY | DONE
+        customerA        | Y   | Y    | Y     | Y     | Y     | Y
+        customerB        | N   | N    | N     | N     | N     | N
+        staffA           | N   | N    | N     | N     | N     | N
+        ownerA           | N   | N    | N     | N     | N     | N
+        courierA         | N   | N    | N     | Y     | Y     | N
+        courierB         | N   | N    | N     | N     | N     | N
+        courierNoProfile | N   | N    | N     | N     | N     | N
+        admin            | Y   | Y    | Y     | Y     | Y     | Y
+        """)
+    void whoMaySeeThePhoneAndApartment(String who, String created, String open, String ready, String taken,
+                                       String onWay, String done) {
+        String[] states = {"NEW", "OPEN", "READY", "TAKEN", "ONWAY", "DONE"};
+        String[] expected = {created, open, ready, taken, onWay, done};
+        for (int i = 0; i < states.length; i++) {
+            assertThat(OrderAccess.canSeeContact(viewer(who), order(states[i]))).as("%s: %s", who, states[i])
+                .isEqualTo(expected[i].equals("Y"));
+        }
+    }
 }

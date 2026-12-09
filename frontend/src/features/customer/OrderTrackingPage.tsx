@@ -12,6 +12,7 @@ import { POLL } from "../../config";
 import { km, minutes, money, shortId, shortTime } from "../../lib/format";
 import { DeliveryMap } from "../../map/DeliveryMap";
 import { useLiveDelivery } from "../../map/useLiveDelivery";
+import { addressDetails, paymentText } from "../../lib/address";
 
 export function OrderTrackingPage() {
   const { id = "" } = useParams();
@@ -112,7 +113,9 @@ function Tracking({ order }: { order: Order }) {
           </Card>
           <Card className="p-5">
             <h2 className="mb-1 font-bold">{order.restaurantName}</h2>
-            <p className="mb-3 text-sm text-ink-muted">To: {order.dropoffAddress}</p>
+            <p className="text-sm text-ink-muted">To: {order.dropoffAddress}</p>
+            {addressDetails(order.address) && <p className="text-sm text-ink-muted">{addressDetails(order.address)}</p>}
+            <p className="mb-3 text-sm text-ink-muted">{paymentText(order.paymentMethod, order.paymentStatus)}</p>
             <ul className="space-y-1 text-sm">
               {order.items.map((i) => (
                 <li key={i.menuItemId} className="flex justify-between">

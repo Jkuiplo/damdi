@@ -232,6 +232,27 @@ moved into its own service later without touching the other two. They only ever 
   restaurant-service's seed holds the same totals. The smoke test checks that a new rating
   raises the menu's count by exactly one.
 
+## Checkout (phase 4)
+- **Address:** street and building (required) plus apartment, entrance, floor, intercom
+  (optional) are columns on `orders` (V4). `dropoff_address` stays the one line everyone reads
+  (courier app, kitchen, admin); with a structured address the server builds it as "street
+  building", so old clients and screens keep working. The map pin still gives the coordinates;
+  reverse geocoding fills street and building, and the last order's address is offered first.
+- **Phone:** sent at checkout, else the profile phone. Apartment details and the phone are
+  shown only to the customer, admins and the order's own courier while the delivery is active
+  (`OrderAccess.canSeeContact`): not to the kitchen, not to couriers browsing open orders.
+  They are never logged.
+- **Payment:** `CASH` or `CARD` (demo: no card fields at all, nothing stored or charged). There is
+  no payment-status column: `Order.paymentStatus()` derives it from method and order status
+  (cash → pay on delivery → paid when delivered; card → paid → refunded when cancelled), so it
+  cannot disagree with the order. The courier screen says "Collect N ₸ cash" or "Paid by card".
+- **Fee and total before confirming:** `POST /api/orders/quote` prices the cart with the same
+  code as placing the order (`OrderService.price`: server prices, flat `DELIVERY_FEE_MINOR`,
+  open/paused and distance checks). The checkout shows it, then a confirm sheet with the total
+  on the button; the order is sent with `expectedTotalMinor`. If a price changed in between, the
+  server answers 409 and the app shows the new total to confirm again, so nobody pays a total
+  they did not see.
+
 ## Order life cycle
 
 ```
@@ -475,6 +496,7 @@ restaurant-service data. The client never sends prices.
 | Main flow in browsers | `e2e/tests/order-flow.spec.ts` | customer orders → kitchen cooks → courier delivers with a photo → customer sees *Delivered* |
 | Accounts in browsers | `e2e/tests/accounts.spec.ts` | admin reset → *Set a new password*; block ends a live session; 5 wrong passwords lock; Account page |
 | Restaurants | `e2e/tests/restaurants.spec.ts` | a placed order keeps its price; owner edits menu, staff stop list, customer sees both; pause and hours refuse orders; other owner 403; blocked owner 401 in restaurant-service |
+| Checkout | `e2e/tests/checkout.spec.ts` | address fields, card, confirm sheet, refund on cancel; price changed between quote and confirm → 409 → new total; phone only for the courier who took the order, cash to collect; old request shape |
 | Dishes | `e2e/tests/dishes.spec.ts` | bottom sheet (Add, Back, Escape, link); owner's nutrition shown; asked after delivery, stars, final, "New" until 3; other customer 404, not delivered 400 |
 | Pictures | `e2e/tests/pictures.spec.ts` | owner uploads in the browser, customer sees it; unsigned link 403; non-images and oversized files refused; other owner / staff 403; broken link → placeholder |
 | Smoke | `scripts/smoke-test.sh` | the whole API flow with curl, in ~5 s |

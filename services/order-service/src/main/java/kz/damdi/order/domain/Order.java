@@ -2,6 +2,7 @@ package kz.damdi.order.domain;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -49,6 +50,14 @@ public class Order {
     @Column(name = "dropoff_lng")
     private double dropoffLng;
     private String comment;
+    /** Null for orders placed before phase 4 (or by clients that send only the one-line address). */
+    @Embedded
+    private DeliveryAddress address;
+    @Column(name = "contact_phone")
+    private String contactPhone;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_method")
+    private PaymentMethod paymentMethod = PaymentMethod.CASH;
     @Column(name = "courier_id")
     private UUID courierId;
     @Enumerated(EnumType.STRING)
@@ -89,8 +98,18 @@ public class Order {
     public record Dropoff(String address, double lat, double lng, String comment) {
     }
 
+    /** Checkout details: structured address and phone (both optional) and how the customer pays. */
+    public record Checkout(DeliveryAddress address, String contactPhone, PaymentMethod paymentMethod) {
+        public static final Checkout CASH_ONLY = new Checkout(null, null, PaymentMethod.CASH);
+    }
+
     public static Order create(UUID customerId, Pickup pickup, Dropoff dropoff, List<OrderItem> items,
                                long deliveryFeeMinor, Actor actor, Instant now) {
+        return create(customerId, pickup, dropoff, Checkout.CASH_ONLY, items, deliveryFeeMinor, actor, now);
+    }
+
+    public static Order create(UUID customerId, Pickup pickup, Dropoff dropoff, Checkout checkout,
+                               List<OrderItem> items, long deliveryFeeMinor, Actor actor, Instant now) {
         if (items.isEmpty()) {
             throw new IllegalArgumentException("An order needs at least one item");
         }
@@ -107,6 +126,9 @@ public class Order {
         o.dropoffLat = dropoff.lat();
         o.dropoffLng = dropoff.lng();
         o.comment = dropoff.comment();
+        o.address = checkout.address();
+        o.contactPhone = checkout.contactPhone();
+        o.paymentMethod = checkout.paymentMethod();
         o.items.addAll(items);
         o.itemsTotalMinor = items.stream().mapToLong(OrderItem::lineTotalMinor).sum();
         o.deliveryFeeMinor = deliveryFeeMinor;
@@ -162,6 +184,18 @@ public class Order {
         updatedAt = now;
     }
 
+    /** Derived, never stored: see {@link PaymentStatus}. */
+    public PaymentStatus paymentStatus() {
+        if (paymentMethod == PaymentMethod.CARD) {
+            return status == OrderStatus.CANCELLED ? PaymentStatus.REFUNDED : PaymentStatus.PAID;
+        }
+        return switch (status) {
+            case DELIVERED -> PaymentStatus.PAID;
+            case CANCELLED -> PaymentStatus.NOT_PAID;
+            default -> PaymentStatus.PAY_ON_DELIVERY;
+        };
+    }
+
     /** When the order was delivered (the last change to DELIVERED, normal or forced by an admin). */
     public Optional<Instant> deliveredAt() {
         return history.stream()
@@ -181,6 +215,9 @@ public class Order {
     public double getDropoffLat() { return dropoffLat; }
     public double getDropoffLng() { return dropoffLng; }
     public String getComment() { return comment; }
+    public DeliveryAddress getAddress() { return address; }
+    public String getContactPhone() { return contactPhone; }
+    public PaymentMethod getPaymentMethod() { return paymentMethod; }
     public UUID getCourierId() { return courierId; }
     public OrderStatus getStatus() { return status; }
     public long getItemsTotalMinor() { return itemsTotalMinor; }

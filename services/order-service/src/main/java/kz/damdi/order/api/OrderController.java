@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.UUID;
 import kz.damdi.order.api.dto.CreateOrderRequest;
 import kz.damdi.order.api.dto.OrderDto;
+import kz.damdi.order.api.dto.QuoteDto;
+import kz.damdi.order.api.dto.QuoteRequest;
 import kz.damdi.order.api.dto.TransitionRequest;
 import kz.damdi.order.config.CurrentUser;
 import kz.damdi.order.service.OrderService;
@@ -37,9 +39,19 @@ public class OrderController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('CUSTOMER')")
-    @Operation(summary = "Place an order (prices are taken from restaurant-service, not from the request)")
+    @Operation(summary = "Place an order (prices are taken from restaurant-service, not from the request)",
+        description = "Optional: address {street, building, apartment, entrance, floor, intercom} (then dropoffAddress "
+            + "is built from it), contactPhone (default: profile phone), paymentMethod CASH|CARD (default CASH, card is a "
+            + "demo), expectedTotalMinor (409 if the server's total differs).")
     public OrderDto create(@Valid @RequestBody CreateOrderRequest req, @AuthenticationPrincipal Jwt jwt) {
         return orderService.create(CurrentUser.from(jwt), req);
+    }
+
+    @PostMapping("/quote")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @Operation(summary = "Price a cart before ordering: items total, delivery fee and total, as an order would get")
+    public QuoteDto quote(@Valid @RequestBody QuoteRequest req) {
+        return orderService.quote(req);
     }
 
     @GetMapping("/my")

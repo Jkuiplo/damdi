@@ -11,6 +11,7 @@ import { POLL } from "../../config";
 import { dateTime, money, shortId } from "../../lib/format";
 import { DeliveryMap } from "../../map/DeliveryMap";
 import { useLiveDelivery } from "../../map/useLiveDelivery";
+import { addressDetails, paymentText } from "../../lib/address";
 
 const ALL: OrderStatus[] = ["CREATED", "ACCEPTED", "PREPARING", "READY", "PICKED_UP", "DELIVERED", "CANCELLED"];
 
@@ -107,7 +108,10 @@ function OrderDetails({ order }: { order: Order }) {
       <Card className="space-y-1 p-4 text-sm">
         <div className="flex items-center justify-between"><StatusBadge status={order.status} /><span className="font-bold">{money(order.totalMinor)}</span></div>
         <p><span className="text-ink-muted">From:</span> {order.restaurantName}, {order.restaurantAddress}</p>
-        <p><span className="text-ink-muted">To:</span> {order.dropoffAddress}</p>
+        <p><span className="text-ink-muted">To:</span> {order.dropoffAddress}
+          {addressDetails(order.address) && `, ${addressDetails(order.address)}`}</p>
+        {order.contactPhone && <p><span className="text-ink-muted">Phone:</span> {order.contactPhone}</p>}
+        <p><span className="text-ink-muted">Payment:</span> {paymentText(order.paymentMethod, order.paymentStatus)}</p>
         <p><span className="text-ink-muted">Items:</span> {order.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")}</p>
         <p><span className="text-ink-muted">Courier:</span> {order.courierId ? (live.courierName ?? shortId(order.courierId)) : "not assigned"}</p>
       </Card>
