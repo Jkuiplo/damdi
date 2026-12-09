@@ -18,6 +18,7 @@ import kz.damdi.restaurant.api.dto.RestaurantDto;
 import kz.damdi.restaurant.api.dto.RestaurantRequest;
 import kz.damdi.restaurant.config.CurrentUser;
 import kz.damdi.restaurant.domain.Restaurant;
+import kz.damdi.restaurant.service.ImageUrls;
 import kz.damdi.restaurant.service.MenuService;
 import kz.damdi.restaurant.service.OpenStatus;
 import kz.damdi.restaurant.service.RestaurantService;
@@ -44,11 +45,14 @@ public class RestaurantController {
     private final RestaurantService restaurantService;
     private final MenuService menuService;
     private final OpenStatus openStatus;
+    private final ImageUrls imageUrls;
 
-    public RestaurantController(RestaurantService restaurantService, MenuService menuService, OpenStatus openStatus) {
+    public RestaurantController(RestaurantService restaurantService, MenuService menuService, OpenStatus openStatus,
+                                ImageUrls imageUrls) {
         this.restaurantService = restaurantService;
         this.menuService = menuService;
         this.openStatus = openStatus;
+        this.imageUrls = imageUrls;
     }
 
     @GetMapping
@@ -74,7 +78,7 @@ public class RestaurantController {
         Restaurant restaurant = restaurantService.getVisible(id, userOrNull(jwt));
         MenuService.Menu menu = menuService.getMenu(id);
         Map<UUID, List<MenuItemDto>> itemsByCategory = menu.items().stream()
-            .map(MenuItemDto::from)
+            .map(i -> MenuItemDto.from(i, imageUrls.url(i.getImageKey(), i.getImageUrl())))
             .collect(Collectors.groupingBy(MenuItemDto::categoryId));
         List<CategoryDto> categories = menu.categories().stream()
             .map(c -> CategoryDto.from(c, itemsByCategory.getOrDefault(c.getId(), List.of())))
@@ -126,7 +130,7 @@ public class RestaurantController {
     }
 
     private RestaurantDto dto(Restaurant r) {
-        return RestaurantDto.from(r, openStatus.of(r));
+        return RestaurantDto.from(r, openStatus.of(r), imageUrls.url(r.getImageKey(), r.getImageUrl()));
     }
 
     private static CurrentUser userOrNull(Jwt jwt) {

@@ -9,6 +9,8 @@ import { errorMessage } from "../../api/client";
 import type { Menu, MenuItem } from "../../api/types";
 import { Button, Card, Dialog, EmptyState, ErrorBox, Field, Input, Select, Spinner } from "../../components/ui";
 import { money } from "../../lib/format";
+import { Picture } from "../../components/Picture";
+import { ImagePicker } from "./ImagePicker";
 import { useToggleSoldOut } from "./useToggleSoldOut";
 
 type Category = Menu["categories"][number];
@@ -72,6 +74,7 @@ export function MenuEditor({ restaurantId }: { restaurantId: string }) {
           <ul className="divide-y divide-line">
             {c.items.map((item) => (
               <li key={item.id} aria-label={item.name} className="flex flex-wrap items-center gap-3 py-2">
+                <Picture src={item.imageUrl} text={item.name} className="size-12 shrink-0 rounded-lg text-sm" />
                 <div className="min-w-0 flex-1">
                   <p className={`font-semibold ${item.available ? "" : "text-ink-muted line-through"}`}>{item.name}</p>
                   {item.description && <p className="truncate text-sm text-ink-muted">{item.description}</p>}
@@ -97,6 +100,9 @@ export function MenuEditor({ restaurantId }: { restaurantId: string }) {
       )}
       {editing?.kind === "item" && (
         <ItemDialog restaurantId={restaurantId} item={editing.item} categoryId={editing.categoryId} categories={categories}
+          // the picture is saved on its own, so the dialog shows the item as it is now in the menu
+          currentImageUrl={editing.item && menu.data?.categories.flatMap((c) => c.items)
+            .find((i) => i.id === editing.item?.id)?.imageUrl}
           onClose={() => setEditing(null)} onSaved={refresh} />
       )}
       {editing?.kind === "delete-item" && (
@@ -138,8 +144,9 @@ function CategoryDialog({ restaurantId, category, nextPosition, onClose, onSaved
   );
 }
 
-function ItemDialog({ restaurantId, item, categoryId, categories, onClose, onSaved }: {
-  restaurantId: string; item?: MenuItem; categoryId: string; categories: Category[]; onClose: () => void; onSaved: () => void;
+function ItemDialog({ restaurantId, item, categoryId, categories, currentImageUrl, onClose, onSaved }: {
+  restaurantId: string; item?: MenuItem; categoryId: string; categories: Category[]; currentImageUrl?: string | null;
+  onClose: () => void; onSaved: () => void;
 }) {
   const [form, setForm] = useState({
     name: item?.name ?? "",
@@ -152,7 +159,7 @@ function ItemDialog({ restaurantId, item, categoryId, categories, onClose, onSav
     mutationFn: () => {
       const body: ItemBody = {
         categoryId: form.categoryId, name: form.name.trim(), description: form.description.trim() || null,
-        priceMinor: Math.round(Number(form.price) * 100), imageUrl: item?.imageUrl ?? null, available: form.available,
+        priceMinor: Math.round(Number(form.price) * 100), available: form.available,
       };
       return item ? updateItem(restaurantId, item.id, body) : createItem(restaurantId, body);
     },
@@ -175,6 +182,15 @@ function ItemDialog({ restaurantId, item, categoryId, categories, onClose, onSav
             {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
         </Field>
+        <div>
+          <p className="mb-1.5 text-sm font-medium">Picture</p>
+          {item ? (
+            <ImagePicker restaurantId={restaurantId} target="MENU_ITEM" targetId={item.id} name={item.name}
+              imageUrl={currentImageUrl ?? null} onChanged={onSaved} />
+          ) : (
+            <p className="text-sm text-ink-muted">Save the dish first, then add a picture.</p>
+          )}
+        </div>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={!form.available} onChange={(e) => setForm({ ...form, available: !e.target.checked })} />
           Sold out

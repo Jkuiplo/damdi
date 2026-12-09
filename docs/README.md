@@ -36,7 +36,8 @@ profile is `dev`. Delete everything including volumes: `docker compose down -v`.
 Every role except admin exists twice (A and B), so tenant isolation can be tried by hand.
 Everyone can edit their name, phone and password under *Account* (their name, top right).
 The login page has one-click buttons for the first account of each role. The seed also contains 5 Astana restaurants
-with menus, phones and opening hours (Green Bowl is **paused**, Sakura Roll is closed on Mondays,
+with menus, CC0 demo pictures (`deploy/compose/seed-images/CREDITS.md`; some dishes keep the
+letter placeholder on purpose), phones and opening hours (Green Bowl is **paused**, Sakura Roll is closed on Mondays,
 Burger Lab is open until 03:00; Tandyr & Co and Plov Republic are always open, because the
 automated tests order there at any hour) and ~30 days of past orders, so the charts are not empty. Seed data is loaded
 **only with the `dev` profile** (`SPRING_PROFILES_ACTIVE=dev`).
@@ -60,7 +61,8 @@ automated tests order there at any hour) and ~30 days of past orders, so the cha
    → audit trail and *Override status* (reason required). Users / couriers / restaurants management.
 6. **Owner**: revenue, orders, average order, top items, 7/30/90 days; every chart has a table view.
    *Restaurant*: pause orders (the customer's page says so at once), details, opening hours.
-   *Menu*: change a price; an order placed before keeps its old price.
+   *Menu*: change a price; an order placed before keeps its old price. *Edit* a dish → *Add
+   picture*: the customer's menu shows it at once. *Restaurant* → *Picture* for the card.
 7. **Staff**: *Stop list* → mark a dish sold out; the customer cannot add it any more.
 
 Simulator options: `--order <id>` (only that order), `--no-claim`, `--no-pickup`, `--no-photo`
@@ -103,11 +105,11 @@ local HTTPS listener: `BASE_URL=https://localhost:8443` (curl must accept the ce
 | Suite | Tests | What |
 |---|---|---|
 | order-service | 181 | role matrix (every endpoint × every caller, incl. temporary-password tokens), who may see an order, status graph, cancel at every status × every caller, login lock, password change/reset, block, token version, audit entries |
-| restaurant-service | 50 | role matrix, owner/staff only for their own restaurant, opening hours (past midnight, closed days, time zone), partial update, audit entries (price old → new), token version |
+| restaurant-service | 68 | role matrix, owner/staff only for their own restaurant, opening hours (past midnight, closed days, time zone), partial update, audit entries (price old → new), token version, pictures (key checks, real file type, size, delete after commit, link reuse) |
 | courier-service | 51 | role matrix (the mobile app's endpoints), who may watch a delivery, claim/photo rules, profile sync from order-service |
-| photo-verifier, frontend | 5, 6 | mock verifier, helpers |
-| `scripts/smoke-test.sh` | 41 checks | the whole flow through the gateway with curl, plus blocked login, the audit logs, pausing a restaurant |
-| `e2e/` (Playwright) | 19 | A-vs-B isolation through the gateway; the main flow in three browsers; accounts: reset → set a new password, block, lockout, Account page; restaurants: price change vs. placed order, stop list, pause, hours, other owner, blocked owner |
+| photo-verifier, frontend | 5, 14 | mock verifier, helpers (opening hours, picture downscaling) |
+| `scripts/smoke-test.sh` | 49 checks | the whole flow through the gateway with curl, plus blocked login, the audit logs, pausing a restaurant, picture upload and the private bucket |
+| `e2e/` (Playwright) | 24 | A-vs-B isolation through the gateway; the main flow in three browsers; accounts: reset → set a new password, block, lockout, Account page; restaurants: price change vs. placed order, stop list, pause, hours, other owner, blocked owner; pictures: upload in the browser, signed links only, fake/oversized files, fallback |
 
 Single suites: `cd services/order-service && ./mvnw test`, `cd frontend && npm test`, and so on.
 
@@ -120,7 +122,7 @@ npx playwright show-report                # after a failure: screenshots and a t
 ```
 `BASE_URL` points it elsewhere (default `http://localhost:8080`). The tests leave the demo data
 usable (the API test cancels its order; the accounts and restaurants tests work on throwaway
-`e2e-*@test.damdi.kz` users and an "E2E Kitchen" restaurant, blocked / deactivated at the end); `./scripts/reset-demo.sh` cleans up completely.
+`e2e-*@test.damdi.kz` users and "E2E Kitchen" / "E2E Pictures" restaurants, blocked / deactivated at the end); `./scripts/reset-demo.sh` cleans up completely.
 
 ## Useful local URLs
 | URL | What |
@@ -151,7 +153,9 @@ The ones you are most likely to change:
 | `MAX_DELIVERY_KM` | `15` | max straight-line km restaurant → drop-off (server + cart) |
 | `CITY_NAME`, `MAP_CENTER_LNG/LAT` | Astana | city shown in the UI, where maps open |
 | `GEOCODING_PROVIDER` | `nominatim` | address lookup for "use my location": `nominatim` or `2gis` |
-| `S3_PUBLIC_ENDPOINT` | empty | empty = photo URLs via the gateway; in the cloud the storage URL |
+| `S3_PUBLIC_ENDPOINT` | empty | empty = photo and picture URLs via the gateway; in the cloud the storage URL |
+| `S3_BUCKET_IMAGES` | `catalog-images` | private bucket for restaurant and dish pictures (restaurant-service) |
+| `IMAGE_MAX_BYTES` | `5242880` | largest picture an owner may upload (5 MB; also the gateway's limit for that bucket) |
 | `LOGIN_MAX_FAILURES`, `LOGIN_LOCK_MINUTES` | `5`, `15` | wrong passwords in a row before an account is locked, and for how long |
 | `PLATFORM_TIMEZONE` | `Asia/Almaty` | the city's zone for opening hours (restaurant-service, and the app shows times in it) |
 | `ANALYTICS_TIMEZONE` | `Asia/Almaty` | which "day" a chart bar means (the IANA zone for all of Kazakhstan, Astana included) |

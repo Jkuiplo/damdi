@@ -29,6 +29,9 @@ public class Restaurant {
     private double lng;
     @Column(name = "image_url")
     private String imageUrl;
+    /** Key of the uploaded picture in the image bucket; wins over imageUrl when set. */
+    @Column(name = "image_key")
+    private String imageKey;
     @Column(name = "avg_prep_minutes")
     private int avgPrepMinutes;
     private boolean active;
@@ -73,6 +76,7 @@ public class Restaurant {
     public double getLat() { return lat; }
     public double getLng() { return lng; }
     public String getImageUrl() { return imageUrl; }
+    public String getImageKey() { return imageKey; }
     public int getAvgPrepMinutes() { return avgPrepMinutes; }
     public boolean isActive() { return active; }
     public Instant getCreatedAt() { return createdAt; }
@@ -98,6 +102,7 @@ public class Restaurant {
     public void setLat(double lat) { this.lat = lat; }
     public void setLng(double lng) { this.lng = lng; }
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
+    public void setImageKey(String imageKey) { this.imageKey = imageKey; }
     public void setAvgPrepMinutes(int avgPrepMinutes) { this.avgPrepMinutes = avgPrepMinutes; }
     public void setActive(boolean active) { this.active = active; }
     public void setPhone(String phone) { this.phone = phone; }

@@ -178,7 +178,7 @@ public class MenuService {
         if (req.priceMinor() != item.getPriceMinor()) {
             changed.add("price");
         }
-        if (!Objects.equals(req.imageUrl(), item.getImageUrl())) {
+        if (req.imageUrl() != null && !Objects.equals(blankToNull(req.imageUrl()), item.getImageUrl())) {
             changed.add("image");
         }
         if (req.available() != null && req.available() != item.isAvailable()) {
@@ -192,10 +192,18 @@ public class MenuService {
         item.setName(req.name().trim());
         item.setDescription(req.description());
         item.setPriceMinor(req.priceMinor());
-        item.setImageUrl(req.imageUrl());
+        // Missing = unchanged: the app shows a presigned link in imageUrl and must not store it back.
+        // Uploaded pictures go through ImageService; "" clears an old external link.
+        if (req.imageUrl() != null) {
+            item.setImageUrl(blankToNull(req.imageUrl()));
+        }
         if (req.available() != null) {
             item.setAvailable(req.available());
         }
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     private static void requireManage(CurrentUser user, UUID restaurantId) {

@@ -160,6 +160,16 @@ export interface Photo {
   downloadUrl: string | null;
 }
 
+/** A presigned link for one restaurant/dish picture; confirm with the key afterwards. */
+export interface PictureUpload {
+  uploadUrl: string;
+  method: string;
+  headers: Record<string, string>;
+  key: string;
+  expiresAt: string;
+  maxBytes: number;
+}
+
 export interface UploadUrl {
   photoId: string;
   method: string;
@@ -197,7 +207,8 @@ export type RestaurantAuditAction =
   | "RESTAURANT_CREATED" | "RESTAURANT_UPDATED" | "RESTAURANT_ACTIVATED" | "RESTAURANT_DEACTIVATED"
   | "RESTAURANT_PAUSED" | "RESTAURANT_RESUMED" | "OPENING_HOURS_CHANGED"
   | "CATEGORY_CREATED" | "CATEGORY_UPDATED" | "CATEGORY_DELETED"
-  | "ITEM_CREATED" | "ITEM_UPDATED" | "ITEM_DELETED" | "ITEM_SOLD_OUT" | "ITEM_BACK_IN_STOCK";
+  | "ITEM_CREATED" | "ITEM_UPDATED" | "ITEM_DELETED" | "ITEM_SOLD_OUT" | "ITEM_BACK_IN_STOCK"
+  | "IMAGE_CHANGED" | "IMAGE_REMOVED";
 
 export interface RestaurantAuditEntry {
   id: string;

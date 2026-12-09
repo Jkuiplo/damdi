@@ -63,3 +63,16 @@ damdi:
   # The city's time zone: opening hours and "today" in the audit filter are local times.
   # Asia/Almaty is the IANA zone for all of Kazakhstan, Astana included.
   timezone: ${PLATFORM_TIMEZONE:Asia/Almaty}
+  storage:
+    # Restaurant and dish pictures: any S3-compatible API (MinIO locally, Yandex Object Storage
+    # in the cloud). A private bucket of its own, so the delivery-photo webhook never sees them.
+    endpoint: ${S3_ENDPOINT:http://localhost:9000}   # used by this service (inside the network)
+    public-endpoint: ${S3_PUBLIC_ENDPOINT:}         # empty = relative URLs through the gateway
+    region: ${S3_REGION:us-east-1}
+    access-key: ${S3_ACCESS_KEY:}
+    secret-key: ${S3_SECRET_KEY:}
+    path-style: ${S3_PATH_STYLE:true}               # MinIO needs path-style URLs
+    bucket: ${S3_BUCKET_IMAGES:catalog-images}
+    upload-url-ttl: 5m
+    download-url-ttl: 1h                            # links are reused for half of this (ImageUrls)
+    max-image-bytes: ${IMAGE_MAX_BYTES:5242880}     # 5 MB

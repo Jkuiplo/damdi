@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Clock, MapPin, Minus, Phone, Plus } from "lucide-react";
 import { getMenu } from "../../api/endpoints";
 import { useCart } from "../../cart/CartContext";
-import { Button, Card, ErrorBox, Monogram, Spinner } from "../../components/ui";
+import { Picture } from "../../components/Picture";
+import { Button, Card, ErrorBox, Spinner } from "../../components/ui";
 import { money } from "../../lib/format";
 import { hoursSummary, openLabel, weekRows } from "../../lib/openingHours";
 
@@ -27,7 +28,7 @@ export function MenuPage() {
         <ArrowLeft className="size-4" /> All restaurants
       </Link>
       <Card className="mb-6 overflow-hidden">
-        <Monogram text={restaurant.name} className="h-28 text-4xl sm:h-36" />
+        <Picture src={restaurant.imageUrl} text={restaurant.name} className="h-28 w-full text-4xl sm:h-44" />
         <div className="p-5">
           <h1 className="text-2xl font-bold">{restaurant.name}</h1>
           <p className="mt-1 text-sm text-ink-muted">{restaurant.description}</p>
@@ -75,7 +76,7 @@ export function MenuPage() {
                   <p className="mt-2 font-bold">{money(item.priceMinor)}</p>
                 </div>
                 <div className="flex flex-col items-end justify-between gap-2">
-                  <Monogram text={item.name} className="size-16 rounded-xl text-lg" />
+                  <Picture src={item.imageUrl} text={item.name} className="size-20 rounded-xl text-lg" />
                   {!item.available ? (
                     <span className="text-xs font-semibold text-ink-muted">Sold out</span>
                   ) : closed ? (

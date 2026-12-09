@@ -16,5 +16,7 @@ public enum AuditAction {
     ITEM_UPDATED,              // details.fields; details.priceFrom/priceTo when the price changed
     ITEM_DELETED,
     ITEM_SOLD_OUT,             // stop list
-    ITEM_BACK_IN_STOCK
+    ITEM_BACK_IN_STOCK,
+    IMAGE_CHANGED,             // target RESTAURANT or MENU_ITEM; details.name
+    IMAGE_REMOVED
 }

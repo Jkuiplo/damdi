@@ -31,6 +31,11 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 - 403 vs 404: see [architecture.md](architecture.md#errors). Short version: 404 for a single
   order/delivery that is not yours, 403 for an endpoint or restaurant you may not use.
 
+- **`imageUrl`** (restaurants, menu items) is a short-lived presigned link (valid ≥ 30 min) when
+  a picture was uploaded, so show it soon after fetching and re-fetch the menu rather than
+  storing the URL. `null` = no picture: show a placeholder. Updating a dish without `imageUrl`
+  keeps its picture.
+
 ## Endpoints
 
 ### restaurant-service
@@ -49,6 +54,10 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 | PATCH `/api/restaurants/{rid}/items/{itemId}/availability` | admin, owner, staff (own) | sold out / back |
 | POST `/internal/menu-items/lookup` | SERVICE | current names and prices for an order, plus `openNow`, `opensAt` |
 | PUT `/internal/users/{userId}/token-version` `{version}` | SERVICE | order-service: tokens of this user below `version` are revoked here |
+| POST `/api/restaurants/{rid}/images/upload-url` `{target: RESTAURANT\|MENU_ITEM, targetId, contentType, sizeBytes}` | admin, owner (own) | 5-minute presigned PUT for one JPEG/PNG/WebP up to `maxBytes` (5 MB); send `headers` and exactly `sizeBytes` |
+| PUT `/api/restaurants/{rid}/image` `{key}` | admin, owner (own) | use the uploaded picture for the restaurant; 400 if the key was not issued for it, the file is missing, too large or not really an image |
+| DELETE `/api/restaurants/{rid}/image` | admin, owner (own) | remove it (the app shows the first letter) |
+| PUT, DELETE `/api/restaurants/{rid}/items/{itemId}/image` | admin, owner (own) | the same for a dish |
 | GET `/api/admin/restaurant-audit?actorId=&action=&targetType=&targetId=&restaurantId=&from=&to=&page=&size=` | admin | restaurant and menu audit log (the gateway routes this one admin path here) |
 
 ### order-service

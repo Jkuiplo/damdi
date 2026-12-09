@@ -1,0 +1,64 @@
+import { useMutation } from "@tanstack/react-query";
+import { useId, useRef, useState, type ChangeEvent } from "react";
+import { removePicture, uploadPicture, type PictureTarget } from "../../api/endpoints";
+import { errorMessage } from "../../api/client";
+import { Picture } from "../../components/Picture";
+import { Button, ErrorBox } from "../../components/ui";
+import { checkPictureFile, PICTURE_TYPES, shrinkPicture } from "../../lib/pictures";
+
+/**
+ * Choose, replace or remove the picture of a restaurant or a dish. It is saved at once (not with
+ * the form's Save button): the file goes straight to storage, then the server checks it.
+ */
+export function ImagePicker({ restaurantId, target, targetId, name, imageUrl, onChanged }: {
+  restaurantId: string; target: PictureTarget; targetId: string; name: string;
+  imageUrl: string | null; onChanged: () => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const inputId = useId();
+  const [problem, setProblem] = useState<string | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+
+  const upload = useMutation({
+    mutationFn: async (file: File) => uploadPicture(restaurantId, target, targetId, await shrinkPicture(file)),
+    onSuccess: onChanged,
+    onSettled: () => setPreview((p) => { if (p) URL.revokeObjectURL(p); return null; }),
+  });
+  const remove = useMutation({ mutationFn: () => removePicture(restaurantId, target, targetId), onSuccess: onChanged });
+  const busy = upload.isPending || remove.isPending;
+
+  const choose = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";                       // choosing the same file again still triggers
+    if (!file) return;
+    const error = checkPictureFile(file);
+    setProblem(error);
+    if (error) return;
+    setPreview(URL.createObjectURL(file));
+    upload.mutate(file);
+  };
+
+  const error = problem ?? (upload.error ? errorMessage(upload.error) : remove.error ? errorMessage(remove.error) : null);
+  return (
+    <div className="flex items-center gap-4">
+      <Picture src={preview ?? imageUrl} text={name} className={`size-24 shrink-0 rounded-xl text-2xl ${busy ? "opacity-60" : ""}`} />
+      <div className="space-y-2">
+        <input ref={input} id={inputId} type="file" accept={PICTURE_TYPES.join(",")} className="sr-only"
+          aria-label={`Picture of ${name}`} onChange={choose} disabled={busy} />
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="secondary" loading={upload.isPending} disabled={busy}
+            onClick={() => input.current?.click()}>
+            {imageUrl ? "Change picture" : "Add picture"}
+          </Button>
+          {imageUrl && (
+            <Button type="button" variant="secondary" loading={remove.isPending} disabled={busy}
+              onClick={() => remove.mutate()}>Remove picture</Button>
+          )}
+        </div>
+        <p className="text-xs text-ink-muted">JPEG, PNG or WebP. Large photos are made smaller before upload.</p>
+        {upload.isSuccess && !busy && <p role="status" className="text-xs text-primary-dark">Picture saved.</p>}
+        {error && <ErrorBox>{error}</ErrorBox>}
+      </div>
+    </div>
+  );
+}

@@ -57,6 +57,16 @@ location /${S3_BUCKET_RAW}/ {
     proxy_pass $storage;
 }
 
+# Restaurant and dish pictures, same idea: presigned PUT (upload) and GET (show). Storage
+# checks the signature, so without one the private bucket answers 403. The limit here is a
+# backstop; restaurant-service signs the exact size and checks it again on confirm.
+location /${S3_BUCKET_IMAGES}/ {
+    client_max_body_size ${IMAGE_MAX_BYTES};
+    proxy_set_header Host ${S3_INTERNAL_HOST};
+    proxy_request_buffering off;
+    proxy_pass $storage;
+}
+
 # Unknown API paths: a JSON 404 instead of the SPA's index.html.
 location /api/ {
     default_type application/problem+json;

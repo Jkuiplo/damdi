@@ -23,6 +23,9 @@ public class MenuItem {
     private long priceMinor;
     @Column(name = "image_url")
     private String imageUrl;
+    /** Key of the uploaded picture in the image bucket; wins over imageUrl when set. */
+    @Column(name = "image_key")
+    private String imageKey;
     private boolean available;
 
     protected MenuItem() {
@@ -44,6 +47,7 @@ public class MenuItem {
     public String getDescription() { return description; }
     public long getPriceMinor() { return priceMinor; }
     public String getImageUrl() { return imageUrl; }
+    public String getImageKey() { return imageKey; }
     public boolean isAvailable() { return available; }
 
     public void setCategoryId(UUID categoryId) { this.categoryId = categoryId; }
@@ -51,5 +55,6 @@ public class MenuItem {
     public void setDescription(String description) { this.description = description; }
     public void setPriceMinor(long priceMinor) { this.priceMinor = priceMinor; }
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
+    public void setImageKey(String imageKey) { this.imageKey = imageKey; }
     public void setAvailable(boolean available) { this.available = available; }
 }

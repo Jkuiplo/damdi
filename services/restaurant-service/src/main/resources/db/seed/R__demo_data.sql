@@ -87,3 +87,19 @@ INSERT INTO audit_log (id, at, actor_id, actor_role, action, target_type, target
   'ITEM_BACK_IN_STOCK', 'MENU_ITEM', '33333333-0000-4000-8000-000000000103', '11111111-0000-4000-8000-000000000001',
   '{"name": "Pumpkin samsa"}')
 ON CONFLICT (id) DO NOTHING;
+
+-- Phase 3: demo pictures (CC0, deploy/compose/seed-images/CREDITS.md), uploaded under seed/ by
+-- minio-init.sh. Only rows without a picture get one. Dishes without a picture (e.g. Manty) show
+-- the first-letter placeholder on purpose.
+UPDATE restaurants SET image_key = 'seed/tandyr.jpg' WHERE id = '11111111-0000-4000-8000-000000000001' AND image_key IS NULL AND image_url IS NULL;
+UPDATE restaurants SET image_key = 'seed/plov-republic.jpg' WHERE id = '11111111-0000-4000-8000-000000000002' AND image_key IS NULL AND image_url IS NULL;
+UPDATE restaurants SET image_key = 'seed/green-bowl.jpg' WHERE id = '11111111-0000-4000-8000-000000000003' AND image_key IS NULL AND image_url IS NULL;
+UPDATE restaurants SET image_key = 'seed/sakura-roll.jpg' WHERE id = '11111111-0000-4000-8000-000000000004' AND image_key IS NULL AND image_url IS NULL;
+UPDATE restaurants SET image_key = 'seed/burger-lab.jpg' WHERE id = '11111111-0000-4000-8000-000000000005' AND image_key IS NULL AND image_url IS NULL;
+UPDATE menu_items SET image_key = 'seed/beef-samsa.jpg' WHERE id = '33333333-0000-4000-8000-000000000101' AND image_key IS NULL AND image_url IS NULL;
+UPDATE menu_items SET image_key = 'seed/wedding-plov.jpg' WHERE id = '33333333-0000-4000-8000-000000000201' AND image_key IS NULL AND image_url IS NULL;
+UPDATE menu_items SET image_key = 'seed/orange-juice.jpg' WHERE id = '33333333-0000-4000-8000-000000000304' AND image_key IS NULL AND image_url IS NULL;
+UPDATE menu_items SET image_key = 'seed/philadelphia-roll.jpg' WHERE id = '33333333-0000-4000-8000-000000000401' AND image_key IS NULL AND image_url IS NULL;
+UPDATE menu_items SET image_key = 'seed/chicken-ramen.jpg' WHERE id = '33333333-0000-4000-8000-000000000403' AND image_key IS NULL AND image_url IS NULL;
+UPDATE menu_items SET image_key = 'seed/classic-smash.jpg' WHERE id = '33333333-0000-4000-8000-000000000501' AND image_key IS NULL AND image_url IS NULL;
+UPDATE menu_items SET image_key = 'seed/fries.jpg' WHERE id = '33333333-0000-4000-8000-000000000503' AND image_key IS NULL AND image_url IS NULL;

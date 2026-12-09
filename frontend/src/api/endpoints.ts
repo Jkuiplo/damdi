@@ -2,7 +2,7 @@
 import { api } from "./client";
 import type {
   Address, Analytics, AuditEntry, AuthResponse, Courier, Menu, MenuItem, OpeningHours, Order, OrderStatus, Page, Photo,
-  Restaurant, RestaurantAuditEntry, Route, Role, Tracking, UploadUrl, User,
+  PictureUpload, Restaurant, RestaurantAuditEntry, Route, Role, Tracking, UploadUrl, User,
 } from "./types";
 
 // ---- auth (order-service) ----
@@ -24,7 +24,6 @@ export const createRestaurant = (body: RestaurantDetails) =>
 export const setRestaurantActive = (id: string, active: boolean) =>
   api<Restaurant>(`/api/restaurants/${id}/active`, { method: "PATCH", json: { active } });
 
-// ---- orders (order-service) ----
 /** Details. Optional fields: undefined = unchanged, "" = cleared. */
 export const updateRestaurant = (id: string, body: RestaurantDetails) =>
   api<Restaurant>(`/api/restaurants/${id}`, { method: "PUT", json: body });
@@ -41,8 +40,9 @@ export const updateCategory = (rid: string, id: string, body: CategoryBody) =>
 export const deleteCategory = (rid: string, id: string) =>
   api<unknown>(`/api/restaurants/${rid}/categories/${id}`, { method: "DELETE" });
 
+/** imageUrl is left out on purpose: missing = unchanged. Pictures are uploaded with uploadPicture. */
 export type ItemBody = { categoryId: string; name: string; description: string | null; priceMinor: number;
-  imageUrl: string | null; available?: boolean };
+  available?: boolean };
 export const createItem = (rid: string, body: ItemBody) =>
   api<MenuItem>(`/api/restaurants/${rid}/items`, { method: "POST", json: body });
 export const updateItem = (rid: string, id: string, body: ItemBody) =>
@@ -52,6 +52,22 @@ export const deleteItem = (rid: string, id: string) =>
 export const setItemAvailable = (rid: string, id: string, available: boolean) =>
   api<MenuItem>(`/api/restaurants/${rid}/items/${id}/availability`, { method: "PATCH", json: { available } });
 
+// ---- pictures (restaurant-service) ----
+export type PictureTarget = "RESTAURANT" | "MENU_ITEM";
+export const pictureUploadUrl = (rid: string, body: { target: PictureTarget; targetId: string; contentType: string; sizeBytes: number }) =>
+  api<PictureUpload>(`/api/restaurants/${rid}/images/upload-url`, { method: "POST", json: body });
+const picturePath = (rid: string, target: PictureTarget, targetId: string) =>
+  target === "RESTAURANT" ? `/api/restaurants/${rid}/image` : `/api/restaurants/${rid}/items/${targetId}/image`;
+/** Three steps: an upload link, the file straight to storage, then the server checks and keeps it. */
+export async function uploadPicture(rid: string, target: PictureTarget, targetId: string, file: Blob) {
+  const link = await pictureUploadUrl(rid, { target, targetId, contentType: file.type, sizeBytes: file.size });
+  await uploadToStorage({ url: link.uploadUrl, method: link.method, headers: link.headers }, file);
+  return api<unknown>(picturePath(rid, target, targetId), { method: "PUT", json: { key: link.key } });
+}
+export const removePicture = (rid: string, target: PictureTarget, targetId: string) =>
+  api<unknown>(picturePath(rid, target, targetId), { method: "DELETE" });
+
+// ---- orders (order-service) ----
 export const createOrder = (body: {
   restaurantId: string;
   items: { menuItemId: string; quantity: number }[];
@@ -130,7 +146,7 @@ export const route = (from: { lat: number; lng: number }, to: { lat: number; lng
   api<Route>(`/api/routes?fromLat=${from.lat}&fromLng=${from.lng}&toLat=${to.lat}&toLng=${to.lng}`);
 
 /** Uploads a file straight to object storage with a presigned URL (no service in between). */
-export async function uploadToStorage(target: UploadUrl, file: Blob): Promise<void> {
+export async function uploadToStorage(target: Pick<UploadUrl, "url" | "method" | "headers">, file: Blob): Promise<void> {
   const res = await fetch(target.url, { method: target.method, headers: target.headers, body: file });
   if (!res.ok) throw new Error(`Upload failed (${res.status})`);
 }
