@@ -22,6 +22,21 @@ public final class OrderAccess {
         };
     }
 
+    /**
+     * Who may see the apartment details and the phone: the customer, admins and services, and the
+     * order's own courier while delivering it. Not restaurant staff or owners, not other couriers,
+     * and not the courier after the order is finished.
+     */
+    public static boolean canSeeContact(CurrentUser user, Order order) {
+        return switch (user.role()) {
+            case Roles.ADMIN, Roles.SERVICE -> true;
+            case Roles.CUSTOMER -> order.getCustomerId().equals(user.userId());
+            case Roles.COURIER -> user.courierId() != null && user.courierId().equals(order.getCourierId())
+                && isActive(order.getStatus());
+            default -> false;
+        };
+    }
+
     /** A courier may look at an unassigned order before claiming it. */
     public static boolean isClaimable(Order order) {
         return order.getCourierId() == null && OrderService.CLAIMABLE.contains(order.getStatus());

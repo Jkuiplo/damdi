@@ -3,22 +3,28 @@ package kz.damdi.order.api.dto;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import kz.damdi.order.domain.DeliveryAddress;
 import kz.damdi.order.domain.Order;
 import kz.damdi.order.domain.OrderItem;
 import kz.damdi.order.domain.OrderStatus;
 import kz.damdi.order.domain.OrderStatusChange;
+import kz.damdi.order.domain.PaymentMethod;
+import kz.damdi.order.domain.PaymentStatus;
 import kz.damdi.order.domain.Roles;
 
 /**
  * Order view for every role. Money fields are nullable: restaurant staff get them
  * as null (the brief: staff see no financial data), see {@link #forViewer}.
+ * Contact details ({@code address}, {@code contactPhone}) are null for viewers who may not
+ * see them, see {@link #withoutContact}; {@code dropoffAddress} is always there.
  */
 public record OrderDto(
     UUID id, UUID customerId, UUID restaurantId, String restaurantName, String restaurantAddress,
     double pickupLat, double pickupLng, String dropoffAddress, double dropoffLat, double dropoffLng,
     String comment, UUID courierId, OrderStatus status,
     Long itemsTotalMinor, Long deliveryFeeMinor, Long totalMinor, int prepMinutes,
-    Instant createdAt, Instant updatedAt, List<Item> items, List<StatusChange> history) {
+    Instant createdAt, Instant updatedAt, List<Item> items, List<StatusChange> history,
+    DeliveryAddress address, String contactPhone, PaymentMethod paymentMethod, PaymentStatus paymentStatus) {
 
     public record Item(UUID menuItemId, String name, Long unitPriceMinor, int quantity) {
         static Item from(OrderItem i) {
@@ -45,7 +51,14 @@ public record OrderDto(
             full.pickupLat, full.pickupLng, full.dropoffAddress, full.dropoffLat, full.dropoffLng, full.comment,
             full.courierId, full.status, null, null, null, full.prepMinutes, full.createdAt, full.updatedAt,
             full.items.stream().map(i -> new Item(i.menuItemId, i.name, null, i.quantity)).toList(),
-            full.history);
+            full.history, full.address, full.contactPhone, full.paymentMethod, full.paymentStatus);
+    }
+
+    /** Same order without the apartment details and the phone (the one-line address stays). */
+    public OrderDto withoutContact() {
+        return new OrderDto(id, customerId, restaurantId, restaurantName, restaurantAddress, pickupLat, pickupLng,
+            dropoffAddress, dropoffLat, dropoffLng, comment, courierId, status, itemsTotalMinor, deliveryFeeMinor,
+            totalMinor, prepMinutes, createdAt, updatedAt, items, history, null, null, paymentMethod, paymentStatus);
     }
 
     public static OrderDto from(Order o) {
@@ -55,6 +68,7 @@ public record OrderDto(
             o.getItemsTotalMinor(), o.getDeliveryFeeMinor(), o.getTotalMinor(), o.getPrepMinutes(),
             o.getCreatedAt(), o.getUpdatedAt(),
             o.getItems().stream().map(Item::from).toList(),
-            o.getHistory().stream().map(StatusChange::from).toList());
+            o.getHistory().stream().map(StatusChange::from).toList(),
+            o.getAddress(), o.getContactPhone(), o.getPaymentMethod(), o.paymentStatus());
     }
 }

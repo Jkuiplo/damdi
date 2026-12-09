@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bike, MapPin, Navigation, PackageCheck, Power, Store } from "lucide-react";
+import { Banknote, Bike, CreditCard, MapPin, Navigation, PackageCheck, Phone, Power, Store } from "lucide-react";
 import { availableOrders, claimOrder, courierMe, courierOrders, setAvailability, transition } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import type { Order } from "../../api/types";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Button, Card, EmptyState, ErrorBox, PageHeader, Spinner } from "../../components/ui";
 import { POLL } from "../../config";
-import { km, minutes, shortId } from "../../lib/format";
+import { km, minutes, money, shortId } from "../../lib/format";
+import { addressDetails } from "../../lib/address";
 import { DeliveryMap } from "../../map/DeliveryMap";
 import { useLiveDelivery } from "../../map/useLiveDelivery";
 import { PhotoUpload } from "./PhotoUpload";
@@ -64,6 +65,7 @@ export function CourierPage() {
                 <div className="flex items-center gap-2"><p className="font-semibold">{o.restaurantName}</p><StatusBadge status={o.status} /></div>
                 <p className="mt-1 flex items-center gap-1 text-sm text-ink-muted"><Store className="size-3.5" /> {o.restaurantAddress}</p>
                 <p className="flex items-center gap-1 text-sm text-ink-muted"><MapPin className="size-3.5" /> {o.dropoffAddress}</p>
+                <p className="text-sm text-ink-muted">{o.paymentStatus === "PAY_ON_DELIVERY" ? `Cash: collect ${money(o.totalMinor)}` : "Paid by card"}</p>
               </div>
               <Button loading={claim.isPending && claim.variables === o.id} onClick={() => claim.mutate(o.id)}>
                 Take order
@@ -101,6 +103,13 @@ function ActiveDelivery({ order }: { order: Order }) {
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">#{shortId(order.id)}</p>
           <p className="font-semibold">{order.restaurantName} → {order.dropoffAddress}</p>
+          {addressDetails(order.address) && <p className="text-sm">{addressDetails(order.address)}</p>}
+          {order.contactPhone && (
+            <a href={`tel:${order.contactPhone.replace(/[^+\d]/g, "")}`}
+              className="inline-flex items-center gap-1 text-sm font-semibold text-primary-dark hover:underline">
+              <Phone className="size-3.5" /> {order.contactPhone}
+            </a>
+          )}
           {order.comment && <p className="text-sm text-ink-muted">Note: {order.comment}</p>}
         </div>
         <StatusBadge status={order.status} />
@@ -114,6 +123,7 @@ function ActiveDelivery({ order }: { order: Order }) {
           </p>
         )}
         <ul className="text-sm">{order.items.map((i) => <li key={i.menuItemId}>{i.quantity}× {i.name}</li>)}</ul>
+        <CashNote order={order} />
         {pickUp.error && <ErrorBox>{errorMessage(pickUp.error)}</ErrorBox>}
         {(order.status === "ACCEPTED" || order.status === "PREPARING") && (
           <p className="rounded-xl bg-primary-soft px-3 py-2 text-sm">The kitchen is still preparing this order.</p>
@@ -126,5 +136,21 @@ function ActiveDelivery({ order }: { order: Order }) {
         {order.status === "PICKED_UP" && <PhotoUpload orderId={order.id} />}
       </div>
     </Card>
+  );
+}
+
+/** What the courier does about money at the door: collect cash, or nothing (paid by card). */
+function CashNote({ order }: { order: Order }) {
+  if (order.paymentStatus === "PAY_ON_DELIVERY") {
+    return (
+      <p className="flex items-center gap-2 rounded-xl bg-accent-soft px-3 py-2 text-sm font-semibold">
+        <Banknote className="size-4" /> Collect {money(order.totalMinor)} cash
+      </p>
+    );
+  }
+  return (
+    <p className="flex items-center gap-2 rounded-xl bg-primary-soft px-3 py-2 text-sm font-semibold">
+      <CreditCard className="size-4" /> Paid by card: nothing to collect
+    </p>
   );
 }

@@ -18,6 +18,7 @@ import java.util.UUID;
 import kz.damdi.order.api.ApiException;
 import kz.damdi.order.api.dto.CreateOrderRequest;
 import kz.damdi.order.api.dto.OrderDto;
+import kz.damdi.order.api.dto.QuoteRequest;
 import kz.damdi.order.audit.AuditAction;
 import kz.damdi.order.audit.AuditService;
 import kz.damdi.order.client.RestaurantClient.LookupResponse;
@@ -26,8 +27,12 @@ import kz.damdi.order.config.CurrentUser;
 import kz.damdi.order.config.DamdiProperties;
 import kz.damdi.order.domain.Order;
 import kz.damdi.order.domain.OrderStatus;
+import kz.damdi.order.domain.PaymentMethod;
+import kz.damdi.order.domain.PaymentStatus;
 import kz.damdi.order.domain.Roles;
+import kz.damdi.order.domain.User;
 import kz.damdi.order.repository.OrderRepository;
+import kz.damdi.order.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -42,6 +47,7 @@ class OrderServiceTest {
     OrderRepository orders = mock(OrderRepository.class);
     RestaurantClient restaurants = mock(RestaurantClient.class);
     AuditService audit = mock(AuditService.class);
+    UserRepository users = mock(UserRepository.class);
     OrderService service;
 
     @BeforeEach
@@ -49,7 +55,7 @@ class OrderServiceTest {
         var props = new DamdiProperties(null, null, new DamdiProperties.Orders(50_000, 15),
             new DamdiProperties.Analytics("Asia/Almaty"), null);
         Clock clock = Clock.fixed(Instant.parse("2026-01-01T10:00:00Z"), ZoneOffset.UTC);
-        service = new OrderService(orders, restaurants, audit, props, clock);
+        service = new OrderService(orders, restaurants, users, audit, props, clock);
     }
 
     private static LookupResponse menu(boolean active, boolean plovAvailable) {
@@ -229,5 +235,127 @@ class OrderServiceTest {
         service.force(order.getId(), OrderStatus.DELIVERED, "Courier phone died", admin);
         verify(audit).record(admin, AuditAction.ORDER_FORCE_STATUS, AuditService.ORDER, order.getId(),
             java.util.Map.of("from", OrderStatus.CREATED, "to", OrderStatus.DELIVERED, "reason", "Courier phone died"));
+    }
+
+    // ---- phase 4: checkout ----
+
+    private static final CreateOrderRequest.Address FLAT =
+        new CreateOrderRequest.Address(" Kabanbay Batyr ", "53", "12", "2", "4", "12K");
+
+    private static CreateOrderRequest checkout(CreateOrderRequest.Address address, String phone, PaymentMethod method,
+                                               Long expectedTotal) {
+        return new CreateOrderRequest(RESTAURANT, List.of(new CreateOrderRequest.Line(PLOV, 1)), null, 43.24, 76.95,
+            "Leave at the door", address, phone, method, expectedTotal);
+    }
+
+    private Order saved() {
+        var captor = org.mockito.ArgumentCaptor.forClass(Order.class);
+        verify(orders).save(captor.capture());
+        when(orders.findById(captor.getValue().getId())).thenReturn(Optional.of(captor.getValue()));
+        return captor.getValue();
+    }
+
+    @Test
+    void structuredAddressIsStoredAndTheOneLineAddressIsBuiltFromIt() {
+        when(restaurants.lookup(eq(RESTAURANT), any())).thenReturn(menu(true, true));
+        OrderDto dto = service.create(CUSTOMER, checkout(FLAT, "+7 701 000 00 00", PaymentMethod.CARD, null));
+
+        assertThat(dto.dropoffAddress()).isEqualTo("Kabanbay Batyr 53");   // what the courier app reads
+        assertThat(dto.address().street()).isEqualTo("Kabanbay Batyr");     // trimmed
+        assertThat(dto.address().apartment()).isEqualTo("12");
+        assertThat(dto.address().intercom()).isEqualTo("12K");
+        assertThat(dto.contactPhone()).isEqualTo("+7 701 000 00 00");
+        assertThat(dto.comment()).isEqualTo("Leave at the door");
+        assertThat(dto.paymentMethod()).isEqualTo(PaymentMethod.CARD);
+        assertThat(dto.paymentStatus()).isEqualTo(PaymentStatus.PAID);
+    }
+
+    @Test
+    void requestWithoutPhase4FieldsStillWorks() {
+        when(restaurants.lookup(eq(RESTAURANT), any())).thenReturn(menu(true, true));
+        OrderDto dto = service.create(CUSTOMER, request(new CreateOrderRequest.Line(PLOV, 1)));
+        assertThat(dto.dropoffAddress()).isEqualTo("Abay 1");
+        assertThat(dto.address()).isNull();
+        assertThat(dto.paymentMethod()).isEqualTo(PaymentMethod.CASH);
+        assertThat(dto.paymentStatus()).isEqualTo(PaymentStatus.PAY_ON_DELIVERY);
+    }
+
+    @Test
+    void phoneDefaultsToTheProfilePhone() {
+        when(restaurants.lookup(eq(RESTAURANT), any())).thenReturn(menu(true, true));
+        User user = mock(User.class);
+        when(user.getPhone()).thenReturn("+77010000001");
+        when(users.findById(CUSTOMER_ID)).thenReturn(Optional.of(user));
+        assertThat(service.create(CUSTOMER, checkout(FLAT, " ", null, null)).contactPhone()).isEqualTo("+77010000001");
+    }
+
+    @Test
+    void anAddressIsRequired() {
+        assertThatThrownBy(() -> service.create(CUSTOMER, checkout(null, null, null, null)))
+            .hasMessageContaining("delivery address is required");
+        verify(orders, never()).save(any());
+    }
+
+    @Test
+    void quoteHasTheSameNumbersAsTheOrder() {
+        when(restaurants.lookup(eq(RESTAURANT), any())).thenReturn(menu(true, true));
+        var quote = service.quote(new QuoteRequest(RESTAURANT,
+            List.of(new CreateOrderRequest.Line(PLOV, 2), new CreateOrderRequest.Line(TEA, 1)), 43.24, 76.95));
+        OrderDto order = service.create(CUSTOMER, request(
+            new CreateOrderRequest.Line(PLOV, 2), new CreateOrderRequest.Line(TEA, 1)));
+
+        assertThat(quote.itemsTotalMinor()).isEqualTo(order.itemsTotalMinor());
+        assertThat(quote.deliveryFeeMinor()).isEqualTo(order.deliveryFeeMinor());
+        assertThat(quote.totalMinor()).isEqualTo(order.totalMinor());
+        assertThat(quote.distanceKm()).isBetween(1.0, 5.0);
+        verify(orders).save(any());                     // only the order; the quote saves nothing
+    }
+
+    @Test
+    void refusesWhenTheTotalChangedAfterTheCustomerSawIt() {
+        when(restaurants.lookup(eq(RESTAURANT), any())).thenReturn(menu(true, true));
+        long seen = 320_000 + 50_000;
+        assertThat(service.create(CUSTOMER, checkout(FLAT, null, null, seen)).totalMinor()).isEqualTo(seen);
+
+        // the owner raised the price between the quote and "Confirm"
+        when(restaurants.lookup(eq(RESTAURANT), any())).thenReturn(menu(true, true, 350_000, true, null));
+        assertThatThrownBy(() -> service.create(CUSTOMER, checkout(FLAT, null, null, seen)))
+            .isInstanceOf(ApiException.class)
+            .hasMessageContaining("409")
+            .hasMessageContaining("total has changed");
+        verify(orders).save(any());                     // still only the first one
+    }
+
+    @Test
+    void contactDetailsOnlyForCustomerAssignedCourierAndAdmin() {
+        when(restaurants.lookup(eq(RESTAURANT), any())).thenReturn(menu(true, true));
+        service.create(CUSTOMER, checkout(FLAT, "+77010000002", null, null));
+        Order order = saved();
+        CurrentUser admin = new CurrentUser(UUID.randomUUID().toString(), Roles.ADMIN, null, null);
+        order.transition(OrderStatus.ACCEPTED, admin.toActor(), null, Instant.now());
+
+        CurrentUser staff = new CurrentUser(UUID.randomUUID().toString(), Roles.RESTAURANT_STAFF, RESTAURANT, null);
+        CurrentUser owner = new CurrentUser(UUID.randomUUID().toString(), Roles.RESTAURANT_OWNER, RESTAURANT, null);
+        UUID courierId = UUID.randomUUID();
+        CurrentUser courier = new CurrentUser(UUID.randomUUID().toString(), Roles.COURIER, null, courierId);
+
+        when(orders.findByCourierIdIsNullAndStatusInOrderByCreatedAtAsc(any())).thenReturn(List.of(order));
+        OrderDto inPool = service.availableForCouriers().getFirst();
+        assertThat(inPool.contactPhone()).isNull();
+        assertThat(inPool.address()).isNull();
+        assertThat(inPool.dropoffAddress()).isEqualTo("Kabanbay Batyr 53");   // enough to decide
+        assertThat(service.get(order.getId(), courier).contactPhone()).isNull();
+        assertThat(service.get(order.getId(), staff).contactPhone()).isNull();
+        assertThat(service.get(order.getId(), owner).address()).isNull();
+
+        order.assignCourier(courierId, Instant.now());
+        assertThat(service.get(order.getId(), courier).contactPhone()).isEqualTo("+77010000002");
+        assertThat(service.get(order.getId(), courier).address().floor()).isEqualTo("4");
+        assertThat(service.get(order.getId(), CUSTOMER).contactPhone()).isEqualTo("+77010000002");
+        assertThat(service.get(order.getId(), admin).contactPhone()).isEqualTo("+77010000002");
+
+        // once the delivery is over the courier no longer needs them
+        order.force(OrderStatus.DELIVERED, admin.toActor(), "test", Instant.now());
+        assertThat(service.get(order.getId(), courier).contactPhone()).isNull();
     }
 }

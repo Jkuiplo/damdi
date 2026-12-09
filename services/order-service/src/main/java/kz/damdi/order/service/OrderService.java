@@ -20,6 +20,8 @@ import kz.damdi.order.api.ApiException;
 import kz.damdi.order.api.dto.CreateOrderRequest;
 import kz.damdi.order.api.dto.OrderDto;
 import kz.damdi.order.api.dto.PageDto;
+import kz.damdi.order.api.dto.QuoteDto;
+import kz.damdi.order.api.dto.QuoteRequest;
 import kz.damdi.order.audit.AuditAction;
 import kz.damdi.order.audit.AuditService;
 import kz.damdi.order.client.RestaurantClient;
@@ -29,8 +31,11 @@ import kz.damdi.order.domain.Geo;
 import kz.damdi.order.domain.Order;
 import kz.damdi.order.domain.OrderItem;
 import kz.damdi.order.domain.OrderStatus;
+import kz.damdi.order.domain.PaymentMethod;
 import kz.damdi.order.domain.Roles;
+import kz.damdi.order.domain.User;
 import kz.damdi.order.repository.OrderRepository;
+import kz.damdi.order.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
@@ -55,14 +60,16 @@ public class OrderService {
 
     private final OrderRepository orders;
     private final RestaurantClient restaurantClient;
+    private final UserRepository users;
     private final DamdiProperties props;
     private final AuditService audit;
     private final Clock clock;
 
-    public OrderService(OrderRepository orders, RestaurantClient restaurantClient, AuditService audit,
-                        DamdiProperties props, Clock clock) {
+    public OrderService(OrderRepository orders, RestaurantClient restaurantClient, UserRepository users,
+                        AuditService audit, DamdiProperties props, Clock clock) {
         this.orders = orders;
         this.restaurantClient = restaurantClient;
+        this.users = users;
         this.audit = audit;
         this.props = props;
         this.clock = clock;
@@ -83,20 +90,64 @@ public class OrderService {
 
         // ---- customer ----
 
+    /** What the order would cost now. Same checks and numbers as {@link #create}, nothing is saved. */
+    public QuoteDto quote(QuoteRequest req) {
+        Priced p = price(req.restaurantId(), req.items(), req.dropoffLat(), req.dropoffLng());
+        long items = p.lines.stream().mapToLong(OrderItem::lineTotalMinor).sum();
+        long fee = props.orders().deliveryFeeMinor();
+        return new QuoteDto(items, fee, items + fee, Math.round(p.km * 10) / 10.0);
+    }
+
     @Transactional
     public OrderDto create(CurrentUser customer, CreateOrderRequest req) {
+        // The structured address wins; the one-line address is built from it, so every
+        // existing reader of dropoffAddress (courier app, staff, admin) keeps working.
+        var address = req.address() == null ? null : req.address().toDomain();
+        String oneLine = address != null ? address.oneLine() : req.dropoffAddress();
+        if (oneLine == null || oneLine.isBlank()) {
+            throw ApiException.badRequest("A delivery address is required");
+        }
+        Priced p = price(req.restaurantId(), req.items(), req.dropoffLat(), req.dropoffLng());
+        var menu = p.menu;
+
+        String phone = req.contactPhone() != null && !req.contactPhone().isBlank()
+            ? req.contactPhone().trim()
+            : users.findById(customer.userId()).map(User::getPhone).orElse(null);
+        PaymentMethod payment = req.paymentMethod() == null ? PaymentMethod.CASH : req.paymentMethod();
+
+        Order order = Order.create(customer.userId(),
+            new Order.Pickup(menu.restaurantId(), menu.restaurantName(), menu.address(), menu.lat(), menu.lng(),
+                menu.avgPrepMinutes()),
+            new Order.Dropoff(oneLine.trim(), req.dropoffLat(), req.dropoffLng(), req.comment()),
+            new Order.Checkout(address, phone, payment),
+            p.lines, props.orders().deliveryFeeMinor(), customer.toActor(), now());
+        // The customer confirmed a total; never charge a different one (a price changed meanwhile).
+        if (req.expectedTotalMinor() != null && req.expectedTotalMinor() != order.getTotalMinor()) {
+            throw ApiException.conflict("The total has changed since you checked it. Please review your order.");
+        }
+        orders.save(order);
+        log.info("Order created orderId={} restaurantId={} totalMinor={} payment={}", order.getId(),
+            order.getRestaurantId(), order.getTotalMinor(), payment);
+        return OrderDto.from(order);
+    }
+
+    private record Priced(RestaurantClient.LookupResponse menu, List<OrderItem> lines, double km) {
+    }
+
+    /** Server prices for the cart, after the restaurant, distance and availability checks. */
+    private Priced price(UUID restaurantId, List<CreateOrderRequest.Line> items, double lat, double lng) {
         // Merge duplicate lines ("2x plov" sent as two lines of 1).
-        Map<UUID, Integer> quantities = req.items().stream().collect(Collectors.toMap(
+        Map<UUID, Integer> quantities = items.stream().collect(Collectors.toMap(
             CreateOrderRequest.Line::menuItemId, CreateOrderRequest.Line::quantity, Integer::sum));
 
-        RestaurantClient.LookupResponse menu = restaurantClient.lookup(req.restaurantId(), List.copyOf(quantities.keySet()));
+        RestaurantClient.LookupResponse menu = restaurantClient.lookup(restaurantId, List.copyOf(quantities.keySet()));
         if (!menu.active()) {
             throw ApiException.badRequest("This restaurant is not accepting orders right now");
         }
         if (Boolean.FALSE.equals(menu.openNow())) {      // null: restaurant-service before phase 2
             throw ApiException.badRequest(closedMessage(menu.restaurantName(), menu.opensAt()));
         }
-        double km = Geo.distanceKm(menu.lat(), menu.lng(), req.dropoffLat(), req.dropoffLng());
+        double km = Geo.distanceKm(menu.lat(), menu.lng(), lat, lng);
         if (km > props.orders().maxDeliveryKm()) {
             throw ApiException.badRequest(String.format(Locale.ROOT,
                 "The address is too far from %s: %.1f km, the limit is %.0f km", menu.restaurantName(), km,
@@ -118,16 +169,7 @@ public class OrderService {
             }
             lines.add(new OrderItem(item.id(), item.name(), item.priceMinor(), entry.getValue()));
         }
-
-        Order order = Order.create(customer.userId(),
-            new Order.Pickup(menu.restaurantId(), menu.restaurantName(), menu.address(), menu.lat(), menu.lng(),
-                menu.avgPrepMinutes()),
-            new Order.Dropoff(req.dropoffAddress(), req.dropoffLat(), req.dropoffLng(), req.comment()),
-            lines, props.orders().deliveryFeeMinor(), customer.toActor(), now());
-        orders.save(order);
-        log.info("Order created orderId={} restaurantId={} totalMinor={}", order.getId(), order.getRestaurantId(),
-            order.getTotalMinor());
-        return OrderDto.from(order);
+        return new Priced(menu, lines, km);
     }
 
     @Transactional(readOnly = true)
@@ -143,7 +185,7 @@ public class OrderService {
         if (!OrderAccess.canView(user, order)) {
             throw ApiException.notFound("Order"); // 404, not 403: do not reveal that the order exists
         }
-        return OrderDto.forViewer(order, user.role());
+        return view(order, user);
     }
 
     /** Normal status change; the rules live in OrderTransitions. */
@@ -159,7 +201,7 @@ public class OrderService {
         if (to == OrderStatus.CANCELLED) {   // the normal steps are in the order history only
             audit.record(user, AuditAction.ORDER_CANCELLED, AuditService.ORDER, id, statusDetails(from, to, reason));
         }
-        return OrderDto.forViewer(order, user.role());
+        return view(order, user);
     }
 
     // ---- restaurant ----
@@ -172,14 +214,16 @@ public class OrderService {
         List<Order> list = activeOnly
             ? orders.findByRestaurantIdAndStatusInOrderByCreatedAtAsc(restaurantId, ACTIVE)
             : orders.findByRestaurantIdOrderByCreatedAtDesc(restaurantId, PageRequest.of(0, HISTORY_LIMIT));
-        return list.stream().map(o -> OrderDto.forViewer(o, user.role())).toList();
+        return list.stream().map(o -> view(o, user)).toList();
     }
 
     // ---- courier ----
 
     @Transactional(readOnly = true)
     public List<OrderDto> availableForCouriers() {
-        return toDtos(orders.findByCourierIdIsNullAndStatusInOrderByCreatedAtAsc(CLAIMABLE));
+        // not claimed yet: no apartment details or phone until a courier takes the order
+        return orders.findByCourierIdIsNullAndStatusInOrderByCreatedAtAsc(CLAIMABLE).stream()
+            .map(o -> OrderDto.from(o).withoutContact()).toList();
     }
 
     @Transactional(readOnly = true)
@@ -187,9 +231,10 @@ public class OrderService {
         if (courier.courierId() == null) {
             throw ApiException.forbidden("No courier profile linked to this account");
         }
-        return toDtos(activeOnly
+        List<Order> list = activeOnly
             ? orders.findByCourierIdAndStatusInOrderByCreatedAtAsc(courier.courierId(), ACTIVE)
-            : orders.findByCourierIdOrderByCreatedAtDesc(courier.courierId(), PageRequest.of(0, HISTORY_LIMIT)));
+            : orders.findByCourierIdOrderByCreatedAtDesc(courier.courierId(), PageRequest.of(0, HISTORY_LIMIT));
+        return list.stream().map(o -> view(o, courier)).toList();
     }
 
     /** Called by courier-service when a courier claims an order. */
@@ -241,6 +286,12 @@ public class OrderService {
 
     private Order find(UUID id) {
         return orders.findById(id).orElseThrow(() -> ApiException.notFound("Order"));
+    }
+
+    /** The order as this user may see it: money hidden from staff, contact details only where needed. */
+    static OrderDto view(Order order, CurrentUser user) {
+        OrderDto dto = OrderDto.forViewer(order, user.role());
+        return OrderAccess.canSeeContact(user, order) ? dto : dto.withoutContact();
     }
 
     private static List<OrderDto> toDtos(List<Order> list) {

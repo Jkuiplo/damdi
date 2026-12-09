@@ -125,6 +125,33 @@ export interface Order {
   updatedAt: string;
   items: { menuItemId: string; name: string; unitPriceMinor: number | null; quantity: number }[];
   history: StatusChange[];
+  /** Structured address; null on old orders and for viewers who may not see it (staff, unassigned couriers). */
+  address: DeliveryAddress | null;
+  /** null when there is none or the viewer may not see it. */
+  contactPhone: string | null;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+}
+
+export type PaymentMethod = "CASH" | "CARD";
+/** Derived on the server from the method and the order status. */
+export type PaymentStatus = "PAY_ON_DELIVERY" | "PAID" | "REFUNDED" | "NOT_PAID";
+
+export interface DeliveryAddress {
+  street: string;
+  building: string;
+  apartment: string | null;
+  entrance: string | null;
+  floor: string | null;
+  intercom: string | null;
+}
+
+/** POST /api/orders/quote: the numbers an order would get now. */
+export interface Quote {
+  itemsTotalMinor: number;
+  deliveryFeeMinor: number;
+  totalMinor: number;
+  distanceKm: number;
 }
 
 export interface Page<T> {

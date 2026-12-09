@@ -1,7 +1,7 @@
 // One function per backend endpoint. The comment says which service answers.
 import { api } from "./client";
 import type {
-  Address, Analytics, AuditEntry, AuthResponse, Courier, DishRatings, Menu, MenuItem, OpeningHours, Order, OrderStatus, Page, Photo,
+  Address, Analytics, AuditEntry, AuthResponse, Courier, DeliveryAddress, DishRatings, Menu, MenuItem, OpeningHours, Order, OrderStatus, Page, PaymentMethod, Photo, Quote,
   Nutrition, PictureUpload, Restaurant, RestaurantAuditEntry, Route, Role, Tracking, UploadUrl, User,
 } from "./types";
 
@@ -74,13 +74,22 @@ export const rateDishes = (orderId: string, ratings: { menuItemId: string; stars
 export const ordersToRate = () => api<DishRatings[]>("/api/orders/my/to-rate");
 
 // ---- orders (order-service) ----
-export const createOrder = (body: {
+type QuoteBody = {
   restaurantId: string;
   items: { menuItemId: string; quantity: number }[];
-  dropoffAddress: string;
   dropoffLat: number;
   dropoffLng: number;
+};
+export const quoteOrder = (body: QuoteBody) => api<Quote>("/api/orders/quote", { method: "POST", json: body });
+export const createOrder = (body: QuoteBody & {
+  /** Optional when `address` is given: the server builds it from the address. */
+  dropoffAddress?: string;
   comment?: string;
+  address?: Omit<DeliveryAddress, "apartment" | "entrance" | "floor" | "intercom"> & Partial<DeliveryAddress>;
+  contactPhone?: string;
+  paymentMethod?: PaymentMethod;
+  /** The total the customer confirmed; a different server total answers 409. */
+  expectedTotalMinor?: number;
 }) => api<Order>("/api/orders", { method: "POST", json: body });
 export const myOrders = () => api<Order[]>("/api/orders/my");
 export const getOrder = (id: string) => api<Order>(`/api/orders/${id}`);

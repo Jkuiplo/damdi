@@ -104,6 +104,23 @@ SELECT o.id, o.customer_id, r.id, r.name, r.address, r.lat, r.lng,
 FROM seed_order o JOIN seed_restaurant r ON r.idx = o.r_idx
 ON CONFLICT (id) DO NOTHING;
 
+-- Phase 4 checkout details for the seed orders (only those still without them, so a rerun
+-- changes nothing): a structured address, the customer's phone, every 3rd order paid by card (demo).
+UPDATE orders o
+SET address_street    = (ARRAY['Kabanbay Batyr', 'Turan', 'Mangilik El', 'Kunayev', 'Dostyk', 'Syganak'])[1 + so.n % 6],
+    address_building  = (so.n % 90 + 1)::text,
+    address_apartment = CASE WHEN so.n % 3 <> 2 THEN (so.n * 7 % 120 + 1)::text END,
+    address_entrance  = CASE WHEN so.n % 3 <> 2 THEN (1 + so.n % 4)::text END,
+    address_floor     = CASE WHEN so.n % 3 <> 2 THEN (1 + so.n % 12)::text END,
+    address_intercom  = CASE WHEN so.n % 8 = 1 THEN (so.n * 7 % 120 + 1)::text || 'K' END,
+    dropoff_address   = (ARRAY['Kabanbay Batyr', 'Turan', 'Mangilik El', 'Kunayev', 'Dostyk', 'Syganak'])[1 + so.n % 6]
+                        || ' ' || (so.n % 90 + 1),
+    contact_phone     = CASE WHEN so.n % 40 = 0 THEN '+77010000002'
+                             ELSE '+7701' || lpad((1000000 + so.n % 25)::text, 7, '0') END,
+    payment_method    = CASE WHEN so.n % 3 = 0 THEN 'CARD' ELSE 'CASH' END
+FROM seed_order so
+WHERE o.id = so.id AND o.address_street IS NULL;
+
 -- 1 or 2 lines per order.
 INSERT INTO order_items (id, order_id, menu_item_id, name, unit_price_minor, quantity)
 SELECT md5('seed-item-' || o.n || '-' || line)::uuid, o.id, i.id, i.name, i.price,
