@@ -172,3 +172,19 @@ JOIN order_status_history h ON h.order_id = o.id AND h.to_status = 'DELIVERED'
 CROSS JOIN LATERAL (SELECT ('x' || substr(md5('seed-rating-' || n || '-' || i.menu_item_id), 1, 2))::bit(8)::int % 16 AS v) g
 WHERE n % 7 <> 0   -- not n % 5: that is also how the seed picks the restaurant
 ON CONFLICT (order_id, menu_item_id) DO NOTHING;
+
+-- Phase 7: a few "add your restaurant" requests, so the admin inbox is not empty.
+-- Made-up people and numbers; no ip_hash (they did not come through the form).
+INSERT INTO partner_requests (id, name, restaurant_name, contact, message, status, note, handled_by,
+                              created_at, updated_at) VALUES
+ ('77777777-0000-4000-8000-000000000001', 'Aigerim', 'Baursak House', '+7 701 555 0101',
+  'Family bakery near Khan Shatyr, baursaks and samsa. We deliver 40-60 orders a day ourselves.',
+  'NEW', NULL, NULL, now() - interval '3 hours', now() - interval '3 hours'),
+ ('77777777-0000-4000-8000-000000000002', 'Daniyar', 'Steppe Grill', 'grill@example.kz',
+  'Shashlik and kebabs on the left bank. Interested in delivery, what are the fees?',
+  'CONTACTED', 'Called, sending the contract on Monday.', '55555555-0000-4000-8000-000000000001',
+  now() - interval '2 days', now() - interval '1 day'),
+ ('77777777-0000-4000-8000-000000000003', 'Test', 'asdf', 'test@example.com', NULL,
+  'REJECTED', 'Not a real restaurant.', '55555555-0000-4000-8000-000000000001',
+  now() - interval '5 days', now() - interval '5 days')
+ON CONFLICT (id) DO NOTHING;

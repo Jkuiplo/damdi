@@ -18,6 +18,7 @@ import { StopListPage } from "./features/restaurant/StopListPage";
 import { TodayPage } from "./features/restaurant/TodayPage";
 import { AdminDashboard } from "./features/admin/AdminDashboard";
 import { AdminOrdersPage } from "./features/admin/AdminOrdersPage";
+import { AdminRequestsPage } from "./features/admin/AdminRequestsPage";
 import { AdminRestaurantsPage } from "./features/admin/AdminRestaurantsPage";
 import { AdminRestaurantPage } from "./features/admin/AdminRestaurantPage";
 import { AdminCouriersPage } from "./features/admin/AdminCouriersPage";
@@ -83,6 +84,7 @@ export const router = createBrowserRouter([
                 children: [
                   { path: "/admin", element: <AdminDashboard /> },
                   { path: "/admin/orders", element: <AdminOrdersPage /> },
+                  { path: "/admin/requests", element: <AdminRequestsPage /> },
                   { path: "/admin/restaurants", element: <AdminRestaurantsPage /> },
                   { path: "/admin/restaurants/:id", element: <AdminRestaurantPage /> },
                   { path: "/admin/couriers", element: <AdminCouriersPage /> },

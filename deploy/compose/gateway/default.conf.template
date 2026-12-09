@@ -32,6 +32,9 @@ resolver ${GATEWAY_RESOLVER} valid=10s ipv6=off;
 
 # Brute-force protection for login: 30 attempts/minute per client IP (burst 20).
 limit_req_zone $binary_remote_addr zone=login:10m rate=30r/m;
+# Public "add your restaurant" form: 10 a minute per IP (burst 5) against floods. order-service
+# also counts per IP per hour in the database (PARTNER_REQUESTS_PER_HOUR, 5 in production).
+limit_req_zone $binary_remote_addr zone=partner:10m rate=10r/m;
 
 server {
     listen 8080;

@@ -1,15 +1,17 @@
 import { NavLink, Outlet, useNavigate } from "react-router";
-import { BarChart3, Bike, BookOpen, ChefHat, CircleUserRound, LayoutDashboard, ListX, LogOut, Receipt, ScrollText, ShoppingBag, Store, Users, UtensilsCrossed } from "lucide-react";
+import { BarChart3, Bike, BookOpen, Inbox, ChefHat, CircleUserRound, LayoutDashboard, ListX, LogOut, Receipt, ScrollText, ShoppingBag, Store, Users, UtensilsCrossed } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Role } from "../api/types";
 import { homeFor, useAuth } from "../auth/AuthContext";
 import { useCart } from "../cart/CartContext";
 import { APP_NAME } from "../config";
+import { NewRequestsBadge } from "../features/admin/NewRequestsBadge";
 
 interface NavItem {
   to: string;
   label: string;
   icon: ReactNode;
+  badge?: ReactNode;
 }
 
 const NAV: Record<Role, NavItem[]> = {
@@ -34,6 +36,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/admin/restaurants", label: "Restaurants", icon: <Store className="size-4" /> },
     { to: "/admin/couriers", label: "Couriers", icon: <Bike className="size-4" /> },
     { to: "/admin/users", label: "Users", icon: <Users className="size-4" /> },
+    { to: "/admin/requests", label: "Requests", icon: <Inbox className="size-4" />, badge: <NewRequestsBadge /> },
     { to: "/admin/audit", label: "Audit log", icon: <ScrollText className="size-4" /> },
   ],
 };
@@ -121,6 +124,7 @@ function NavTab({ item }: { item: NavItem }) {
     >
       {item.icon}
       {item.label}
+      {item.badge}
     </NavLink>
   );
 }

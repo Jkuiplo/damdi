@@ -1,3 +1,4 @@
+import { useCallback, useState } from "react";
 import { Link, Navigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Bike, Camera, ChefHat, MapPin } from "lucide-react";
@@ -8,11 +9,14 @@ import { RestaurantCard } from "../../components/RestaurantCard";
 import { Spinner } from "../../components/ui";
 import { APP_NAME } from "../../config";
 import { runtimeConfig } from "../../lib/runtimeConfig";
+import { PartnerForm } from "./PartnerForm";
 
 /** Public start page. Signed-in users go straight to their own area. */
 export function LandingPage() {
   const { user } = useAuth();
   const restaurants = useQuery({ queryKey: ["restaurants", ""], queryFn: () => listRestaurants(), enabled: !user });
+  const [partnerForm, setPartnerForm] = useState(false);
+  const closePartnerForm = useCallback(() => setPartnerForm(false), []);   // stable: the sheet's effect depends on it
   if (user) return <Navigate to={homeFor(user.role)} replace />;
   const city = runtimeConfig().city;
 
@@ -67,8 +71,12 @@ export function LandingPage() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-6 text-sm text-ink-muted">
           <span>© {new Date().getFullYear()} {APP_NAME}</span>
           <span>Restaurant partners and couriers: log in with the account we gave you.</span>
+          <button className="font-semibold text-primary-dark hover:underline" onClick={() => setPartnerForm(true)}>
+            Contact us / Add your restaurant
+          </button>
         </div>
       </footer>
+      {partnerForm && <PartnerForm onClose={closePartnerForm} />}
     </div>
   );
 }

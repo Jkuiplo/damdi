@@ -286,4 +286,30 @@ expect 403 GET "$TODAY" "$OTHER_STAFF" >/dev/null && ok "staff of another restau
 expect 403 GET "$TODAY" "$CUSTOMER" >/dev/null && ok "customers: 403"
 expect 200 POST "/api/orders/$K_ORDER/transitions" "$STAFF" '{"to":"CANCELLED","reason":"smoke test"}' >/dev/null && ok "clean up: order cancelled"
 
+step "15. Partner requests: public form, honeypot, admin inbox"
+P_NAME="Smoke Bakery $RUN_ID"
+expect 202 POST /api/partner-requests "" "{\"name\":\"Aigerim\",\"restaurantName\":\"$P_NAME\",
+  \"contact\":\"+7 701 555 0101\",\"message\":\"smoke test\",\"website\":\"\"}" >/dev/null && ok "sent without logging in (202)"
+expect 202 POST /api/partner-requests "" "{\"name\":\"Bot\",\"restaurantName\":\"$P_NAME bot\",
+  \"contact\":\"bot@example.com\",\"website\":\"http://spam.example\"}" >/dev/null && ok "honeypot filled: same answer (202)"
+R=$(expect 400 POST /api/partner-requests "" '{"name":"A","restaurantName":"B","contact":"call me"}')
+check "invalid fields -> 400 with one message per field" '[.errors[].field] | sort == ["contact","name","restaurantName"]' "$R"
+expect 401 GET /api/admin/partner-requests "" >/dev/null && ok "inbox needs a login (401)"
+expect 403 GET /api/admin/partner-requests "$CUSTOMER" >/dev/null && ok "inbox is admin only (403)"
+R=$(expect 200 GET "/api/admin/partner-requests?status=NEW&size=100" "$ADMIN")
+check "the request is in the inbox as NEW, with counts per status" \
+  "(.requests.content | map(select(.restaurantName == \"$P_NAME\")) | length == 1) and .counts.NEW >= 1" "$R"
+check "the honeypot request was not stored" \
+  "[.requests.content[] | select(.restaurantName == \"$P_NAME bot\")] | length == 0" "$R"
+P_ID=$(jq -r --arg n "$P_NAME" '.requests.content[] | select(.restaurantName == $n) | .id' <<<"$R")
+check "phone recognised as such" '.contactKind == "PHONE"' "$(expect 200 GET "/api/admin/partner-requests/$P_ID" "$ADMIN")"
+R=$(expect 200 PATCH "/api/admin/partner-requests/$P_ID" "$ADMIN" '{"status":"CONTACTED","note":"smoke test"}')
+check "admin marks it contacted, with a note" '.status == "CONTACTED" and .note == "smoke test" and .handledByName != null' "$R"
+expect 400 PATCH "/api/admin/partner-requests/$P_ID" "$ADMIN" '{"status":"CREATED"}' >/dev/null \
+  && ok "CREATED without the new restaurant's id -> 400"
+R=$(expect 200 GET "/api/admin/audit?action=PARTNER_REQUEST_STATUS_CHANGED&targetId=$P_ID" "$ADMIN")
+check "the status change is in the audit log (no personal data)" \
+  '.content | length == 1 and .[0].details == {"from":"NEW","to":"CONTACTED"}' "$R"
+expect 200 PATCH "/api/admin/partner-requests/$P_ID" "$ADMIN" '{"status":"REJECTED"}' >/dev/null && ok "clean up: rejected"
+
 printf '\n\033[32mAll %d checks passed.\033[0m Logs: grep %s across services.\n' "$pass" "$RUN_ID"

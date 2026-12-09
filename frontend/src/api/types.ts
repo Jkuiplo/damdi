@@ -250,7 +250,7 @@ export interface Address {
 export type AuditAction =
   | "USER_CREATED" | "USER_UPDATED" | "USER_BLOCKED" | "USER_UNBLOCKED" | "PASSWORD_RESET"
   | "PROFILE_UPDATED" | "PASSWORD_CHANGED" | "ACCOUNT_LOCKED" | "ORDER_CANCELLED" | "ORDER_FORCE_STATUS"
-  | "ORDER_COURIER_REASSIGNED";
+  | "ORDER_COURIER_REASSIGNED" | "PARTNER_REQUEST_STATUS_CHANGED";
 
 /** restaurant-service's audit log (restaurants and menus) */
 export type RestaurantAuditAction =
@@ -281,7 +281,7 @@ export interface AuditEntry {
   actorName: string | null;
   actorRole: string;               // a role, or SYSTEM
   action: AuditAction;
-  targetType: "USER" | "ORDER";
+  targetType: "USER" | "ORDER" | "PARTNER_REQUEST";
   targetId: string;
   targetName: string | null;       // users only
   details: Record<string, unknown>;
@@ -335,4 +335,27 @@ export interface KitchenToday {
   lateNow: number;
   /** orders placed per hour today, 24 numbers */
   byHour: number[];
+}
+
+export type PartnerRequestStatus = "NEW" | "CONTACTED" | "CREATED" | "REJECTED";
+
+/** "Add your restaurant" request from the landing page (admin view). */
+export interface PartnerRequest {
+  id: string;
+  name: string;
+  restaurantName: string;
+  contact: string;
+  contactKind: "PHONE" | "EMAIL";
+  message: string | null;
+  status: PartnerRequestStatus;
+  note: string | null;
+  restaurantId: string | null;
+  handledByName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PartnerRequestPage {
+  requests: Page<PartnerRequest>;
+  counts: Record<PartnerRequestStatus, number>;
 }
