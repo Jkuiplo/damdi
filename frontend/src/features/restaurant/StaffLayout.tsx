@@ -12,19 +12,22 @@ export function StaffLayout() {
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+      <div className="-mt-4 mb-6 flex flex-wrap items-center justify-end gap-2 md:-mt-6">
         {alerts.waiting > 0 && (
-          <div role="alert" className="mr-auto flex items-center gap-2 rounded-xl bg-accent px-3 py-2 text-sm font-bold text-white">
-            <BellRing className="size-4 motion-safe:animate-bounce" />
-            {alerts.waiting} new order{alerts.waiting > 1 ? "s" : ""} waiting
-            {!onQueue && <Link to="/kitchen" className="underline">Open the queue</Link>}
+          <div role="alert" className="enter mr-auto flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-full bg-ink py-2 pl-4 pr-2 text-sm font-semibold text-on-dark">
+            <BellRing className="size-4 motion-safe:animate-bounce" aria-hidden />
+            <span className="num">{alerts.waiting} new order{alerts.waiting > 1 ? "s" : ""} waiting</span>
+            {!onQueue && (
+              <Link to="/kitchen" className="rounded-full bg-on-dark px-4 py-1 text-ink transition-colors hover:bg-action-tint">Open the queue</Link>
+            )}
           </div>
         )}
         {alerts.soundBlocked && (
-          <span className="text-xs text-ink-muted">The browser blocked the sound: click anywhere to enable it</span>
+          <span className="text-[13px] text-muted">The browser blocked the sound: click anywhere to enable it</span>
         )}
-        <Button variant="secondary" className="py-1.5 text-sm" aria-pressed={alerts.soundOn} onClick={() => void alerts.toggleSound()}>
-          {alerts.soundOn ? <><Volume2 className="size-4" /> Sound on</> : <><VolumeX className="size-4" /> Sound off</>}
+        <Button variant={alerts.soundOn ? "ink" : "secondary"} size="sm" aria-pressed={alerts.soundOn}
+          onClick={() => void alerts.toggleSound()}>
+          {alerts.soundOn ? <><Volume2 className="size-4" aria-hidden /> Sound on</> : <><VolumeX className="size-4" aria-hidden /> Sound off</>}
         </Button>
       </div>
       <Outlet />

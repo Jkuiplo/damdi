@@ -56,7 +56,7 @@ export function BaseMap({
   useEffect(() => fit(600), [key]);
   const first = fitTo[0];
   return (
-    <div className={`relative overflow-hidden rounded-[var(--radius-card)] border border-line ${className}`}>
+    <div className={`relative overflow-hidden rounded-[var(--radius-card)] border border-line-soft bg-placeholder ${className}`}>
       <Map
         ref={ref}
         mapStyle={style}

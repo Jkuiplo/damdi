@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Receipt, Star } from "lucide-react";
 import { myOrders, ordersToRate } from "../../api/endpoints";
 import { StatusBadge } from "../../components/StatusBadge";
-import { Card, EmptyState, PageHeader, Spinner } from "../../components/ui";
+import { EmptyState, PageHeader, Spinner } from "../../components/ui";
 import { POLL } from "../../config";
 import { dateTime, money } from "../../lib/format";
 
@@ -19,35 +19,36 @@ export function OrdersPage() {
     <div>
       <PageHeader title="My orders" />
       {data?.length === 0 && <EmptyState icon={<Receipt />} title="No orders yet" />}
-      {active.length > 0 && <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-muted">In progress</h2>}
-      <div className="mb-6 space-y-3">{active.map((o) => <OrderRow key={o.id} order={o} />)}</div>
-      {past.length > 0 && <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-muted">History</h2>}
-      <div className="space-y-3">{past.map((o) => <OrderRow key={o.id} order={o} rate={rateable.has(o.id)} />)}</div>
+      {active.length > 0 && <h2 className="eyebrow mb-4">In progress</h2>}
+      <div className="mb-12 space-y-3">{active.map((o, i) => <OrderRow key={o.id} order={o} index={i} />)}</div>
+      {past.length > 0 && <h2 className="eyebrow mb-4">History</h2>}
+      <div className="space-y-3">{past.map((o, i) => <OrderRow key={o.id} order={o} index={i} rate={rateable.has(o.id)} />)}</div>
     </div>
   );
 }
 
-function OrderRow({ order, rate = false }: { order: import("../../api/types").Order; rate?: boolean }) {
+function OrderRow({ order, rate = false, index = 0 }: { order: import("../../api/types").Order; rate?: boolean; index?: number }) {
   return (
-    <Link to={`/orders/${order.id}`}>
-      <Card className="flex items-center gap-4 p-4 transition hover:border-primary">
+    <Link to={`/orders/${order.id}`} style={{ "--i": index } as React.CSSProperties}
+      className="enter card card-link group flex items-center gap-4 p-4 sm:px-6">
+      <div className="contents">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="font-semibold">{order.restaurantName}</p>
+            <p className="h3">{order.restaurantName}</p>
             <StatusBadge status={order.status} />
             {rate && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold">
-                <Star className="size-3 fill-accent text-accent" aria-hidden /> Rate the food
+              <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-3 py-1 text-xs font-semibold ring-1 ring-inset ring-line">
+                <Star className="size-3 fill-spark text-spark" aria-hidden /> Rate the food
               </span>
             )}
           </div>
-          <p className="mt-1 truncate text-sm text-ink-muted">
+          <p className="mt-1 truncate text-sm text-muted">
             {dateTime(order.createdAt)} · {order.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")}
           </p>
         </div>
-        <span className="font-semibold">{money(order.totalMinor)}</span>
-        <ChevronRight className="size-4 text-ink-muted" />
-      </Card>
+        <span className="num font-semibold">{money(order.totalMinor)}</span>
+        <ChevronRight className="size-5 text-muted transition-transform duration-200 group-hover:translate-x-1" aria-hidden />
+      </div>
     </Link>
   );
 }

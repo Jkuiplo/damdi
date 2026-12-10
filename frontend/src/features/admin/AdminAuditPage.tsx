@@ -95,7 +95,7 @@ export function AdminAuditPage() {
         id: e.id, at: e.at, actorRole: e.actorRole, actorName: e.actorName, action: ACTIONS[e.action] ?? e.action,
         details: e.details,
         about: (
-          <button className="hover:underline" title="Show only this" onClick={() => update({ targetType: e.targetType, targetId: e.targetId })}>
+          <button className="rounded-md text-left underline-offset-4 hover:underline pointer-coarse:min-h-11" title="Show only this" onClick={() => update({ targetType: e.targetType, targetId: e.targetId })}>
             {e.targetType === "USER" ? (e.targetName ?? "Deleted user")
               : e.targetType === "PARTNER_REQUEST" ? `Request #${shortId(e.targetId)}` : `Order #${shortId(e.targetId)}`}
           </button>
@@ -107,12 +107,12 @@ export function AdminAuditPage() {
         about: (
           <>
             {e.targetType !== "RESTAURANT" && (
-              <button className="hover:underline" title="Show only this" onClick={() => update({ targetType: e.targetType, targetId: e.targetId })}>
+              <button className="rounded-md text-left underline-offset-4 hover:underline pointer-coarse:min-h-11" title="Show only this" onClick={() => update({ targetType: e.targetType, targetId: e.targetId })}>
                 {e.targetName}
               </button>
             )}
-            {e.targetType !== "RESTAURANT" && <span className="text-ink-muted"> · </span>}
-            <button className="hover:underline" title="Show only this restaurant" onClick={() => update({ restaurantId: e.restaurantId })}>
+            {e.targetType !== "RESTAURANT" && <span className="text-muted"> · </span>}
+            <button className="rounded-md text-left underline-offset-4 hover:underline pointer-coarse:min-h-11" title="Show only this restaurant" onClick={() => update({ restaurantId: e.restaurantId })}>
               {e.restaurantName ?? "Deleted restaurant"}
             </button>
           </>
@@ -126,15 +126,15 @@ export function AdminAuditPage() {
   return (
     <div>
       <PageHeader title="Audit log" subtitle="Who did what and when. Entries cannot be changed or deleted." />
-      <div role="tablist" aria-label="Log" className="mb-3 flex gap-1">
+      <div role="tablist" aria-label="Log" className="mb-6 flex flex-wrap gap-2">
         {[["accounts", "Accounts & orders"], ["restaurants", "Restaurants & menus"]].map(([id, label]) => (
           <button key={id} role="tab" aria-selected={source === id} onClick={() => switchSource(id)}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold ${source === id ? "bg-primary-soft" : "text-ink-muted hover:bg-primary-soft/60"}`}>
+            className="chip font-semibold">
             {label}
           </button>
         ))}
       </div>
-      <div className="mb-4 flex flex-wrap items-end gap-2">
+      <div className="mb-6 grid gap-2 sm:flex sm:flex-wrap sm:items-end">
         <Select aria-label="Action" value={filter.action} onChange={(e) => set("action", e.target.value)} className="sm:max-w-64">
           <option value="">All actions</option>
           {Object.entries(actions).map(([a, label]) => <option key={a} value={a}>{label}</option>)}
@@ -145,42 +145,42 @@ export function AdminAuditPage() {
         <Input aria-label="From" type="date" value={filter.from} onChange={(e) => set("from", e.target.value)} className="sm:max-w-44" />
         <Input aria-label="To" type="date" value={filter.to} onChange={(e) => set("to", e.target.value)} className="sm:max-w-44" />
         {filter.targetId && (
-          <Button variant="secondary" onClick={() => set("targetId", "")}>One {filter.targetType === "ORDER" ? "order" : "item"} only ✕</Button>
+          <Button variant="ink" size="sm" onClick={() => set("targetId", "")}>One {filter.targetType === "ORDER" ? "order" : "item"} only ✕</Button>
         )}
         {filter.restaurantId && (
-          <Button variant="secondary" onClick={() => set("restaurantId", "")}>One restaurant only ✕</Button>
+          <Button variant="ink" size="sm" onClick={() => set("restaurantId", "")}>One restaurant only ✕</Button>
         )}
       </div>
       {query.error && <ErrorBox>{errorMessage(query.error)}</ErrorBox>}
       {query.isLoading && <Spinner />}
       {page && page.content.length === 0 && <EmptyState title="Nothing logged for these filters" />}
       {page && page.content.length > 0 && (
-        <Card className="overflow-x-auto">
+        <Card className="overflow-x-auto p-2">
           <table className="w-full min-w-[760px] text-sm">
-            <thead className="border-b border-line text-left text-xs text-ink-muted">
-              <tr>{["When", "Who", "What", "About", "Details"].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr>
+            <thead className="text-left">
+              <tr>{["When", "Who", "What", "About", "Details"].map((h) => <th key={h} className="eyebrow px-4 py-3">{h}</th>)}</tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody>
               {rows.map((e) => (
-                <tr key={e.id}>
-                  <td className="whitespace-nowrap px-4 py-3 text-ink-muted">{dateTime(e.at)}</td>
+                <tr key={e.id} className="row-hover border-t border-line-soft">
+                  <td className="num whitespace-nowrap px-4 py-3 text-muted">{dateTime(e.at)}</td>
                   <td className="px-4 py-3">
-                    {e.actorRole === "SYSTEM" ? <span className="text-ink-muted">System</span> : (
-                      <>{e.actorName ?? "Unknown user"} <span className="text-xs text-ink-muted">{e.actorRole.replace("_", " ").toLowerCase()}</span></>
+                    {e.actorRole === "SYSTEM" ? <span className="text-muted">System</span> : (
+                      <>{e.actorName ?? "Unknown user"} <span className="text-xs text-muted">{e.actorRole.replace("_", " ").toLowerCase()}</span></>
                     )}
                   </td>
                   <td className="px-4 py-3 font-semibold">{e.action}</td>
                   <td className="px-4 py-3">{e.about}</td>
-                  <td className="px-4 py-3 text-ink-muted">{details(e.details)}</td>
+                  <td className="px-4 py-3 text-muted">{details(e.details)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <div className="flex items-center justify-between border-t border-line px-4 py-3 text-sm text-ink-muted">
-            <span>{page.totalElements} entries</span>
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line-soft px-4 pb-2 pt-4 text-sm text-muted">
+            <span className="num">{page.totalElements} entries</span>
             <div className="flex gap-2">
-              <Button variant="secondary" disabled={filter.page === 0} onClick={() => set("page", String(filter.page - 1))}>Newer</Button>
-              <Button variant="secondary" disabled={filter.page + 1 >= page.totalPages} onClick={() => set("page", String(filter.page + 1))}>Older</Button>
+              <Button variant="secondary" size="sm" disabled={filter.page === 0} onClick={() => set("page", String(filter.page - 1))}>Newer</Button>
+              <Button variant="secondary" size="sm" disabled={filter.page + 1 >= page.totalPages} onClick={() => set("page", String(filter.page + 1))}>Older</Button>
             </div>
           </div>
         </Card>

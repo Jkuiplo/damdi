@@ -10,9 +10,9 @@ import { checkPictureFile, PICTURE_TYPES, shrinkPicture } from "../../lib/pictur
  * Choose, replace or remove the picture of a restaurant or a dish. It is saved at once (not with
  * the form's Save button): the file goes straight to storage, then the server checks it.
  */
-export function ImagePicker({ restaurantId, target, targetId, name, imageUrl, onChanged }: {
+export function ImagePicker({ restaurantId, target, targetId, name, imageUrl, onChanged, category }: {
   restaurantId: string; target: PictureTarget; targetId: string; name: string;
-  imageUrl: string | null; onChanged: () => void;
+  imageUrl: string | null; onChanged: () => void; category?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const inputId = useId();
@@ -40,23 +40,24 @@ export function ImagePicker({ restaurantId, target, targetId, name, imageUrl, on
 
   const error = problem ?? (upload.error ? errorMessage(upload.error) : remove.error ? errorMessage(remove.error) : null);
   return (
-    <div className="flex items-center gap-4">
-      <Picture src={preview ?? imageUrl} text={name} className={`size-24 shrink-0 rounded-xl text-2xl ${busy ? "opacity-60" : ""}`} />
-      <div className="space-y-2">
+    <div className="flex flex-wrap items-start gap-4">
+      <Picture src={preview ?? imageUrl} text={name} kind={target === "MENU_ITEM" ? "dish" : "restaurant"} category={category}
+        className={`size-24 shrink-0 rounded-[var(--radius-field)] text-2xl transition-opacity ${busy ? "opacity-60" : ""}`} />
+      <div className="min-w-0 flex-1 space-y-2">
         <input ref={input} id={inputId} type="file" accept={PICTURE_TYPES.join(",")} className="sr-only"
           aria-label={`Picture of ${name}`} onChange={choose} disabled={busy} />
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="secondary" loading={upload.isPending} disabled={busy}
+          <Button type="button" variant="secondary" size="sm" loading={upload.isPending} disabled={busy}
             onClick={() => input.current?.click()}>
             {imageUrl ? "Change picture" : "Add picture"}
           </Button>
           {imageUrl && (
-            <Button type="button" variant="secondary" loading={remove.isPending} disabled={busy}
+            <Button type="button" variant="danger" size="sm" loading={remove.isPending} disabled={busy}
               onClick={() => remove.mutate()}>Remove picture</Button>
           )}
         </div>
-        <p className="text-xs text-ink-muted">JPEG, PNG or WebP. Large photos are made smaller before upload.</p>
-        {upload.isSuccess && !busy && <p role="status" className="text-xs text-primary-dark">Picture saved.</p>}
+        <p className="text-[13px] text-muted">JPEG, PNG or WebP. Large photos are made smaller before upload.</p>
+        {upload.isSuccess && !busy && <p role="status" className="text-[13px] font-semibold text-ink">Picture saved.</p>}
         {error && <ErrorBox>{error}</ErrorBox>}
       </div>
     </div>

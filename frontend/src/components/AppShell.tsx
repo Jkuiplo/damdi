@@ -1,10 +1,11 @@
 import { NavLink, Outlet, useNavigate } from "react-router";
 import { BarChart3, Bike, BookOpen, Headset, Inbox, ChefHat, CircleUserRound, LayoutDashboard, ListX, LogOut, Receipt, ScrollText, ShoppingBag, Store, Users, UtensilsCrossed } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { Role } from "../api/types";
 import { homeFor, useAuth } from "../auth/AuthContext";
 import { useCart } from "../cart/CartContext";
 import { APP_NAME } from "../config";
+import { IconButton } from "./ui";
 import { NewRequestsBadge } from "../features/admin/NewRequestsBadge";
 import { SupportChat } from "../features/support/SupportChat";
 import { SupportWaitingBadge } from "../features/support/SupportWaitingBadge";
@@ -44,70 +45,90 @@ const NAV: Record<Role, NavItem[]> = {
   ],
 };
 
-export function Logo() {
+export function Logo({ compact = false }: { compact?: boolean }) {
   return (
-    <span className="flex items-center gap-2 text-xl font-extrabold tracking-tight">
-      <span className="relative flex size-8 items-center justify-center rounded-xl bg-primary text-ink">
-        d<span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-accent" />
+    <span className="flex items-center gap-2 text-xl font-extrabold tracking-[-0.03em] text-ink">
+      <span className="relative flex size-9 items-center justify-center rounded-[12px] bg-ink text-lg leading-none text-on-dark">
+        d<span className="absolute right-[7px] top-[7px] size-2 rounded-full bg-spark" />
       </span>
-      {APP_NAME}
+      <span className={compact ? "max-sm:sr-only" : ""}>{APP_NAME}</span>
     </span>
   );
 }
 
-/** One layout for every role: the navbar is a normal block, content (and maps) flow below it. */
+/** Content width and side padding, shared by the header and the pages. */
+export const CONTAINER = "mx-auto w-full max-w-[1240px] px-4 md:px-8";
+
+/** One layout for every role: a glass bar on top, content (and maps) flow below it. */
 export function AppShell() {
   const { user, signOut } = useAuth();
   const cart = useCart();
   const navigate = useNavigate();
+  const header = useRef<HTMLElement>(null);
+  // sticky bars below the header (menu categories) and anchor scrolling need its real height
+  useEffect(() => {
+    const el = header.current;
+    if (!el) return;
+    const set = () => document.documentElement.style.setProperty("--header-h", `${el.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   if (!user) return null; // RequireAuth redirects before this renders
   const items = NAV[user.role];
+  // many sections (admin) always get their own row; a few fit next to the logo on wide screens
+  const inline = items.length <= 4;
   const logOut = () => signOut("manual"); // RequireAuth then sends the user to the start page
 
   return (
     <div className="flex min-h-full flex-col">
-      <header className="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4">
-          <NavLink to={homeFor(user.role)} aria-label={`${APP_NAME} home`}><Logo /></NavLink>
-          <nav className="hidden gap-1 md:flex">
+      <header ref={header} className="glass-bar sticky top-0 z-30">
+        <div className={`${CONTAINER} flex h-16 items-center gap-4`}>
+          <NavLink to={homeFor(user.role)} aria-label={`${APP_NAME} home`} className="logo-link">
+            <Logo compact />
+          </NavLink>
+          {inline && <nav className="hidden gap-1 lg:flex" aria-label="Main">
             {items.map((i) => <NavTab key={i.to} item={i} />)}
-          </nav>
+          </nav>}
           <div className="ml-auto flex items-center gap-2">
             {user.role === "CUSTOMER" && (
               <button
                 onClick={() => navigate("/cart")}
-                className="relative flex items-center gap-2 rounded-xl bg-primary px-3 py-2 text-sm font-semibold text-ink"
+                className="btn btn-primary btn-sm gap-2 pl-4 pr-3"
                 aria-label={`Cart, ${cart.count} items`}
               >
-                <ShoppingBag className="size-4" />
+                <ShoppingBag className="size-4" aria-hidden />
                 <span className="hidden sm:inline">Cart</span>
                 {cart.count > 0 && (
-                  <span className="rounded-full bg-ink px-1.5 text-xs text-white">{cart.count}</span>
+                  <span className="num inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-surface px-2 text-xs font-bold text-action">
+                    {cart.count}
+                  </span>
                 )}
               </button>
             )}
             <NavLink to="/account" aria-label="Account" title="Account"
-              className="flex items-center gap-2 rounded-xl px-2 py-1 hover:bg-primary-soft">
+              className={({ isActive }) => `flex min-h-11 items-center gap-2 rounded-full py-1 pl-1 pr-1 transition-colors sm:pl-3 ${
+                isActive ? "bg-ink text-on-dark" : "text-ink hover:bg-line-soft"}`}>
               <span className="hidden text-right sm:block">
-                <span className="block text-sm font-semibold leading-tight">{user.fullName}</span>
-                <span className="block text-xs text-ink-muted">{user.role.replace("_", " ").toLowerCase()}</span>
+                <span className="block max-w-40 truncate text-sm font-semibold leading-tight">{user.fullName}</span>
+                <span className="block text-xs font-medium leading-tight">{user.role.replace("_", " ").toLowerCase()}</span>
               </span>
-              <CircleUserRound className="size-5 text-ink-muted" />
+              <CircleUserRound className="size-9 p-2" aria-hidden />
             </NavLink>
-            <button onClick={logOut} className="rounded-xl p-2 text-ink-muted hover:bg-primary-soft hover:text-ink"
-              aria-label="Log out" title="Log out">
-              <LogOut className="size-5" />
-            </button>
+            <IconButton label="Log out" onClick={logOut} tooltipSide="bottom">
+              <LogOut className="size-5" aria-hidden />
+            </IconButton>
           </div>
         </div>
-        {/* mobile: nav as a scrollable row under the bar */}
+        {/* narrow screens: nav as a scrollable row under the bar */}
         {items.length > 1 && (
-          <nav className="flex gap-1 overflow-x-auto px-3 pb-2 md:hidden">
+          <nav className={`${CONTAINER} flex gap-1 overflow-x-auto pb-2 [scrollbar-width:none] ${inline ? "lg:hidden" : ""}`} aria-label="Sections">
             {items.map((i) => <NavTab key={i.to} item={i} />)}
           </nav>
         )}
       </header>
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">
+      <main className={`${CONTAINER} flex-1 pb-24 pt-8 md:pt-12`}>
         <Outlet />
       </main>
       {user.role === "CUSTOMER" && <SupportChat />}
@@ -121,8 +142,8 @@ function NavTab({ item }: { item: NavItem }) {
       to={item.to}
       end
       className={({ isActive }) =>
-        `flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition ${
-          isActive ? "bg-primary-soft text-ink" : "text-ink-muted hover:text-ink hover:bg-primary-soft/60"
+        `flex min-h-10 pointer-coarse:min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors duration-200 active:scale-[.96] ${
+          isActive ? "bg-ink text-on-dark" : "text-ink hover:bg-line-soft"
         }`
       }
     >

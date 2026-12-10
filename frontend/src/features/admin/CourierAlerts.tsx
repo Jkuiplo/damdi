@@ -36,15 +36,16 @@ export function CourierAlerts({ onOpen }: { onOpen: (orderId: string) => void })
   if (problems.length === 0) return null;
 
   return (
-    <div role="alert" className="mb-4 rounded-2xl border border-accent bg-accent-soft p-4 text-sm">
-      <p className="mb-2 flex items-center gap-2 font-bold">
-        <BellRing className="size-4" /> {problems.length} order{problems.length === 1 ? "" : "s"} need{problems.length === 1 ? "s" : ""} a courier
+    <div role="alert" className="enter mb-6 rounded-[var(--radius-sheet)] bg-ink p-2 text-sm text-on-dark">
+      <p className="flex items-center gap-2 px-4 pb-2 pt-3 font-semibold">
+        <BellRing className="size-4" aria-hidden /> {problems.length} order{problems.length === 1 ? "" : "s"} need{problems.length === 1 ? "s" : ""} a courier
       </p>
-      <ul className="space-y-1">
+      <ul>
         {problems.map((p) => (
           <li key={p.orderId}>
-            <button className="text-left hover:underline" onClick={() => onOpen(p.orderId)}>
-              <span className="font-mono font-semibold">#{shortId(p.orderId)}</span> {p.text}
+            <button className="flex min-h-11 w-full items-center gap-2 rounded-[var(--radius-field)] px-4 py-2 text-left transition-colors hover:bg-on-dark/10 focus-visible:outline-on-dark"
+              onClick={() => onOpen(p.orderId)}>
+              <span className="num font-semibold">#{shortId(p.orderId)}</span> <span className="min-w-0 text-on-dark/80">{p.text}</span>
             </button>
           </li>
         ))}

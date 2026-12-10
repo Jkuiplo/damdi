@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ShieldAlert, X } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
 import { CourierAlerts } from "./CourierAlerts";
 import { ReassignCourier } from "./ReassignCourier";
 import { adminOrders, forceStatus, getOrder, listRestaurants } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import type { Order, OrderStatus } from "../../api/types";
 import { StatusBadge, statusLabel } from "../../components/StatusBadge";
+import { Overlay } from "../../components/Overlay";
 import { Button, Card, ErrorBox, Field, Input, PageHeader, Select, Spinner } from "../../components/ui";
 import { POLL } from "../../config";
 import { dateTime, money, shortId } from "../../lib/format";
@@ -41,7 +42,7 @@ export function AdminOrdersPage() {
     <div>
       <PageHeader title="Orders" subtitle="Every order on the platform. Click one to inspect or override." />
       <CourierAlerts onOpen={setSelected} />
-      <div className="mb-4 grid gap-3 sm:max-w-xl sm:grid-cols-2">
+      <div className="mb-6 grid gap-4 sm:max-w-xl sm:grid-cols-2">
         <Select value={status} onChange={(e) => setFilter("status", e.target.value)} aria-label="Status">
           <option value="">All statuses</option>
           {ALL.map((s) => <option key={s} value={s}>{statusLabel[s]}</option>)}
@@ -51,21 +52,23 @@ export function AdminOrdersPage() {
           {restaurants.data?.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
         </Select>
       </div>
-      <Card className="overflow-x-auto">
+      <Card className="overflow-x-auto p-2">
         <table className="w-full min-w-[640px] text-sm">
-          <thead className="border-b border-line text-left text-xs text-ink-muted">
+          <thead className="text-left">
             <tr>{["Order", "Placed", "Restaurant", "Deliver to", "Status", "Total"].map((h) =>
-              <th key={h} className={`px-4 py-3 font-semibold ${h === "Total" ? "text-right" : ""}`}>{h}</th>)}</tr>
+              <th key={h} className={`eyebrow px-4 py-3 ${h === "Total" ? "text-right" : ""}`}>{h}</th>)}</tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody>
             {list.data?.content.map((o) => (
-              <tr key={o.id} onClick={() => setSelected(o.id)} className="cursor-pointer hover:bg-primary-soft/50">
-                <td className="px-4 py-3 font-mono font-semibold">#{shortId(o.id)}</td>
-                <td className="px-4 py-3 text-ink-muted">{dateTime(o.createdAt)}</td>
+              <tr key={o.id} onClick={() => setSelected(o.id)} tabIndex={0} aria-label={`Order #${shortId(o.id)}`}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelected(o.id); } }}
+                className="row-hover cursor-pointer border-t border-line-soft focus-visible:-outline-offset-2">
+                <td className="num px-4 py-3 font-semibold">#{shortId(o.id)}</td>
+                <td className="num px-4 py-3 text-muted">{dateTime(o.createdAt)}</td>
                 <td className="px-4 py-3">{o.restaurantName}</td>
-                <td className="max-w-48 truncate px-4 py-3 text-ink-muted">{o.dropoffAddress}</td>
+                <td className="max-w-48 truncate px-4 py-3 text-muted">{o.dropoffAddress}</td>
                 <td className="px-4 py-3"><StatusBadge status={o.status} /></td>
-                <td className="px-4 py-3 text-right tabular-nums">{money(o.totalMinor)}</td>
+                <td className="num px-4 py-3 text-right font-semibold">{money(o.totalMinor)}</td>
               </tr>
             ))}
           </tbody>
@@ -73,12 +76,12 @@ export function AdminOrdersPage() {
         {list.isLoading && <Spinner />}
       </Card>
       {list.data && (
-        <div className="mt-3 flex items-center justify-between text-sm text-ink-muted">
-          <span>{list.data.totalElements} orders</span>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 text-sm text-muted">
+          <span className="num">{list.data.totalElements} orders</span>
           <div className="flex items-center gap-2">
-            <Button variant="secondary" disabled={page === 0} onClick={() => setFilter("page", String(page - 1))}>Previous</Button>
-            <span>Page {page + 1} / {Math.max(1, list.data.totalPages)}</span>
-            <Button variant="secondary" disabled={page + 1 >= list.data.totalPages}
+            <Button variant="secondary" size="sm" disabled={page === 0} onClick={() => setFilter("page", String(page - 1))}>Previous</Button>
+            <span className="num">Page {page + 1} / {Math.max(1, list.data.totalPages)}</span>
+            <Button variant="secondary" size="sm" disabled={page + 1 >= list.data.totalPages}
               onClick={() => { const n = new URLSearchParams(params); n.set("page", String(page + 1)); setParams(n); }}>Next</Button>
           </div>
         </div>
@@ -91,16 +94,9 @@ export function AdminOrdersPage() {
 function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const { data } = useQuery({ queryKey: ["order", id], queryFn: () => getOrder(id), refetchInterval: POLL.orders });
   return (
-    <div className="fixed inset-0 z-30 flex justify-end bg-ink/30" onClick={onClose}>
-      <aside className="h-full w-full max-w-xl overflow-y-auto bg-bg p-5 shadow-xl" onClick={(e) => e.stopPropagation()}
-        role="dialog" aria-modal aria-label="Order details">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold">Order #{shortId(id)}</h2>
-          <button onClick={onClose} className="rounded-lg p-1.5 hover:bg-white" aria-label="Close"><X className="size-5" /></button>
-        </div>
-        {!data ? <Spinner /> : <OrderDetails order={data} />}
-      </aside>
-    </div>
+    <Overlay title={`Order #${shortId(id)}`} label="Order details" onClose={onClose} wide>
+      <div className="px-4 pb-6 sm:px-6">{!data ? <Spinner /> : <OrderDetails order={data} />}</div>
+    </Overlay>
   );
 }
 
@@ -108,35 +104,35 @@ function OrderDetails({ order }: { order: Order }) {
   const live = useLiveDelivery(order);
   return (
     <div className="space-y-4">
-      <Card className="space-y-1 p-4 text-sm">
-        <div className="flex items-center justify-between"><StatusBadge status={order.status} /><span className="font-bold">{money(order.totalMinor)}</span></div>
-        <p><span className="text-ink-muted">From:</span> {order.restaurantName}, {order.restaurantAddress}</p>
-        <p><span className="text-ink-muted">To:</span> {order.dropoffAddress}
+      <div className="inset space-y-1 p-4 text-sm">
+        <div className="mb-2 flex items-center justify-between"><StatusBadge status={order.status} /><span className="num text-lg font-bold">{money(order.totalMinor)}</span></div>
+        <p><span className="text-muted">From:</span> {order.restaurantName}, {order.restaurantAddress}</p>
+        <p><span className="text-muted">To:</span> {order.dropoffAddress}
           {addressDetails(order.address) && `, ${addressDetails(order.address)}`}</p>
-        {order.contactPhone && <p><span className="text-ink-muted">Phone:</span> {order.contactPhone}</p>}
-        <p><span className="text-ink-muted">Payment:</span> {paymentText(order.paymentMethod, order.paymentStatus)}</p>
-        <p><span className="text-ink-muted">Items:</span> {order.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")}</p>
-        <p><span className="text-ink-muted">Courier:</span> {order.courierId ? (live.courierName ?? shortId(order.courierId)) : "not assigned"}</p>
-      </Card>
+        {order.contactPhone && <p><span className="text-muted">Phone:</span> <span className="num">{order.contactPhone}</span></p>}
+        <p><span className="text-muted">Payment:</span> {paymentText(order.paymentMethod, order.paymentStatus)}</p>
+        <p><span className="text-muted">Items:</span> {order.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")}</p>
+        <p><span className="text-muted">Courier:</span> {order.courierId ? (live.courierName ?? shortId(order.courierId)) : "not assigned"}</p>
+      </div>
       <DeliveryMap live={live} order={order} className="h-64" />
       <ReassignCourier order={order} />
       <ForceStatus order={order} />
-      <Card className="p-4">
-        <h3 className="mb-2 font-bold">Audit trail</h3>
-        <ol className="space-y-2 text-sm">
+      <section className="pt-2">
+        <h3 className="eyebrow mb-4">Audit trail</h3>
+        <ol className="space-y-3 text-sm">
           {order.history.map((h, i) => (
-            <li key={i} className="flex gap-3">
-              <span className="w-28 shrink-0 text-ink-muted">{dateTime(h.at)}</span>
-              <span>
+            <li key={i} className="flex gap-4">
+              <span className="num w-28 shrink-0 text-muted">{dateTime(h.at)}</span>
+              <span className="min-w-0">
                 {h.from ? `${statusLabel[h.from]} → ` : ""}<b>{statusLabel[h.to]}</b>
-                <span className="text-ink-muted"> by {h.actorRole.toLowerCase().replace("_", " ")}</span>
-                {h.forced && <span className="ml-1 rounded bg-accent-soft px-1.5 text-xs font-semibold">forced</span>}
-                {h.reason && <span className="block text-xs text-ink-muted">“{h.reason}”</span>}
+                <span className="text-muted"> by {h.actorRole.toLowerCase().replace("_", " ")}</span>
+                {h.forced && <span className="ml-2 rounded-full bg-ink px-2 py-px text-xs font-semibold text-on-dark">forced</span>}
+                {h.reason && <span className="block text-[13px] text-muted">“{h.reason}”</span>}
               </span>
             </li>
           ))}
         </ol>
-      </Card>
+      </section>
     </div>
   );
 }
@@ -154,10 +150,10 @@ function ForceStatus({ order }: { order: Order }) {
     },
   });
   return (
-    <Card className="border-accent/50 p-4">
-      <h3 className="mb-1 flex items-center gap-1.5 font-bold"><ShieldAlert className="size-4 text-accent" /> Override status</h3>
-      <p className="mb-3 text-xs text-ink-muted">Bypasses the normal life cycle. The reason is stored in the audit trail.</p>
-      <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
+    <Card className="p-4">
+      <h3 className="flex items-center gap-2 font-semibold"><ShieldAlert className="size-4 text-danger" aria-hidden /> Override status</h3>
+      <p className="mb-4 mt-1 text-[13px] text-muted">Bypasses the normal life cycle. The reason is stored in the audit trail.</p>
+      <div className="grid gap-4 sm:grid-cols-[180px_1fr]">
         <Field label="New status">
           <Select value={to} onChange={(e) => setTo(e.target.value as OrderStatus)}>
             {ALL.filter((s) => s !== order.status).map((s) => <option key={s} value={s}>{statusLabel[s]}</option>)}
@@ -167,8 +163,8 @@ function ForceStatus({ order }: { order: Order }) {
           <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Customer called support" />
         </Field>
       </div>
-      {force.error && <div className="mt-3"><ErrorBox>{errorMessage(force.error)}</ErrorBox></div>}
-      <Button variant="accent" className="mt-3" disabled={!reason.trim()} loading={force.isPending} onClick={() => force.mutate()}>
+      {force.error && <div className="mt-4"><ErrorBox>{errorMessage(force.error)}</ErrorBox></div>}
+      <Button variant="danger" className="mt-4 bg-danger-tint text-danger-hover" disabled={!reason.trim()} loading={force.isPending} onClick={() => force.mutate()}>
         {to === "CANCELLED" ? "Cancel order" : `Set to ${statusLabel[to]}`}
       </Button>
     </Card>

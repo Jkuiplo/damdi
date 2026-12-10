@@ -1,11 +1,13 @@
-import { useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
+import { History, KeyRound, Pencil } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createUser, listRestaurants, listUsers, resetUserPassword, updateUser } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import type { Role, User } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
-import { Button, Card, Dialog, ErrorBox, Field, Input, PageHeader, Select, Spinner } from "../../components/ui";
+import { Overlay, useOverlayClose } from "../../components/Overlay";
+import { Button, Card, ErrorBox, Field, IconButton, Input, PageHeader, Pill, Select, Spinner } from "../../components/ui";
 import { dateTime } from "../../lib/format";
 
 const ROLES: Role[] = ["CUSTOMER", "RESTAURANT_STAFF", "RESTAURANT_OWNER", "COURIER", "ADMIN"];
@@ -31,38 +33,38 @@ export function AdminUsersPage() {
 
   return (
     <div>
-      <PageHeader title="Users" actions={<Button onClick={() => setAdding((a) => !a)}>{adding ? "Close" : "Add user"}</Button>} />
+      <PageHeader title="Users" actions={<Button variant={adding ? "secondary" : "primary"} onClick={() => setAdding((a) => !a)}>{adding ? "Close" : "Add user"}</Button>} />
       {adding && <NewUser onDone={() => setAdding(false)} />}
-      <Select value={role} onChange={(e) => setRole(e.target.value)} className="mb-4 sm:max-w-60" aria-label="Filter by role">
+      <Select value={role} onChange={(e) => setRole(e.target.value)} className="mb-6 sm:max-w-64" aria-label="Filter by role">
         <option value="">All roles</option>
         {ROLES.map((r) => <option key={r} value={r}>{roleName(r)}</option>)}
       </Select>
-      {block.error && <ErrorBox>{errorMessage(block.error)}</ErrorBox>}
+      {block.error && <div className="mb-4"><ErrorBox>{errorMessage(block.error)}</ErrorBox></div>}
       {users.isLoading && <Spinner />}
-      <Card className="overflow-x-auto">
-        <table className="w-full min-w-[820px] text-sm">
-          <thead className="border-b border-line text-left text-xs text-ink-muted">
-            <tr>{["Name", "Email", "Role", "Restaurant", "Status", "Created", ""].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr>
+      <Card className="overflow-x-auto p-2">
+        <table className="w-full min-w-[960px] text-sm">
+          <thead className="text-left">
+            <tr>{["Name", "Email", "Role", "Restaurant", "Status", "Created", ""].map((h) => <th key={h} className="eyebrow px-4 py-3">{h}</th>)}</tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody>
             {users.data?.map((u) => (
-              <tr key={u.id} aria-label={u.email} className={u.enabled ? "" : "bg-line/30"}>
+              <tr key={u.id} aria-label={u.email} className={`row-hover border-t border-line-soft ${u.enabled ? "" : "bg-surface-2 text-muted"}`}>
                 <td className="px-4 py-3 font-semibold">{u.fullName}</td>
-                <td className="px-4 py-3 text-ink-muted">{u.email}</td>
+                <td className="break-all px-4 py-3 text-muted">{u.email}</td>
                 <td className="px-4 py-3">{roleName(u.role)}</td>
-                <td className="px-4 py-3 text-ink-muted">{restaurantName(u.restaurantId) ?? "—"}</td>
+                <td className="px-4 py-3 text-muted">{restaurantName(u.restaurantId) ?? "—"}</td>
                 <td className="px-4 py-3"><UserStatus user={u} /></td>
-                <td className="whitespace-nowrap px-4 py-3 text-ink-muted">{dateTime(u.createdAt)}</td>
-                <td className="px-4 py-3">
-                  <div className="flex justify-end gap-1.5 whitespace-nowrap">
-                    <Link to={`/admin/audit?targetId=${u.id}`} className="rounded-lg px-2 py-1.5 text-xs font-semibold text-ink-muted hover:bg-primary-soft">
-                      History
+                <td className="num whitespace-nowrap px-4 py-3 text-muted">{dateTime(u.createdAt)}</td>
+                <td className="px-4 py-2">
+                  <div className="flex justify-end gap-1 whitespace-nowrap">
+                    <Link to={`/admin/audit?targetId=${u.id}`} className="icon-btn" aria-label="History" data-tooltip="History">
+                      <History className="size-4" aria-hidden />
                     </Link>
-                    <Button variant="secondary" className="px-2.5 py-1.5 text-xs" onClick={() => setEditing(u)}>Edit</Button>
+                    <IconButton label="Edit" onClick={() => setEditing(u)}><Pencil className="size-4" aria-hidden /></IconButton>
                     {u.id !== me?.id && (
                       <>
-                        <Button variant="secondary" className="px-2.5 py-1.5 text-xs" onClick={() => setResetting(u)}>Reset password</Button>
-                        <Button variant={u.enabled ? "danger" : "secondary"} className="px-2.5 py-1.5 text-xs"
+                        <IconButton label="Reset password" onClick={() => setResetting(u)}><KeyRound className="size-4" aria-hidden /></IconButton>
+                        <Button variant={u.enabled ? "danger" : "secondary"} size="sm" className="ml-1 min-w-24 px-3"
                           loading={block.isPending && block.variables?.id === u.id}
                           onClick={() => block.mutate({ id: u.id, enabled: !u.enabled })}>
                           {u.enabled ? "Block" : "Unblock"}
@@ -84,16 +86,14 @@ export function AdminUsersPage() {
 
 function UserStatus({ user }: { user: User }) {
   const locked = user.lockedUntil && new Date(user.lockedUntil) > new Date();
-  const badges: [string, string, string?][] = [];
-  if (!user.enabled) badges.push(["Blocked", "bg-danger-soft text-danger"]);
-  if (locked) badges.push(["Locked", "bg-accent-soft", `Too many wrong passwords, until ${dateTime(user.lockedUntil!)}`]);
-  if (user.mustChangePassword) badges.push(["New password due", "bg-primary-soft", "Logged in with a temporary password"]);
-  if (badges.length === 0) return <span className="text-ink-muted">Active</span>;
+  const badges: [string, "danger" | "ink" | "tint", string?][] = [];
+  if (!user.enabled) badges.push(["Blocked", "danger"]);
+  if (locked) badges.push(["Locked", "ink", `Too many wrong passwords, until ${dateTime(user.lockedUntil!)}`]);
+  if (user.mustChangePassword) badges.push(["New password due", "tint", "Logged in with a temporary password"]);
+  if (badges.length === 0) return <span className="text-muted">Active</span>;
   return (
     <span className="flex flex-wrap gap-1">
-      {badges.map(([text, cls, title]) => (
-        <span key={text} title={title} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${cls}`}>{text}</span>
-      ))}
+      {badges.map(([text, tone, title]) => <Pill key={text} tone={tone} title={title}>{text}</Pill>)}
     </span>
   );
 }
@@ -105,6 +105,8 @@ function EditUser({ user, onClose }: { user: User; onClose: () => void }) {
   const [phone, setPhone] = useState(user.phone ?? "");
   const [restaurantId, setRestaurantId] = useState(user.restaurantId ?? "");
   const hasRestaurant = user.role === "RESTAURANT_STAFF" || user.role === "RESTAURANT_OWNER";
+  const formId = useId();
+  const closeRef = useRef<((force?: boolean) => void) | null>(null);
   const save = useMutation({
     mutationFn: () => updateUser(user.id, {
       fullName: fullName.trim(),
@@ -114,14 +116,15 @@ function EditUser({ user, onClose }: { user: User; onClose: () => void }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
       queryClient.invalidateQueries({ queryKey: ["couriers"] });
-      onClose();
+      closeRef.current?.(true);
     },
   });
   const submit = (e: FormEvent) => { e.preventDefault(); save.mutate(); };
 
   return (
-    <Dialog title={`Edit ${user.email}`} onClose={onClose} busy={save.isPending}>
-      <form onSubmit={submit} className="space-y-4">
+    <Overlay title={`Edit ${user.email}`} onClose={onClose} busy={save.isPending} closeRef={closeRef}
+      footer={<DialogButtons formId={formId} busy={save.isPending} />}>
+      <form id={formId} onSubmit={submit} className="space-y-4 px-4 pb-6 sm:px-6">
         <Field label="Full name"><Input required maxLength={120} autoFocus value={fullName} onChange={(e) => setFullName(e.target.value)} /></Field>
         <Field label="Phone" hint="Leave empty to remove it"><Input type="tel" maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
         {hasRestaurant && (
@@ -132,12 +135,8 @@ function EditUser({ user, onClose }: { user: User; onClose: () => void }) {
           </Field>
         )}
         {save.error && <ErrorBox>{errorMessage(save.error)}</ErrorBox>}
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose} disabled={save.isPending}>Cancel</Button>
-          <Button type="submit" loading={save.isPending}>Save</Button>
-        </div>
       </form>
-    </Dialog>
+    </Overlay>
   );
 }
 
@@ -156,33 +155,34 @@ function ResetPassword({ user, onClose }: { user: User; onClose: () => void }) {
   };
 
   return (
-    <Dialog title={temporary ? `Temporary password for ${user.fullName}` : `Reset the password of ${user.fullName}?`}
+    <Overlay kind="modal" title={temporary ? `Temporary password for ${user.fullName}` : `Reset the password of ${user.fullName}?`}
       onClose={onClose} busy={reset.isPending}>
+      <div className="px-4 pb-6 sm:px-6">
       {!temporary ? (
         <>
-          <p className="mb-4 text-sm text-ink-muted">
+          <p className="mb-4 text-[15px] text-muted">
             They get a temporary password and must choose a new one at the next login. They are logged out
             everywhere now, and a login lock is lifted.
           </p>
           {reset.error && <ErrorBox>{errorMessage(reset.error)}</ErrorBox>}
-          <div className="mt-4 flex justify-end gap-2">
-            <Button variant="secondary" onClick={onClose}>Cancel</Button>
-            <Button variant="danger" loading={reset.isPending} onClick={() => reset.mutate()}>Reset password</Button>
-          </div>
+          <CloseWith label="Cancel" variant="ghost">
+            <Button variant="danger" className="bg-danger-tint text-danger-hover" loading={reset.isPending} onClick={() => reset.mutate()}>Reset password</Button>
+          </CloseWith>
         </>
       ) : (
         <>
-          <p className="mb-3 text-sm">Give it to them in person or by phone. <b>It is shown only once.</b></p>
+          <p className="mb-4 text-[15px]">Give it to them in person or by phone. <b>It is shown only once.</b></p>
           <div className="flex items-center gap-2">
-            <code aria-label="Temporary password" className="flex-1 rounded-xl bg-primary-soft px-4 py-3 text-center font-mono text-lg tracking-wider">
+            <code aria-label="Temporary password" className="num min-w-0 flex-1 break-all rounded-[var(--radius-field)] bg-surface-2 px-4 py-3 text-center font-mono text-lg tracking-wider ring-1 ring-inset ring-line">
               {temporary}
             </code>
             <Button variant="secondary" onClick={copy}>{copied ? "Copied" : "Copy"}</Button>
           </div>
-          <div className="mt-5 flex justify-end"><Button onClick={onClose}>Done</Button></div>
+          <CloseWith label="Done" variant="primary" />
         </>
       )}
-    </Dialog>
+      </div>
+    </Overlay>
   );
 }
 
@@ -207,7 +207,7 @@ function NewUser({ onDone }: { onDone: () => void }) {
   const submit = (e: FormEvent) => { e.preventDefault(); create.mutate(); };
 
   return (
-    <Card className="mb-6 p-5">
+    <Card className="enter card-pad mb-8">
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="Full name"><Input required value={form.fullName} onChange={set("fullName")} /></Field>
         <Field label="Email"><Input required type="email" value={form.email} onChange={set("email")} /></Field>
@@ -235,5 +235,27 @@ function NewUser({ onDone }: { onDone: () => void }) {
         <div className="sm:col-span-2 lg:col-span-3"><Button type="submit" loading={create.isPending}>Create user</Button></div>
       </form>
     </Card>
+  );
+}
+
+/** Cancel + Save in the overlay's sticky footer; Save submits the form by id. */
+function DialogButtons({ formId, busy }: { formId: string; busy: boolean }) {
+  const close = useOverlayClose();
+  return (
+    <div className="flex justify-end gap-2">
+      <Button type="button" variant="ghost" onClick={close} disabled={busy}>Cancel</Button>
+      <Button type="submit" form={formId} loading={busy} className="min-w-28">Save</Button>
+    </div>
+  );
+}
+
+/** A button that closes the surrounding overlay (with its animation), plus optional others after it. */
+function CloseWith({ label, variant, children }: { label: string; variant: "primary" | "ghost"; children?: React.ReactNode }) {
+  const close = useOverlayClose();
+  return (
+    <div className="mt-6 flex justify-end gap-2">
+      <Button variant={variant} onClick={close}>{label}</Button>
+      {children}
+    </div>
   );
 }

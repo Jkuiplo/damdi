@@ -44,15 +44,15 @@ export function SetPasswordPage() {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center px-4 py-10">
+    <div className="flex min-h-full items-center justify-center px-4 py-12">
       <div className="w-full max-w-md space-y-6">
         <div className="flex justify-center"><Logo /></div>
-        <Card className="p-6">
+        <Card className="p-6 sm:p-8">
           <div className="mb-4 flex items-start gap-3">
-            <span className="rounded-xl bg-primary-soft p-2"><KeyRound className="size-5" /></span>
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-action-tint text-action"><KeyRound className="size-5" aria-hidden /></span>
             <div>
               <h1 className="text-xl font-bold">Set a new password</h1>
-              <p className="text-sm text-ink-muted">
+              <p className="text-sm text-muted">
                 Hi {user.fullName.split(" ")[0]}, you logged in with a temporary password. Choose your own to continue.
               </p>
             </div>
@@ -69,7 +69,7 @@ export function SetPasswordPage() {
             {error && <ErrorBox>{error}</ErrorBox>}
             <Button type="submit" loading={busy} className="w-full">Save and continue</Button>
           </form>
-          <button onClick={() => signOut("manual")} className="mt-4 w-full text-center text-sm text-ink-muted hover:underline">
+          <button onClick={() => signOut("manual")} className="btn btn-ghost mt-4 w-full">
             Log out
           </button>
         </Card>

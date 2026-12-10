@@ -4,7 +4,7 @@ import { login } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import { homeFor, useAuth } from "../../auth/AuthContext";
 import { SET_PASSWORD_PATH } from "../../auth/RequireRole";
-import { Button, Card, ErrorBox, Field, Input } from "../../components/ui";
+import { Button, Card, ErrorBox, Field, Input, Notice } from "../../components/ui";
 import { Logo } from "../../components/AppShell";
 
 // Seeded accounts (dev profile only), so a demo needs no typing.
@@ -46,15 +46,15 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center px-4 py-10">
-      <div className="w-full max-w-md space-y-6">
-        <div className="flex flex-col items-center gap-2 text-center">
-          <Link to="/"><Logo /></Link>
-          <p className="text-sm text-ink-muted">Food from the city's best kitchens, delivered.</p>
+    <div className="flex min-h-full items-center justify-center px-4 py-12">
+      <div className="enter w-full max-w-md space-y-6">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <Link to="/" className="logo-link"><Logo /></Link>
+          <p className="text-sm text-muted">Food from the city's best kitchens, delivered.</p>
         </div>
-        <Card className="p-6">
+        <Card className="p-6 sm:p-8">
           {state?.expired && (
-            <p className="mb-4 rounded-lg bg-accent-soft px-3 py-2 text-sm">Your session has ended. Please log in again.</p>
+            <Notice tone="ink" className="mb-6">Your session has ended. Please log in again.</Notice>
           )}
           <form className="space-y-4" onSubmit={submit}>
             <Field label="Email">
@@ -65,17 +65,17 @@ export function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)} required />
             </Field>
             {error && <ErrorBox>{error}</ErrorBox>}
-            <Button type="submit" loading={busy} className="w-full">Log in</Button>
+            <Button type="submit" size="lg" loading={busy} className="w-full">Log in</Button>
           </form>
-          <p className="mt-4 text-center text-sm text-ink-muted">
-            New here? <Link to="/register" state={{ from }} className="font-semibold text-primary-dark hover:underline">Create an account</Link>
+          <p className="mt-6 text-center text-sm text-muted">
+            New here? <Link to="/register" state={{ from }} className="link">Create an account</Link>
           </p>
         </Card>
-        <Card className="p-4">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted">Demo accounts · password demo1234</p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <Card className="p-4 sm:p-6">
+          <p className="eyebrow mb-4">Demo accounts · password demo1234</p>
+          <div className="flex flex-wrap gap-2">
             {DEMO.map((d) => (
-              <Button key={d.email} variant="secondary" className="text-xs" disabled={busy}
+              <Button key={d.email} variant="secondary" size="sm" disabled={busy}
                 onClick={(e) => submit(e, { email: d.email, password: "demo1234" })}>
                 {d.label}
               </Button>

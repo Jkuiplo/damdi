@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { setOpeningHours } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import type { OpeningHours, Restaurant } from "../../api/types";
-import { Button, ErrorBox, Input } from "../../components/ui";
+import { Button, ErrorBox, Input, Segmented } from "../../components/ui";
 import { DAY_NAMES } from "../../lib/openingHours";
 import { runtimeConfig } from "../../lib/runtimeConfig";
 
@@ -44,51 +44,44 @@ export function OpeningHoursEditor({ restaurant, onSaved }: { restaurant: Restau
 
   return (
     <div>
-      <fieldset className="mb-4 flex flex-wrap gap-4 text-sm">
+      <fieldset className="mb-6">
         <legend className="sr-only">Opening hours</legend>
-        <label className="flex items-center gap-2">
-          <input type="radio" name="hours-mode" checked={alwaysOpen} onChange={() => { setAlwaysOpen(true); setSaved(false); }} />
-          Always open
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="radio" name="hours-mode" checked={!alwaysOpen} onChange={() => { setAlwaysOpen(false); setSaved(false); }} />
-          Fixed hours
-        </label>
+        <Segmented label="Opening hours mode">
+          <button type="button" aria-pressed={alwaysOpen}
+            onClick={() => { setAlwaysOpen(true); setSaved(false); }}>Always open</button>
+          <button type="button" aria-pressed={!alwaysOpen}
+            onClick={() => { setAlwaysOpen(false); setSaved(false); }}>Fixed hours</button>
+        </Segmented>
       </fieldset>
       {!alwaysOpen && (
-        <table className="mb-3 text-sm">
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={DAY_NAMES[i]} aria-label={DAY_NAMES[i]}>
-                <th scope="row" className="w-14 py-1 pr-3 text-left font-semibold">{DAY_NAMES[i]}</th>
-                <td className="py-1 pr-3">
-                  <label className="flex items-center gap-2">
-                    <input type="checkbox" checked={r.open} onChange={(e) => change(i, { open: e.target.checked })} /> Open
-                  </label>
-                </td>
-                <td className="py-1 pr-2">
-                  <Input type="time" aria-label={`${DAY_NAMES[i]} opens`} disabled={!r.open} value={r.opens} required
-                    onChange={(e) => change(i, { opens: e.target.value })} className="w-32" />
-                </td>
-                <td className="py-1 pr-2 text-ink-muted">to</td>
-                <td className="py-1 pr-2">
-                  <Input type="time" aria-label={`${DAY_NAMES[i]} closes`} disabled={!r.open} value={r.closes} required
-                    onChange={(e) => change(i, { closes: e.target.value })} className="w-32" />
-                </td>
-                <td className="py-1 text-xs text-ink-muted">
-                  {r.open && r.closes <= r.opens && (r.closes === "00:00" && r.opens === "00:00" ? "whole day" : "until the next morning")}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ul className="mb-4 divide-y divide-line-soft">
+          {rows.map((r, i) => (
+            <li key={DAY_NAMES[i]} aria-label={DAY_NAMES[i]}
+              className="grid grid-cols-[48px_1fr] items-center gap-x-4 gap-y-2 py-3 sm:grid-cols-[48px_96px_auto_auto_auto_1fr]">
+              <span className="font-semibold">{DAY_NAMES[i]}</span>
+              <label className="switch-label">
+                <input type="checkbox" role="switch" className="switch" checked={r.open} onChange={(e) => change(i, { open: e.target.checked })} /> Open
+              </label>
+              <span className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-3">
+                <Input type="time" aria-label={`${DAY_NAMES[i]} opens`} disabled={!r.open} value={r.opens} required
+                  onChange={(e) => change(i, { opens: e.target.value })} className="num w-32" />
+                <span className="text-muted">to</span>
+                <Input type="time" aria-label={`${DAY_NAMES[i]} closes`} disabled={!r.open} value={r.closes} required
+                  onChange={(e) => change(i, { closes: e.target.value })} className="num w-32" />
+              </span>
+              <span className="col-span-2 text-[13px] text-muted sm:col-span-1">
+                {r.open && r.closes <= r.opens && (r.closes === "00:00" && r.opens === "00:00" ? "whole day" : "until the next morning")}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
-      <p className="mb-3 text-xs text-ink-muted">Times are {runtimeConfig().city} local time.</p>
-      {problem && <div className="mb-3"><ErrorBox>{problem}</ErrorBox></div>}
-      {save.error && <div className="mb-3"><ErrorBox>{errorMessage(save.error)}</ErrorBox></div>}
-      <div className="flex items-center gap-3">
+      <p className="mb-4 text-[13px] text-muted">Times are {runtimeConfig().city} local time.</p>
+      {problem && <div className="mb-4"><ErrorBox>{problem}</ErrorBox></div>}
+      {save.error && <div className="mb-4"><ErrorBox>{errorMessage(save.error)}</ErrorBox></div>}
+      <div className="flex items-center gap-4">
         <Button onClick={submit} loading={save.isPending}>Save hours</Button>
-        {saved && <span role="status" className="text-sm text-primary-dark">Saved.</span>}
+        {saved && <span role="status" className="text-sm font-semibold text-ink">Saved.</span>}
       </div>
     </div>
   );

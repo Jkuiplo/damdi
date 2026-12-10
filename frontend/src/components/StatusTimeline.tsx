@@ -19,32 +19,32 @@ export function StatusTimeline({ order }: { order: Order }) {
         const done = !!at && (cancelled || i <= currentIndex);
         const current = !cancelled && i === currentIndex && step !== "DELIVERED";
         return (
-          <li key={step} className="relative flex gap-3 pb-5 last:pb-0">
+          <li key={step} className="relative flex gap-3 pb-6 last:pb-0">
             {i < STEPS.length - 1 && (
-              <span className={`absolute left-[11px] top-6 h-[calc(100%-1.25rem)] w-0.5 ${done ? "bg-primary" : "bg-line"}`} />
+              <span className={`absolute left-[11px] top-6 h-[calc(100%-1.25rem)] w-0.5 transition-colors duration-500 ${done ? "bg-ink" : "bg-line"}`} />
             )}
             <span
-              className={`relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border-2 ${
-                done ? "border-primary bg-primary text-ink" : "border-line bg-white"
-              } ${current ? "ring-4 ring-primary/25" : ""}`}
+              className={`relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-500 ${
+                done ? "border-ink bg-ink text-on-dark" : "border-line bg-surface"
+              } ${current ? "ring-4 ring-action-tint" : ""}`}
             >
               {done && <Check className="size-3.5" strokeWidth={3} aria-hidden />}
             </span>
             <div className="-mt-0.5">
-              <p className={`text-sm font-semibold ${done ? "text-ink" : "text-ink-muted"}`}>{statusLabel[step]}</p>
-              {at && <p className="text-xs text-ink-muted">{shortTime(at)}</p>}
+              <p className={`text-sm font-semibold ${done ? "text-ink" : "text-muted"}`}>{statusLabel[step]}</p>
+              {at && <p className="num text-xs text-muted">{shortTime(at)}</p>}
             </div>
           </li>
         );
       })}
       {cancelled && cancel && (
-        <li className="flex gap-3 pt-2">
-          <span className="flex size-6 items-center justify-center rounded-full bg-danger text-white">
+        <li className="flex gap-3 pt-4">
+          <span className="flex size-6 items-center justify-center rounded-full bg-danger text-on-dark">
             <X className="size-3.5" strokeWidth={3} aria-hidden />
           </span>
           <div className="-mt-0.5">
             <p className="text-sm font-semibold text-danger">Cancelled</p>
-            <p className="text-xs text-ink-muted">
+            <p className="text-xs text-muted">
               {shortTime(cancel.at)}
               {cancel.reason ? ` · ${cancel.reason}` : ""}
             </p>

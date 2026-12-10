@@ -9,8 +9,8 @@ const compactMoney = (minor: number) =>
 export function AnalyticsView({ data, platform = false }: { data: Analytics; platform?: boolean }) {
   const cancelRate = data.ordersTotal ? Math.round((data.ordersCancelled / data.ordersTotal) * 100) : 0;
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
         <KpiTile label={platform ? "Food revenue (GMV)" : "Revenue"} value={money(data.revenueMinor)} hint="Delivered orders" />
         <KpiTile label="Orders" value={String(data.ordersTotal)} hint={`${data.ordersDelivered} delivered`} />
         <KpiTile label="Average order" value={money(data.averageOrderValueMinor)} hint="Food only, per delivered order" />
@@ -18,7 +18,7 @@ export function AnalyticsView({ data, platform = false }: { data: Analytics; pla
           ? <KpiTile label="Delivery fees" value={money(data.deliveryFeesMinor)} hint={`${cancelRate}% cancelled`} />
           : <KpiTile label="Cancelled" value={`${cancelRate}%`} hint={`${data.ordersCancelled} orders`} />}
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-2">
         <ChartCard title="Revenue by day" subtitle="Delivered orders, ₸" rows={data.daily}
           columns={[
             { header: "Day", cell: (r) => shortDate(r.day) },
@@ -35,7 +35,7 @@ export function AnalyticsView({ data, platform = false }: { data: Analytics; pla
           <DailyBars data={data.daily} x="day" y="orders" format={(v) => `${v} orders`} axisFormat={String} tickFormat={shortDate} />
         </ChartCard>
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-2">
         <ChartCard title="Top items" subtitle="By quantity sold" rows={data.topItems}
           columns={[
             { header: "Item", cell: (r) => r.name },
@@ -43,7 +43,7 @@ export function AnalyticsView({ data, platform = false }: { data: Analytics; pla
             { header: "Revenue", cell: (r) => money(r.revenueMinor), align: "right" },
           ]}>
           {data.topItems.length === 0
-            ? <p className="py-8 text-center text-sm text-ink-muted">No delivered orders in this period.</p>
+            ? <p className="py-8 text-center text-sm text-muted">No delivered orders in this period.</p>
             : <RankedBars rows={data.topItems.map((i) => ({ label: i.name, value: i.quantity, display: `${i.quantity} sold` }))} />}
         </ChartCard>
         {platform && (

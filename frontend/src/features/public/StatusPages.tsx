@@ -3,7 +3,7 @@ import { Link, isRouteErrorResponse, useRouteError } from "react-router";
 import { Compass, ShieldX, TriangleAlert } from "lucide-react";
 import type { Role } from "../../api/types";
 import { homeFor, useAuth } from "../../auth/AuthContext";
-import { Logo } from "../../components/AppShell";
+import { CONTAINER, Logo } from "../../components/AppShell";
 
 const roleName = (r: Role) => r.replace("_", " ").toLowerCase();
 
@@ -11,12 +11,11 @@ function StatusPage({ icon, code, title, children }: { icon: ReactNode; code: st
   const { user } = useAuth();
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center px-4 py-16 text-center">
-      <span className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-accent-soft [&>svg]:size-7">{icon}</span>
-      <p className="text-sm font-semibold text-ink-muted">{code}</p>
-      <h1 className="mt-1 text-2xl font-bold">{title}</h1>
-      <div className="mt-2 max-w-md text-ink-muted">{children}</div>
-      <Link to={user ? homeFor(user.role) : "/"}
-        className="mt-6 rounded-xl bg-primary px-5 py-2.5 font-semibold text-ink hover:bg-primary/90">
+      <span className="mb-6 flex size-16 items-center justify-center rounded-full bg-surface text-ink ring-1 ring-inset ring-line [&>svg]:size-7 [&>svg]:stroke-[1.5]">{icon}</span>
+      <p className="eyebrow num">{code}</p>
+      <h1 className="h2 mt-2">{title}</h1>
+      <div className="mt-2 max-w-md text-muted">{children}</div>
+      <Link to={user ? homeFor(user.role) : "/"} className="btn btn-primary mt-8">
         {user ? "Go to my page" : "Go to the start page"}
       </Link>
     </div>
@@ -62,8 +61,8 @@ export function RouteErrorPage() {
 function Standalone({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-full">
-      <header className="border-b border-line bg-white">
-        <div className="mx-auto flex h-16 max-w-7xl items-center px-4"><Link to="/"><Logo /></Link></div>
+      <header className="glass-bar sticky top-0 z-30">
+        <div className={`${CONTAINER} flex h-16 items-center`}><Link to="/" className="logo-link"><Logo /></Link></div>
       </header>
       {children}
     </div>

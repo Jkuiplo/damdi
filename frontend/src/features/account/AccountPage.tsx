@@ -34,8 +34,8 @@ function Profile() {
   const submit = (e: FormEvent) => { e.preventDefault(); save.mutate(); };
 
   return (
-    <Card className="p-5">
-      <h2 className="mb-4 font-bold">Profile</h2>
+    <Card className="card-pad">
+      <h2 className="h3 mb-6">Profile</h2>
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         <Field label="Full name"><Input required maxLength={120} value={fullName} onChange={(e) => setFullName(e.target.value)} /></Field>
         <Field label="Phone" hint="Leave empty to remove it">
@@ -44,7 +44,7 @@ function Profile() {
         {save.error && <div className="sm:col-span-2"><ErrorBox>{errorMessage(save.error)}</ErrorBox></div>}
         <div className="flex items-center gap-3 sm:col-span-2">
           <Button type="submit" loading={save.isPending} disabled={!dirty}>Save profile</Button>
-          {save.isSuccess && !dirty && <span className="text-sm text-ink-muted" role="status">Saved.</span>}
+          {save.isSuccess && !dirty && <span className="text-sm font-semibold text-ink" role="status">Saved.</span>}
         </div>
       </form>
     </Card>
@@ -71,9 +71,9 @@ function Password() {
   };
 
   return (
-    <Card className="p-5">
-      <h2 className="font-bold">Password</h2>
-      <p className="mb-4 text-sm text-ink-muted">Changing it logs you out on your other devices.</p>
+    <Card className="card-pad">
+      <h2 className="h3">Password</h2>
+      <p className="mb-4 text-sm text-muted">Changing it logs you out on your other devices.</p>
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2 sm:max-w-[calc(50%-0.5rem)]">
           <Field label="Current password">
@@ -90,7 +90,7 @@ function Password() {
         {change.error && <div className="sm:col-span-2"><ErrorBox>{errorMessage(change.error)}</ErrorBox></div>}
         <div className="flex items-center gap-3 sm:col-span-2">
           <Button type="submit" loading={change.isPending}>Change password</Button>
-          {change.isSuccess && <span className="text-sm text-ink-muted" role="status">Password changed.</span>}
+          {change.isSuccess && <span className="text-sm font-semibold text-ink" role="status">Password changed.</span>}
         </div>
       </form>
     </Card>

@@ -1,24 +1,25 @@
 // Dashboard building blocks. Rules followed (see the dataviz notes in docs/architecture.md):
 // - one measure per chart, never two y-axes (revenue and order count are separate charts)
-// - single series in the brand teal; no legend needed (the title names the series)
-// - teal is below 3:1 contrast on white, so every chart has a table view and a hover tooltip
+// - single series in the action color; no legend needed (the title names the series)
+// - every chart also has a table view and a hover tooltip
 // - thin marks, 4px rounded data ends, recessive grid, values in text colors (not series color)
 import { useState, type ReactNode } from "react";
 import {
   Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
-import { Card } from "./ui";
+import { token } from "../lib/tokens";
+import { Card, Segmented } from "./ui";
 
-const SERIES = "#1FB5A3";
-const GRID = "#CFE8E4";
-const AXIS_TEXT = "#5b6776";
+// chart libraries need real color strings: read them from the tokens once per render
+const colors = () => ({ series: token("action"), grid: token("line-soft"), axis: token("muted"), cursor: token("action-tint") });
 
-export function KpiTile({ label, value, hint }: { label: string; value: string; hint?: ReactNode }) {
+/** A big number with an uppercase label above it. tone "danger" when the number is bad news. */
+export function KpiTile({ label, value, hint, tone }: { label: string; value: string; hint?: ReactNode; tone?: "danger" }) {
   return (
-    <Card className="p-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{label}</p>
-      <p className="mt-1 text-2xl font-bold tabular-nums sm:text-3xl">{value}</p>
-      {hint && <p className="mt-1 text-xs text-ink-muted">{hint}</p>}
+    <Card className="p-4 sm:p-6">
+      <p className="eyebrow">{label}</p>
+      <p className={`num mt-2 text-2xl font-bold leading-tight tracking-[-0.03em] min-[420px]:text-[28px] md:text-[32px] xl:text-[40px] xl:leading-none ${tone === "danger" ? "text-danger" : ""}`}>{value}</p>
+      {hint && <p className="mt-3 text-[13px] leading-snug text-muted">{hint}</p>}
     </Card>
   );
 }
@@ -33,30 +34,29 @@ export function ChartCard<T>({ title, subtitle, rows, columns, children }: {
 }) {
   const [asTable, setAsTable] = useState(false);
   return (
-    <Card className="p-4">
-      <div className="mb-3 flex items-start justify-between gap-2">
-        <div>
-          <h3 className="font-bold">{title}</h3>
-          {subtitle && <p className="text-xs text-ink-muted">{subtitle}</p>}
+    <Card className="card-pad">
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h3 className="h3">{title}</h3>
+          {subtitle && <p className="mt-1 text-[13px] text-muted">{subtitle}</p>}
         </div>
-        <div className="flex rounded-lg bg-bg p-0.5 text-xs font-semibold" role="group" aria-label={`${title} view`}>
+        <Segmented label={`${title} view`}>
           {["Chart", "Table"].map((v) => (
-            <button key={v} onClick={() => setAsTable(v === "Table")} aria-pressed={asTable === (v === "Table")}
-              className={`rounded-md px-2.5 py-1 ${asTable === (v === "Table") ? "bg-white shadow-sm" : "text-ink-muted"}`}>
+            <button key={v} type="button" onClick={() => setAsTable(v === "Table")} aria-pressed={asTable === (v === "Table")}>
               {v}
             </button>
           ))}
-        </div>
+        </Segmented>
       </div>
       {asTable ? (
         <div className="max-h-72 overflow-auto">
           <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-white text-left text-xs text-ink-muted">
-              <tr>{columns.map((c) => <th key={c.header} className={`py-1.5 pr-3 font-semibold ${c.align === "right" ? "text-right" : ""}`}>{c.header}</th>)}</tr>
+            <thead className="sticky top-0 bg-surface text-left">
+              <tr>{columns.map((c) => <th key={c.header} className={`eyebrow py-2 pr-4 ${c.align === "right" ? "text-right" : ""}`}>{c.header}</th>)}</tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-line-soft">
               {rows.map((r, i) => (
-                <tr key={i}>{columns.map((c) => <td key={c.header} className={`py-1.5 pr-3 tabular-nums ${c.align === "right" ? "text-right" : ""}`}>{c.cell(r)}</td>)}</tr>
+                <tr key={i} className="row-hover">{columns.map((c) => <td key={c.header} className={`num py-2 pr-4 ${c.align === "right" ? "text-right" : ""}`}>{c.cell(r)}</td>)}</tr>
               ))}
             </tbody>
           </table>
@@ -75,9 +75,9 @@ function ChartTooltip({ active, payload, label, format, labelFormat }: {
 }) {
   if (!active || !payload?.length || label == null) return null;
   return (
-    <div className="rounded-lg border border-line bg-white px-3 py-2 text-xs shadow-md">
-      <p className="text-ink-muted">{labelFormat(label)}</p>
-      <p className="text-sm font-bold text-ink">{format(payload[0].value)}</p>
+    <div className="rounded-[12px] border border-line-soft bg-surface px-3 py-2 text-xs shadow-[var(--shadow-hover)]">
+      <p className="text-muted">{labelFormat(label)}</p>
+      <p className="num text-sm font-bold text-ink">{format(payload[0].value)}</p>
     </div>
   );
 }
@@ -93,17 +93,18 @@ interface SeriesChartProps<T> {
 
 /** One value per day -> columns (revenue, order counts). */
 export function DailyBars<T>({ data, x, y, format, tickFormat, axisFormat = format }: SeriesChartProps<T>) {
+  const c = colors();
   return (
     <div className="h-64">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 4 }} barCategoryGap={2}>
-          <CartesianGrid vertical={false} stroke={GRID} strokeDasharray="0" />
-          <XAxis dataKey={x} tickFormatter={tickFormat} tick={{ fontSize: 11, fill: AXIS_TEXT }} tickLine={false}
-            axisLine={{ stroke: GRID }} minTickGap={16} />
-          <YAxis allowDecimals={false} tickFormatter={axisFormat} tick={{ fontSize: 11, fill: AXIS_TEXT }} tickLine={false} axisLine={false} width={64} />
-          <Tooltip cursor={{ fill: "rgba(31,181,163,0.10)" }}
+          <CartesianGrid vertical={false} stroke={c.grid} strokeDasharray="0" />
+          <XAxis dataKey={x} tickFormatter={tickFormat} tick={{ fontSize: 12, fill: c.axis }} tickLine={false}
+            axisLine={{ stroke: c.grid }} minTickGap={16} />
+          <YAxis allowDecimals={false} tickFormatter={axisFormat} tick={{ fontSize: 12, fill: c.axis }} tickLine={false} axisLine={false} width={64} />
+          <Tooltip cursor={{ fill: c.cursor, fillOpacity: 0.6 }}
             content={<ChartTooltip format={format} labelFormat={tickFormat} />} />
-          <Bar dataKey={y} fill={SERIES} radius={[4, 4, 0, 0]} maxBarSize={28} />
+          <Bar dataKey={y} fill={c.series} radius={[6, 6, 0, 0]} maxBarSize={28} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -114,15 +115,15 @@ export function DailyBars<T>({ data, x, y, format, tickFormat, axisFormat = form
 export function RankedBars({ rows }: { rows: { label: string; value: number; display: string }[] }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
-    <ul className="space-y-3">
+    <ul className="space-y-4">
       {rows.map((r) => (
         <li key={r.label} title={`${r.label}: ${r.display}`}>
-          <div className="mb-1 flex justify-between gap-2 text-sm">
+          <div className="mb-2 flex justify-between gap-2 text-sm">
             <span className="truncate">{r.label}</span>
-            <span className="shrink-0 font-semibold tabular-nums">{r.display}</span>
+            <span className="num shrink-0 font-semibold">{r.display}</span>
           </div>
-          <div className="h-2.5 rounded-full bg-bg">
-            <div className="h-full rounded-full bg-primary" style={{ width: `${(r.value / max) * 100}%` }} />
+          <div className="h-2 rounded-full bg-line-soft">
+            <div className="h-full rounded-full bg-action transition-[width] duration-500" style={{ width: `${(r.value / max) * 100}%` }} />
           </div>
         </li>
       ))}
@@ -133,14 +134,13 @@ export function RankedBars({ rows }: { rows: { label: string; value: number; dis
 /** Date-range presets, in one row above the charts. Returns ISO dates [from, to]. */
 export function RangePicker({ days, onChange }: { days: number; onChange: (d: number) => void }) {
   return (
-    <div className="flex rounded-xl bg-white p-1 ring-1 ring-line" role="group" aria-label="Date range">
+    <Segmented label="Date range">
       {[7, 30, 90].map((d) => (
-        <button key={d} onClick={() => onChange(d)} aria-pressed={days === d}
-          className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${days === d ? "bg-primary text-ink" : "text-ink-muted hover:text-ink"}`}>
+        <button key={d} type="button" onClick={() => onChange(d)} aria-pressed={days === d}>
           {d} days
         </button>
       ))}
-    </div>
+    </Segmented>
   );
 }
 

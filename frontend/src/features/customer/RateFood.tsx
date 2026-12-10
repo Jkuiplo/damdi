@@ -27,28 +27,28 @@ export function RateFood({ ratings, onNotNow }: { ratings: DishRatings; onNotNow
   const allDone = ratings.dishes.every((d) => d.stars != null);
 
   return (
-    <Card label="How was the food?" className="p-5">
-      <h2 className="font-bold">{allDone ? "Thank you for rating!" : "How was the food?"}</h2>
-      <p className="mb-3 text-sm text-ink-muted">
+    <Card label="How was the food?" className="card-pad">
+      <h2 className="h3">{allDone ? "Thank you for rating!" : "How was the food?"}</h2>
+      <p className="mb-4 mt-1 text-sm text-muted">
         {allDone ? "Your stars help other customers choose." : `Your order from ${ratings.restaurantName}. Ratings are anonymous.`}
       </p>
-      <ul className="space-y-2">
+      <ul className="divide-y divide-line-soft">
         {ratings.dishes.map((d) => (
-          <li key={d.menuItemId} className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-medium">{d.name}</span>
+          <li key={d.menuItemId} className="flex flex-wrap items-center justify-between gap-2 py-1">
+            <span className="text-[15px] font-medium">{d.name}</span>
             <StarInput label={`Rating for ${d.name}`} value={d.stars ?? stars[d.menuItemId] ?? null}
               disabled={d.stars != null || send.isPending || !ratings.canRate}
               onChange={(s) => setStars({ ...stars, [d.menuItemId]: s })} />
           </li>
         ))}
       </ul>
-      {send.error && <div className="mt-3"><ErrorBox>{errorMessage(send.error)}</ErrorBox></div>}
+      {send.error && <div className="mt-4"><ErrorBox>{errorMessage(send.error)}</ErrorBox></div>}
       {!allDone && ratings.canRate && (
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-6 flex flex-wrap gap-2">
           <Button loading={send.isPending} disabled={Object.keys(stars).length === 0} onClick={() => send.mutate()}>
             Send rating
           </Button>
-          {onNotNow && <Button variant="secondary" onClick={onNotNow} disabled={send.isPending}>Not now</Button>}
+          {onNotNow && <Button variant="ghost" onClick={onNotNow} disabled={send.isPending}>Not now</Button>}
         </div>
       )}
     </Card>

@@ -9,9 +9,9 @@ export function RatingBadge({ rating, className = "" }: { rating: MenuItem["rati
   return (
     <span className={`inline-flex items-center gap-1 text-xs font-semibold ${className}`}
       aria-label={rated ? `Rated ${ratingText(rating)} of 5 by ${rating!.count} customers` : "New, not enough ratings yet"}>
-      <Star className={`size-3.5 ${rated ? "fill-accent text-accent" : "text-ink-muted"}`} aria-hidden />
+      <Star className={`size-3.5 ${rated ? "fill-spark text-spark" : "text-muted"}`} aria-hidden />
       {ratingText(rating)}
-      {rated && <span className="font-normal text-ink-muted">({rating!.count})</span>}
+      {rated && <span className="num font-normal text-muted">({rating!.count})</span>}
     </span>
   );
 }
@@ -22,12 +22,12 @@ export function StarInput({ label, value, onChange, disabled }: {
 }) {
   const name = useId();
   return (
-    <div role="radiogroup" aria-label={label} className="flex gap-1">
+    <div role="radiogroup" aria-label={label} className="flex">
       {[1, 2, 3, 4, 5].map((n) => (
-        <label key={n} className={`cursor-pointer rounded-md p-0.5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary ${disabled ? "cursor-default" : ""}`}>
+        <label key={n} className={`flex size-11 items-center justify-center rounded-full transition-[background-color,transform] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-action ${disabled ? "cursor-default" : "cursor-pointer hover:bg-line-soft active:scale-[.96]"}`}>
           <input type="radio" name={name} value={n} checked={value === n} disabled={disabled}
             onChange={() => onChange(n)} className="sr-only" aria-label={`${n} star${n > 1 ? "s" : ""}`} />
-          <Star aria-hidden className={`size-7 transition ${value != null && n <= value ? "fill-accent text-accent" : "text-line"}`} />
+          <Star aria-hidden className={`size-7 transition-colors ${value != null && n <= value ? "fill-spark text-spark" : "text-muted"}`} />
         </label>
       ))}
     </div>
