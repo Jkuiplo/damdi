@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listCouriers, setCourierActive } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
-import { Button, Card, ErrorBox, PageHeader, Spinner } from "../../components/ui";
+import { Button, Card, ErrorBox, PageHeader, Pill, Spinner } from "../../components/ui";
 import { POLL } from "../../config";
 import { dateTime } from "../../lib/format";
 
@@ -15,22 +15,24 @@ export function AdminCouriersPage() {
   return (
     <div>
       <PageHeader title="Couriers" subtitle="Add new couriers on the Users page (role: courier)." />
-      {toggle.error && <ErrorBox>{errorMessage(toggle.error)}</ErrorBox>}
+      {toggle.error && <div className="mb-4"><ErrorBox>{errorMessage(toggle.error)}</ErrorBox></div>}
       {list.isLoading && <Spinner />}
-      <Card className="overflow-x-auto">
+      <Card className="overflow-x-auto p-2">
         <table className="w-full min-w-[560px] text-sm">
-          <thead className="border-b border-line text-left text-xs text-ink-muted">
-            <tr>{["Name", "Vehicle", "Status", "Last position", ""].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr>
+          <thead className="text-left">
+            <tr>{["Name", "Vehicle", "Status", "Last position", ""].map((h) => <th key={h} className="eyebrow px-4 py-3">{h}</th>)}</tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody>
             {list.data?.map((c) => (
-              <tr key={c.id}>
+              <tr key={c.id} className="row-hover border-t border-line-soft">
                 <td className="px-4 py-3 font-semibold">{c.name}</td>
-                <td className="px-4 py-3 text-ink-muted">{c.vehicle.toLowerCase()}</td>
-                <td className="px-4 py-3">{!c.active ? "Deactivated" : c.available ? "Online" : "Offline"}</td>
-                <td className="px-4 py-3 text-ink-muted">{c.location ? dateTime(c.location.updatedAt) : "never"}</td>
-                <td className="px-4 py-3 text-right">
-                  <Button variant={c.active ? "danger" : "secondary"} className="py-1.5"
+                <td className="px-4 py-3 text-muted">{c.vehicle.toLowerCase()}</td>
+                <td className="px-4 py-3">
+                  {!c.active ? <Pill tone="danger">Deactivated</Pill> : c.available ? <Pill tone="online">Online</Pill> : <Pill>Offline</Pill>}
+                </td>
+                <td className="num px-4 py-3 text-muted">{c.location ? dateTime(c.location.updatedAt) : "never"}</td>
+                <td className="px-4 py-2 text-right">
+                  <Button variant={c.active ? "danger" : "secondary"} size="sm"
                     onClick={() => toggle.mutate({ id: c.id, active: !c.active })}>
                     {c.active ? "Deactivate" : "Activate"}
                   </Button>

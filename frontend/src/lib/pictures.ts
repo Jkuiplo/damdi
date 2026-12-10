@@ -29,7 +29,7 @@ export async function shrinkPicture(file: File): Promise<Blob> {
   canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("This browser cannot prepare the picture.");
-  ctx.fillStyle = "#fff";                 // transparent PNG areas become white, not black
+  ctx.fillStyle = "white";               // transparent PNG areas become white, not black
   ctx.fillRect(0, 0, width, height);
   ctx.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();

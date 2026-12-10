@@ -10,5 +10,5 @@ export function NewRequestsBadge() {
   });
   const n = data?.counts.NEW ?? 0;
   if (n === 0) return null;
-  return <span className="rounded-full bg-accent px-1.5 text-xs font-bold text-white" aria-label={`${n} new`}>{n}</span>;
+  return <span className="count-badge" aria-label={`${n} new`}>{n}</span>;
 }

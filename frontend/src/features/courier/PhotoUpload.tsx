@@ -45,27 +45,27 @@ export function PhotoUpload({ orderId }: { orderId: string }) {
   return (
     <div className="space-y-2">
       {latest?.status === "REJECTED" && (
-        <div className="flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">
-          <CircleX className="mt-0.5 size-4 shrink-0" /> Photo rejected: {latest.reason}. Please take another one.
+        <div className="flex items-start gap-2 rounded-[var(--radius-field)] bg-danger-tint px-4 py-3 text-sm font-medium text-danger-hover">
+          <CircleX className="mt-0.5 size-4 shrink-0" aria-hidden /> Photo rejected: {latest.reason}. Please take another one.
         </div>
       )}
       {latest?.status === "VERIFIED" && (
-        <div className="flex items-center gap-2 rounded-xl bg-primary-soft px-3 py-2 text-sm">
-          <CircleCheck className="size-4 text-primary-dark" /> Photo verified, order delivered.
+        <div className="flex items-center gap-2 rounded-[var(--radius-field)] bg-action-tint px-4 py-3 text-sm font-medium">
+          <CircleCheck className="size-4 text-action" aria-hidden /> Photo verified, order delivered.
         </div>
       )}
       {checking && (
-        <div className="flex items-center gap-2 text-sm text-ink-muted">
-          <LoaderCircle className="size-4 animate-spin" /> {busy ? "Uploading…" : "Checking the photo…"}
+        <div className="flex items-center gap-2 text-sm text-muted" role="status">
+          <LoaderCircle className="size-4 animate-spin" aria-hidden /> {busy ? "Uploading…" : "Checking the photo…"}
         </div>
       )}
       {error && <ErrorBox>{error}</ErrorBox>}
       {latest?.status !== "VERIFIED" && !checking && (
         <label className="block">
-          <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only"
+          <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="peer sr-only"
             onChange={(e) => onFile(e.target.files?.[0])} />
-          <span className="flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-ink shadow-sm hover:brightness-95">
-            <Camera className="size-4" /> Take delivery photo
+          <span className="btn btn-primary btn-lg w-full cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-action">
+            <Camera className="size-5" aria-hidden /> Take delivery photo
           </span>
         </label>
       )}

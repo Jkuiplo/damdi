@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Banknote, CreditCard, LocateFixed, Minus, Plus, ShoppingBag } from "lucide-react";
+import { Banknote, Clock, CreditCard, LocateFixed, Minus, Plus, ShoppingBag } from "lucide-react";
 import { createOrder, getMenu, myOrders, quoteOrder, reverseGeocode } from "../../api/endpoints";
 import { ApiError, errorMessage } from "../../api/client";
 import type { PaymentMethod } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { useCart } from "../../cart/CartContext";
-import { BottomSheet } from "../../components/BottomSheet";
-import { Button, Card, EmptyState, ErrorBox, Field, Input, PageHeader } from "../../components/ui";
+import { Overlay } from "../../components/Overlay";
+import { Button, Card, CardTitle, EmptyState, ErrorBox, Field, Input, Notice, PageHeader } from "../../components/ui";
 import { addressDetails, PAYMENT_METHOD_LABEL, splitStreetLabel } from "../../lib/address";
 import { money } from "../../lib/format";
 import { runtimeConfig } from "../../lib/runtimeConfig";
@@ -159,7 +159,7 @@ export function CartPage() {
   if (cart.count === 0) {
     return (
       <EmptyState icon={<ShoppingBag />} title="Your cart is empty">
-        <Link to="/restaurants" className="font-semibold text-primary-dark hover:underline">Find something tasty</Link>
+        <Link to="/restaurants" className="link">Find something tasty</Link>
       </EmptyState>
     );
   }
@@ -174,22 +174,22 @@ export function CartPage() {
   return (
     <div>
       <PageHeader title="Checkout" subtitle={`From ${cart.restaurant?.name}`} />
-      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-8">
         <div className="space-y-6">
-          <Card className="p-5">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-bold">Delivery address</h2>
-              <Button variant="secondary" loading={locating} onClick={useMyLocation}
+          <Card className="card-pad">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+              <CardTitle>Delivery address</CardTitle>
+              <Button variant="secondary" size="sm" loading={locating} onClick={useMyLocation}
                 title={geolocationProblem() ?? "Put the pin where you are now"}>
-                <LocateFixed className="size-4" /> Use my location
+                <LocateFixed className="size-4" aria-hidden /> Use my location
               </Button>
             </div>
-            {locateError && <div className="mb-3"><ErrorBox>{locateError}</ErrorBox></div>}
+            {locateError && <div className="mb-4"><ErrorBox>{locateError}</ErrorBox></div>}
             <LocationPicker value={dropoff} onChange={movePin}
-              alsoShow={restaurantAt ? [restaurantAt] : []} className="mb-2 h-64">
+              alsoShow={restaurantAt ? [restaurantAt] : []} className="mb-2 h-64 md:h-80">
               {restaurantAt && <PickupPin at={restaurantAt} />}
             </LocationPicker>
-            <p className={`mb-4 text-xs ${tooFar ? "font-semibold text-danger" : "text-ink-muted"}`}>
+            <p className={`mb-6 text-[13px] ${tooFar ? "font-semibold text-danger" : "text-muted"}`}>
               {tooFar
                 ? `This point is ${km.toFixed(1)} km from ${cart.restaurant?.name}. We deliver up to ${maxDeliveryKm} km: move the pin closer.`
                 : `${km.toFixed(1)} km from ${cart.restaurant?.name}. Tap the map or drag the pin to adjust.`}
@@ -205,7 +205,8 @@ export function CartPage() {
               <Field label="Intercom"><Input {...field("intercom")} maxLength={20} /></Field>
             </div>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <Field label="Phone" hint={phone && !phoneOk ? "Digits, spaces, +, ( ) and - only" : "The courier calls this number if needed"}>
+              <Field label="Phone" error={phone && !phoneOk ? "Digits, spaces, +, ( ) and - only" : undefined}
+                hint="The courier calls this number if needed">
                 <Input type="tel" value={phone} required maxLength={30} placeholder="+7 701 000 00 00" autoComplete="tel"
                   onChange={(e) => setPhone(e.target.value)} />
               </Field>
@@ -215,19 +216,20 @@ export function CartPage() {
             </div>
           </Card>
 
-          <Card className="p-5">
+          <Card className="card-pad">
             <fieldset>
-              <legend className="mb-3 font-bold">Payment</legend>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <legend className="h3 mb-4">Payment</legend>
+              <div className="grid gap-4 sm:grid-cols-2">
                 {(["CASH", "CARD"] as const).map((m) => (
-                  <label key={m} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${payment === m ? "border-primary bg-primary-soft" : "border-line"}`}>
+                  <label key={m} className={`flex items-start gap-4 rounded-[var(--radius-field)] border p-4 transition-colors duration-200 ${
+                    payment === m ? "border-ink bg-surface-2 ring-1 ring-inset ring-ink" : "border-line hover:border-ink hover:bg-surface-2"}`}>
                     <input type="radio" name="payment" value={m} checked={payment === m} onChange={() => setPayment(m)}
-                      className="mt-1 accent-[var(--color-primary)]" />
+                      className="mt-0.5" />
                     <span>
-                      <span className="flex items-center gap-1.5 font-semibold">
-                        {m === "CASH" ? <Banknote className="size-4" /> : <CreditCard className="size-4" />} {PAYMENT_METHOD_LABEL[m]}
+                      <span className="flex items-center gap-2 font-semibold">
+                        {m === "CASH" ? <Banknote className="size-4" aria-hidden /> : <CreditCard className="size-4" aria-hidden />} {PAYMENT_METHOD_LABEL[m]}
                       </span>
-                      <span className="block text-xs text-ink-muted">
+                      <span className="mt-1 block text-[13px] text-muted">
                         {m === "CASH" ? "Pay when the food arrives." : "Demo only: no card is asked for or charged."}
                       </span>
                     </span>
@@ -238,64 +240,66 @@ export function CartPage() {
           </Card>
         </div>
 
-        <Card className="h-fit p-5 lg:sticky lg:top-24">
-          <h2 className="mb-3 font-bold">Your order</h2>
-          <ul className="divide-y divide-line">
+        <Card className="card-pad lg:sticky lg:top-[calc(var(--header-h,64px)+24px)]">
+          <CardTitle className="mb-2">Your order</CardTitle>
+          <ul className="divide-y divide-line-soft">
             {cart.lines.map((l) => (
-              <li key={l.item.id} className="flex items-center gap-3 py-3">
-                <div className="flex items-center gap-1 rounded-lg bg-primary-soft p-0.5">
-                  <button className="rounded p-1 hover:bg-white" aria-label="Remove one"
-                    onClick={() => cart.setQuantity(l.item.id, l.quantity - 1)}><Minus className="size-3.5" /></button>
-                  <span className="w-5 text-center text-sm font-bold">{l.quantity}</span>
-                  <button className="rounded p-1 hover:bg-white" aria-label="Add one"
-                    onClick={() => cart.setQuantity(l.item.id, l.quantity + 1)}><Plus className="size-3.5" /></button>
+              <li key={l.item.id} className="flex items-center gap-4 py-3">
+                <div className="stepper shrink-0">
+                  <button type="button" aria-label="Remove one"
+                    onClick={() => cart.setQuantity(l.item.id, l.quantity - 1)}><Minus className="size-4" aria-hidden /></button>
+                  <span className="stepper-value">{l.quantity}</span>
+                  <button type="button" aria-label="Add one"
+                    onClick={() => cart.setQuantity(l.item.id, l.quantity + 1)}><Plus className="size-4" aria-hidden /></button>
                 </div>
-                <span className="flex-1 text-sm">{l.item.name}</span>
-                <span className="text-sm font-semibold">{money(l.item.priceMinor * l.quantity)}</span>
+                <span className="min-w-0 flex-1 text-sm">{l.item.name}</span>
+                <span className="num text-sm font-semibold">{money(l.item.priceMinor * l.quantity)}</span>
               </li>
             ))}
           </ul>
           <Totals quote={quote.data} />
           {closedNow && (
-            <div role="status" className="mt-3 rounded-xl border border-accent bg-accent-soft px-4 py-3 text-sm font-semibold">
+            <Notice role="status" icon={<Clock />} className="mt-4 font-semibold">
               {cart.restaurant?.name}: {closedNow}. Your cart is kept; order when it opens.
-            </div>
+            </Notice>
           )}
-          {quote.error && !closedNow && <div className="mt-3"><ErrorBox>{errorMessage(quote.error)}</ErrorBox></div>}
-          <Button className="mt-4 w-full py-3" disabled={!ready} onClick={() => { place.reset(); setReviewing(true); }}>
+          {quote.error && !closedNow && <div className="mt-4"><ErrorBox>{errorMessage(quote.error)}</ErrorBox></div>}
+          <Button size="lg" className="mt-6 w-full" disabled={!ready} onClick={() => { place.reset(); setReviewing(true); }}>
             Continue
           </Button>
         </Card>
       </div>
 
       {reviewing && quote.data && (
-        <BottomSheet title="Confirm your order" onClose={() => setReviewing(false)}>
-          <div className="space-y-4 p-5 text-sm">
-            {/* the sheet's own title is for screen readers only; this is the visible one */}
-            <p aria-hidden className="pr-10 text-lg font-bold">Confirm your order</p>
+        <Overlay title="Confirm your order" onClose={() => setReviewing(false)} busy={place.isPending}
+          footer={
+            <div className="space-y-3">
+              {place.error && <ErrorBox>{errorMessage(place.error)}</ErrorBox>}
+              <Button size="lg" className="w-full" loading={place.isPending} disabled={!ready}
+                onClick={() => place.mutate()}>
+                Confirm order · <span className="num">{money(quote.data.totalMinor)}</span>
+              </Button>
+            </div>
+          }>
+          <div className="space-y-6 px-4 pb-6 text-[15px] sm:px-6">
             <section>
-              <h3 className="font-semibold">Deliver to</h3>
-              <p>{oneLine}</p>
-              {details && <p className="text-ink-muted">{details}</p>}
-              <p className="text-ink-muted">{phone.trim()}</p>
-              {comment && <p className="text-ink-muted">Note: {comment}</p>}
+              <h3 className="eyebrow mb-2">Deliver to</h3>
+              <p className="font-semibold">{oneLine}</p>
+              {details && <p className="text-muted">{details}</p>}
+              <p className="num text-muted">{phone.trim()}</p>
+              {comment && <p className="text-muted">Note: {comment}</p>}
             </section>
             <section>
-              <h3 className="font-semibold">Payment</h3>
+              <h3 className="eyebrow mb-2">Payment</h3>
               <p>{PAYMENT_METHOD_LABEL[payment]}</p>
             </section>
             <section>
-              <h3 className="font-semibold">{cart.restaurant?.name}</h3>
-              <ul>{cart.lines.map((l) => <li key={l.item.id}>{l.quantity}× {l.item.name}</li>)}</ul>
+              <h3 className="eyebrow mb-2">{cart.restaurant?.name}</h3>
+              <ul className="space-y-1">{cart.lines.map((l) => <li key={l.item.id}><span className="num">{l.quantity}×</span> {l.item.name}</li>)}</ul>
               <Totals quote={quote.data} />
             </section>
-            {place.error && <ErrorBox>{errorMessage(place.error)}</ErrorBox>}
-            <Button className="w-full py-3" loading={place.isPending} disabled={!ready}
-              onClick={() => place.mutate()}>
-              Confirm order · {money(quote.data.totalMinor)}
-            </Button>
           </div>
-        </BottomSheet>
+        </Overlay>
       )}
     </div>
   );
@@ -303,10 +307,10 @@ export function CartPage() {
 
 function Totals({ quote }: { quote: { itemsTotalMinor: number; deliveryFeeMinor: number; totalMinor: number } | undefined }) {
   return (
-    <dl className="mt-3 space-y-1 border-t border-line pt-3 text-sm">
-      <div className="flex justify-between"><dt className="text-ink-muted">Items</dt><dd>{quote ? money(quote.itemsTotalMinor) : "…"}</dd></div>
-      <div className="flex justify-between"><dt className="text-ink-muted">Delivery</dt><dd>{quote ? money(quote.deliveryFeeMinor) : "…"}</dd></div>
-      <div className="flex justify-between pt-1 text-base font-bold"><dt>Total</dt><dd>{quote ? money(quote.totalMinor) : "…"}</dd></div>
+    <dl className="num mt-4 space-y-2 border-t border-line-soft pt-4 text-sm">
+      <div className="flex justify-between"><dt className="text-muted">Items</dt><dd>{quote ? money(quote.itemsTotalMinor) : "…"}</dd></div>
+      <div className="flex justify-between"><dt className="text-muted">Delivery</dt><dd>{quote ? money(quote.deliveryFeeMinor) : "…"}</dd></div>
+      <div className="flex justify-between pt-1 text-lg font-bold"><dt>Total</dt><dd>{quote ? money(quote.totalMinor) : "…"}</dd></div>
     </dl>
   );
 }

@@ -1,13 +1,14 @@
-import { useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import {
   createCategory, createItem, deleteCategory, deleteItem, getMenu, updateCategory, updateItem,
   type ItemBody,
 } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import type { Menu, MenuItem, Nutrition } from "../../api/types";
-import { Button, Card, Dialog, EmptyState, ErrorBox, Field, Input, Select, Spinner } from "../../components/ui";
+import { Overlay, useOverlayClose } from "../../components/Overlay";
+import { Button, Card, EmptyState, ErrorBox, Field, IconButton, Input, Select, Spinner, Switch, Textarea } from "../../components/ui";
 import { money } from "../../lib/format";
 import { Picture } from "../../components/Picture";
 import { RatingBadge } from "../../components/Stars";
@@ -15,6 +16,7 @@ import { ImagePicker } from "./ImagePicker";
 import { useToggleSoldOut } from "./useToggleSoldOut";
 
 type Category = Menu["categories"][number];
+type CloseRef = React.MutableRefObject<((force?: boolean) => void) | null>;
 
 /** Who is being edited right now: at most one dialog is open. */
 type Editing =
@@ -52,49 +54,60 @@ export function MenuEditor({ restaurantId }: { restaurantId: string }) {
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap gap-2">
-        <Button onClick={() => setEditing({ kind: "category" })}><Plus className="size-4" /> Add category</Button>
+      <div className="mb-6 flex flex-wrap gap-2">
+        <Button onClick={() => setEditing({ kind: "category" })}><Plus className="size-4" aria-hidden /> Add category</Button>
       </div>
-      {(move.error || toggle.error) && <div className="mb-3"><ErrorBox>{errorMessage(move.error ?? toggle.error)}</ErrorBox></div>}
-      {categories.length === 0 && <EmptyState title="The menu is empty">Add a category first, then its dishes.</EmptyState>}
-      {categories.map((c, i) => (
-        <Card key={c.id} label={`Category ${c.name}`} className="mb-4 p-4">
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <h2 className="mr-auto text-lg font-bold">{c.name}</h2>
-            <Button variant="ghost" className="px-2" aria-label={`Move ${c.name} up`} disabled={i === 0 || move.isPending}
-              onClick={() => move.mutate({ order: categories, from: i, to: i - 1 })}><ArrowUp className="size-4" /></Button>
-            <Button variant="ghost" className="px-2" aria-label={`Move ${c.name} down`} disabled={i === categories.length - 1 || move.isPending}
-              onClick={() => move.mutate({ order: categories, from: i, to: i + 1 })}><ArrowDown className="size-4" /></Button>
-            <Button variant="secondary" onClick={() => setEditing({ kind: "category", category: c })}>Rename</Button>
-            <Button variant="danger" onClick={() => setEditing({ kind: "delete-category", category: c })}>Delete</Button>
-            <Button variant="secondary" onClick={() => setEditing({ kind: "item", categoryId: c.id })}>
-              <Plus className="size-4" /> Add dish
-            </Button>
-          </div>
-          {c.items.length === 0 && <p className="text-sm text-ink-muted">No dishes yet.</p>}
-          <ul className="divide-y divide-line">
-            {c.items.map((item) => (
-              <li key={item.id} aria-label={item.name} className="flex flex-wrap items-center gap-3 py-2">
-                <Picture src={item.imageUrl} text={item.name} className="size-12 shrink-0 rounded-lg text-sm" />
-                <div className="min-w-0 flex-1">
-                  <p className={`font-semibold ${item.available ? "" : "text-ink-muted line-through"}`}>{item.name}</p>
-                  {item.description && <p className="truncate text-sm text-ink-muted">{item.description}</p>}
-                </div>
-                <RatingBadge rating={item.rating} />
-                <span className="font-semibold">{money(item.priceMinor)}</span>
-                <label className="flex items-center gap-1.5 text-sm">
-                  <input type="checkbox" checked={!item.available} onChange={() => toggle.mutate(item)} />
-                  Sold out
-                </label>
-                <Button variant="ghost" className="px-2" aria-label={`Edit ${item.name}`}
-                  onClick={() => setEditing({ kind: "item", item, categoryId: item.categoryId })}><Pencil className="size-4" /></Button>
-                <Button variant="ghost" className="px-2 text-danger" aria-label={`Delete ${item.name}`}
-                  onClick={() => setEditing({ kind: "delete-item", item })}><Trash2 className="size-4" /></Button>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ))}
+      {(move.error || toggle.error) && <div className="mb-4"><ErrorBox>{errorMessage(move.error ?? toggle.error)}</ErrorBox></div>}
+      {categories.length === 0 && (
+        <EmptyState icon={<BookOpen />} title="The menu is empty">Add a category first, then its dishes.</EmptyState>
+      )}
+      <div className="space-y-6">
+        {categories.map((c, i) => (
+          <Card key={c.id} label={`Category ${c.name}`} className="p-2">
+            <div className="flex flex-wrap items-center gap-2 px-2 pb-2 pt-2 sm:px-4 sm:pt-4">
+              <h2 className="h3 mr-auto min-w-0 truncate text-xl!">{c.name}</h2>
+              <div className="flex flex-wrap items-center gap-1">
+                <IconButton label={`Move ${c.name} up`} disabled={i === 0 || move.isPending}
+                  onClick={() => move.mutate({ order: categories, from: i, to: i - 1 })}><ArrowUp className="size-4" aria-hidden /></IconButton>
+                <IconButton label={`Move ${c.name} down`} disabled={i === categories.length - 1 || move.isPending}
+                  onClick={() => move.mutate({ order: categories, from: i, to: i + 1 })}><ArrowDown className="size-4" aria-hidden /></IconButton>
+                <Button variant="secondary" size="sm" onClick={() => setEditing({ kind: "category", category: c })}>Rename</Button>
+                <Button variant="danger" size="sm" onClick={() => setEditing({ kind: "delete-category", category: c })}>Delete</Button>
+                <Button size="sm" onClick={() => setEditing({ kind: "item", categoryId: c.id })}>
+                  <Plus className="size-4" aria-hidden /> Add dish
+                </Button>
+              </div>
+            </div>
+            {c.items.length === 0 && <p className="px-2 pb-4 pt-2 text-sm text-muted sm:px-4">No dishes yet.</p>}
+            <ul>
+              {c.items.map((item) => (
+                <li key={item.id} aria-label={item.name}
+                  className="row-hover group/row grid grid-cols-[56px_minmax(0,1fr)] items-center gap-x-4 gap-y-2 rounded-[var(--radius-field)] p-2 sm:px-4 md:flex">
+                  <Picture src={item.imageUrl} text={item.name} kind="dish" category={c.name}
+                    className="size-14 shrink-0 rounded-[var(--radius-field)]" />
+                  <div className="min-w-0 md:flex-1">
+                    <p className={`truncate font-semibold ${item.available ? "" : "text-muted line-through"}`}>{item.name}</p>
+                    {item.description && <p className="truncate text-sm text-muted">{item.description}</p>}
+                  </div>
+                  <div className="col-span-2 flex flex-wrap items-center justify-end gap-x-4 gap-y-1 md:col-auto md:flex-nowrap">
+                    <RatingBadge rating={item.rating} className="mr-auto md:mr-0" />
+                    <span className="num w-20 text-right font-semibold">{money(item.priceMinor)}</span>
+                    <Switch checked={!item.available} onChange={() => toggle.mutate(item)} label={`${item.name} sold out`}>
+                      Sold out
+                    </Switch>
+                    <span className="row-actions flex items-center">
+                      <IconButton label={`Edit ${item.name}`}
+                        onClick={() => setEditing({ kind: "item", item, categoryId: item.categoryId })}><Pencil className="size-4" aria-hidden /></IconButton>
+                      <IconButton tone="danger" label={`Delete ${item.name}`}
+                        onClick={() => setEditing({ kind: "delete-item", item })}><Trash2 className="size-4" aria-hidden /></IconButton>
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ))}
+      </div>
 
       {editing?.kind === "category" && (
         <CategoryDialog restaurantId={restaurantId} category={editing.category} nextPosition={categories.length + 1}
@@ -121,28 +134,38 @@ export function MenuEditor({ restaurantId }: { restaurantId: string }) {
   );
 }
 
+/** Cancel (ghost) + Save (primary) for a form whose buttons sit in the overlay's sticky footer. */
+function FormFooter({ formId, busy }: { formId: string; busy: boolean }) {
+  const close = useOverlayClose();
+  return (
+    <div className="flex justify-end gap-2">
+      <Button type="button" variant="ghost" onClick={close} disabled={busy}>Cancel</Button>
+      <Button type="submit" form={formId} loading={busy} className="min-w-28">Save</Button>
+    </div>
+  );
+}
+
 function CategoryDialog({ restaurantId, category, nextPosition, onClose, onSaved }: {
   restaurantId: string; category?: Category; nextPosition: number; onClose: () => void; onSaved: () => void;
 }) {
+  const formId = useId();
+  const closeRef: CloseRef = useRef(null);
   const [name, setName] = useState(category?.name ?? "");
   const save = useMutation({
     mutationFn: () => (category
       ? updateCategory(restaurantId, category.id, { name, position: category.position })
       : createCategory(restaurantId, { name, position: nextPosition })),
-    onSuccess: () => { onSaved(); onClose(); },
+    onSuccess: () => { onSaved(); closeRef.current?.(true); },
   });
   const submit = (e: FormEvent) => { e.preventDefault(); save.mutate(); };
   return (
-    <Dialog title={category ? `Rename ${category.name}` : "New category"} onClose={onClose} busy={save.isPending}>
-      <form onSubmit={submit} className="space-y-3">
+    <Overlay title={category ? `Rename ${category.name}` : "New category"} onClose={onClose} busy={save.isPending}
+      closeRef={closeRef} footer={<FormFooter formId={formId} busy={save.isPending} />}>
+      <form id={formId} onSubmit={submit} className="space-y-4 px-4 pb-6 sm:px-6">
         <Field label="Category name"><Input required maxLength={80} autoFocus value={name} onChange={(e) => setName(e.target.value)} /></Field>
         {save.error && <ErrorBox>{errorMessage(save.error)}</ErrorBox>}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose} disabled={save.isPending}>Cancel</Button>
-          <Button type="submit" loading={save.isPending}>Save</Button>
-        </div>
       </form>
-    </Dialog>
+    </Overlay>
   );
 }
 
@@ -153,10 +176,22 @@ const NUTRITION_FIELDS: [NutritionKey, string, number][] = [
   ["fatG", "Fat (g)", 1000], ["carbsG", "Carbs (g)", 1000],
 ];
 
+/** A titled group of fields inside the edit drawer. */
+function FormSection({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
+  return (
+    <section className="border-t border-line-soft pt-6 first:border-t-0 first:pt-0">
+      <h3 className="eyebrow mb-4 flex items-baseline gap-2">{title}{aside}</h3>
+      <div className="space-y-4">{children}</div>
+    </section>
+  );
+}
+
 function ItemDialog({ restaurantId, item, categoryId, categories, currentImageUrl, onClose, onSaved }: {
   restaurantId: string; item?: MenuItem; categoryId: string; categories: Category[]; currentImageUrl?: string | null;
   onClose: () => void; onSaved: () => void;
 }) {
+  const formId = useId();
+  const closeRef: CloseRef = useRef(null);
   const [form, setForm] = useState({
     name: item?.name ?? "",
     description: item?.description ?? "",
@@ -177,28 +212,38 @@ function ItemDialog({ restaurantId, item, categoryId, categories, currentImageUr
       };
       return item ? updateItem(restaurantId, item.id, body) : createItem(restaurantId, body);
     },
-    onSuccess: () => { onSaved(); onClose(); },
+    onSuccess: () => { onSaved(); closeRef.current?.(true); },
   });
   const submit = (e: FormEvent) => { e.preventDefault(); save.mutate(); };
+  const category = categories.find((c) => c.id === form.categoryId)?.name;
   return (
-    <Dialog title={item ? `Edit ${item.name}` : "New dish"} onClose={onClose} busy={save.isPending}>
-      <form onSubmit={submit} className="space-y-3">
-        <Field label="Name"><Input required maxLength={120} autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-        <Field label="Description">
-          <Input maxLength={1000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-        </Field>
-        <Field label="Price (₸)" hint="New orders use the new price; placed orders keep theirs">
-          <Input required type="number" min={0} step="1" inputMode="numeric" value={form.price}
-            onChange={(e) => setForm({ ...form, price: e.target.value })} />
-        </Field>
-        <Field label="Category">
-          <Select value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>
-            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </Select>
-        </Field>
-        <fieldset>
-          <legend className="mb-1.5 text-sm font-medium">Nutrition per portion <span className="font-normal text-ink-muted">(optional)</span></legend>
-          <div className="grid grid-cols-3 gap-2">
+    <Overlay title={item ? `Edit ${item.name}` : "New dish"} onClose={onClose} busy={save.isPending} closeRef={closeRef}
+      footer={<FormFooter formId={formId} busy={save.isPending} />}>
+      <form id={formId} onSubmit={submit} className="space-y-6 px-4 pb-6 sm:px-6">
+        <FormSection title="Basics">
+          <Field label="Name"><Input required maxLength={120} autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+          <Field label="Description">
+            <Textarea maxLength={1000} rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          </Field>
+        </FormSection>
+        <FormSection title="Price & category">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Price (₸)" hint="New orders use the new price; placed orders keep theirs">
+              <Input required type="number" min={0} step="1" inputMode="numeric" value={form.price}
+                onChange={(e) => setForm({ ...form, price: e.target.value })} />
+            </Field>
+            <Field label="Category">
+              <Select value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </Select>
+            </Field>
+          </div>
+          <Switch checked={!form.available} onChange={(e) => setForm({ ...form, available: !e.target.checked })}>
+            Sold out
+          </Switch>
+        </FormSection>
+        <FormSection title="Nutrition per portion" aside={<span className="font-medium normal-case tracking-normal">(optional)</span>}>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
             {NUTRITION_FIELDS.map(([key, label, max]) => (
               <Field key={key} label={label}>
                 <Input type="number" min={key === "weightGrams" ? 1 : 0} max={max} step="1" inputMode="numeric"
@@ -207,42 +252,43 @@ function ItemDialog({ restaurantId, item, categoryId, categories, currentImageUr
               </Field>
             ))}
           </div>
-        </fieldset>
-        <div>
-          <p className="mb-1.5 text-sm font-medium">Picture</p>
+        </FormSection>
+        <FormSection title="Picture">
           {item ? (
             <ImagePicker restaurantId={restaurantId} target="MENU_ITEM" targetId={item.id} name={item.name}
-              imageUrl={currentImageUrl ?? null} onChanged={onSaved} />
+              imageUrl={currentImageUrl ?? null} onChanged={onSaved} category={category} />
           ) : (
-            <p className="text-sm text-ink-muted">Save the dish first, then add a picture.</p>
+            <p className="text-sm text-muted">Save the dish first, then add a picture.</p>
           )}
-        </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={!form.available} onChange={(e) => setForm({ ...form, available: !e.target.checked })} />
-          Sold out
-        </label>
+        </FormSection>
         {save.error && <ErrorBox>{errorMessage(save.error)}</ErrorBox>}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose} disabled={save.isPending}>Cancel</Button>
-          <Button type="submit" loading={save.isPending}>Save</Button>
-        </div>
       </form>
-    </Dialog>
+    </Overlay>
   );
 }
 
 function ConfirmDelete({ title, text, action, onClose, onDone }: {
   title: string; text: string; action: () => Promise<unknown>; onClose: () => void; onDone: () => void;
 }) {
-  const del = useMutation({ mutationFn: action, onSuccess: () => { onDone(); onClose(); } });
+  const closeRef: CloseRef = useRef(null);
+  const del = useMutation({ mutationFn: action, onSuccess: () => { onDone(); closeRef.current?.(true); } });
   return (
-    <Dialog title={title} onClose={onClose} busy={del.isPending}>
-      <p className="mb-3 text-sm">{text}</p>
-      {del.error && <div className="mb-3"><ErrorBox>{errorMessage(del.error)}</ErrorBox></div>}
-      <div className="flex justify-end gap-2">
-        <Button variant="secondary" onClick={onClose} disabled={del.isPending}>Cancel</Button>
-        <Button variant="danger" loading={del.isPending} onClick={() => del.mutate()}>Delete</Button>
+    <Overlay kind="modal" title={title} onClose={onClose} busy={del.isPending} closeRef={closeRef}>
+      <div className="px-4 pb-6 sm:px-6">
+        <p className="text-[15px] text-muted">{text}</p>
+        {del.error && <div className="mt-4"><ErrorBox>{errorMessage(del.error)}</ErrorBox></div>}
+        <ConfirmActions busy={del.isPending} onConfirm={() => del.mutate()} />
       </div>
-    </Dialog>
+    </Overlay>
+  );
+}
+
+function ConfirmActions({ busy, onConfirm }: { busy: boolean; onConfirm: () => void }) {
+  const close = useOverlayClose();
+  return (
+    <div className="mt-6 flex justify-end gap-2">
+      <Button variant="ghost" onClick={close} disabled={busy}>Cancel</Button>
+      <Button variant="danger" className="bg-danger-tint text-danger-hover" loading={busy} onClick={onConfirm}>Delete</Button>
+    </div>
   );
 }

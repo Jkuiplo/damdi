@@ -5,7 +5,7 @@ import { createRestaurant, listRestaurants, partnerRequest, setRestaurantActive,
 import { errorMessage } from "../../api/client";
 import type { Restaurant } from "../../api/types";
 import { Picture } from "../../components/Picture";
-import { Button, Card, ErrorBox, PageHeader, Spinner } from "../../components/ui";
+import { Button, Card, ErrorBox, Notice, PageHeader, Pill, Spinner } from "../../components/ui";
 import { openLabel } from "../../lib/openingHours";
 import { RestaurantForm } from "../manage/RestaurantForm";
 
@@ -30,20 +30,20 @@ export function AdminRestaurantsPage() {
 
   return (
     <div>
-      <PageHeader title="Restaurants" actions={<Button onClick={() => setAdding((a) => !a)}>{adding ? "Close" : "Add restaurant"}</Button>} />
+      <PageHeader title="Restaurants" actions={<Button variant={adding ? "secondary" : "primary"} onClick={() => setAdding((a) => !a)}>{adding ? "Close" : "Add restaurant"}</Button>} />
       {linkProblem && (
-        <ErrorBox>
+        <div className="mb-6"><ErrorBox>
           The restaurant was created, but the request could not be marked as done ({linkProblem.error}).{" "}
           <Link className="underline" to={`/admin/requests?status=&id=${fromRequest}`}>Open the request</Link> ·{" "}
           <Link className="underline" to={`/admin/restaurants/${linkProblem.restaurantId}`}>Open the restaurant</Link>
-        </ErrorBox>
+        </ErrorBox></div>
       )}
       {adding && !linkProblem && (!fromRequest || request.data || request.error) && (
-        <Card label="New restaurant" className="mb-6 p-5">
+        <Card label="New restaurant" className="enter card-pad mb-8">
           {request.data && (
-            <p className="mb-4 rounded-xl bg-primary-soft px-3 py-2 text-sm">
+            <Notice className="mb-6">
               From the request of <b>{request.data.name}</b> ({request.data.contact}). Check the details, then create it.
-            </p>
+            </Notice>
           )}
           <RestaurantForm submitLabel="Create restaurant" prefill={prefill || undefined}
             onSave={async (d) => {
@@ -64,22 +64,24 @@ export function AdminRestaurantsPage() {
             }} />
         </Card>
       )}
-      {toggle.error && <ErrorBox>{errorMessage(toggle.error)}</ErrorBox>}
+      {toggle.error && <div className="mb-4"><ErrorBox>{errorMessage(toggle.error)}</ErrorBox></div>}
       {list.isLoading && <Spinner />}
-      <div className="grid gap-3 md:grid-cols-2">
-        {list.data?.map((r) => (
-          <Card key={r.id} label={r.name} className="flex flex-wrap items-center gap-3 p-4">
-            <Picture src={r.imageUrl} text={r.name} className="size-12 shrink-0 rounded-lg text-sm" />
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold">{r.name} <span className="font-normal text-ink-muted">· {r.cuisine}</span></p>
-              <p className="truncate text-sm text-ink-muted">{r.address}</p>
-              <StatusLine r={r} />
+      <div className="grid gap-4 md:grid-cols-2 md:gap-6">
+        {list.data?.map((r, i) => (
+          <Card key={r.id} label={r.name} index={i} className="enter flex flex-wrap items-center gap-4 p-2 pr-4">
+            <Picture src={r.imageUrl} text={r.name} className={`size-20 shrink-0 rounded-[var(--radius-media)] text-lg ${r.active ? "" : "opacity-55 grayscale"}`} />
+            <div className="min-w-0 flex-1 py-2">
+              <p className="h3 truncate">{r.name} <span className="text-sm font-normal tracking-normal text-muted">· {r.cuisine}</span></p>
+              <p className="mt-1 truncate text-sm text-muted">{r.address}</p>
+              <div className="mt-2"><StatusLine r={r} /></div>
             </div>
-            <Link to={`/admin/restaurants/${r.id}`}
-              className="rounded-xl border border-line px-4 py-2.5 text-sm font-semibold hover:bg-primary-soft">Edit</Link>
-            <Button variant="secondary" onClick={() => toggle.mutate({ id: r.id, active: !r.active })}>
-              {r.active ? "Deactivate" : "Activate"}
-            </Button>
+            <div className="flex w-full gap-2 px-2 pb-2 sm:w-auto sm:p-0">
+              <Link to={`/admin/restaurants/${r.id}`} className="btn btn-secondary btn-sm max-sm:flex-1">Edit</Link>
+              <Button variant={r.active ? "danger" : "secondary"} size="sm" className="max-sm:flex-1"
+                onClick={() => toggle.mutate({ id: r.id, active: !r.active })}>
+                {r.active ? "Deactivate" : "Activate"}
+              </Button>
+            </div>
           </Card>
         ))}
       </div>
@@ -88,10 +90,6 @@ export function AdminRestaurantsPage() {
 }
 
 function StatusLine({ r }: { r: Restaurant }) {
-  const tone = !r.active ? "bg-danger-soft text-danger" : r.openNow ? "bg-primary-soft" : "bg-accent-soft";
-  return (
-    <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${tone}`}>
-      {r.active ? openLabel(r) : "Hidden from customers"}
-    </span>
-  );
+  if (!r.active) return <Pill tone="danger">Hidden from customers</Pill>;
+  return r.openNow ? <Pill tone="online">{openLabel(r)}</Pill> : <Pill>{openLabel(r)}</Pill>;
 }

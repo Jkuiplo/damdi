@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getMenu, updateRestaurant } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
-import { Card, ErrorBox, Spinner } from "../../components/ui";
+import { Card, CardTitle, ErrorBox, Spinner } from "../../components/ui";
 import { ImagePicker } from "./ImagePicker";
 import { OpeningHoursEditor } from "./OpeningHoursEditor";
 import { PauseSwitch } from "./PauseSwitch";
@@ -23,18 +23,18 @@ export function RestaurantSettings({ restaurantId }: { restaurantId: string }) {
     <div>
       <PauseSwitch restaurant={restaurant} onChanged={refresh} />
       <div className="grid gap-6">
-        <Card label="Picture" className="p-5">
-          <h2 className="mb-4 text-lg font-bold">Picture</h2>
+        <Card label="Picture" className="card-pad">
+          <CardTitle className="mb-4">Picture</CardTitle>
           <ImagePicker restaurantId={restaurant.id} target="RESTAURANT" targetId={restaurant.id} name={restaurant.name}
             imageUrl={restaurant.imageUrl} onChanged={refresh} />
         </Card>
-        <Card label="Details" className="p-5">
-          <h2 className="mb-4 text-lg font-bold">Details</h2>
+        <Card label="Details" className="card-pad">
+          <CardTitle className="mb-6">Details</CardTitle>
           <RestaurantForm key={restaurant.id} initial={restaurant} submitLabel="Save details"
             onSave={(d) => updateRestaurant(restaurant.id, d)} onSaved={refresh} />
         </Card>
-        <Card label="Opening hours" className="p-5">
-          <h2 className="mb-4 text-lg font-bold">Opening hours</h2>
+        <Card label="Opening hours" className="card-pad">
+          <CardTitle className="mb-6">Opening hours</CardTitle>
           <OpeningHoursEditor key={restaurant.id} restaurant={restaurant} onSaved={refresh} />
         </Card>
       </div>

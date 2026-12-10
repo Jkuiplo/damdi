@@ -1,12 +1,12 @@
 import { useCallback } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Clock, MapPin, Phone } from "lucide-react";
+import { ArrowLeft, Clock, MapPin, Phone, ShoppingBag } from "lucide-react";
 import { getMenu } from "../../api/endpoints";
 import { useCart } from "../../cart/CartContext";
 import { Picture } from "../../components/Picture";
-import { Card, ErrorBox, Spinner } from "../../components/ui";
-import { DishCard, DishSheet } from "./Dishes";
+import { Card, ErrorBox, Notice, Spinner } from "../../components/ui";
+import { DISH_GRID, DishCard, DishSheet } from "./Dishes";
 import { money } from "../../lib/format";
 import { hoursSummary, openLabel, weekRows } from "../../lib/openingHours";
 
@@ -33,66 +33,70 @@ export function MenuPage() {
   const summary = hoursSummary(restaurant.openingHours);
 
   return (
-    <div className="pb-24">
-      <Link to="/restaurants" className="mb-3 inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink">
-        <ArrowLeft className="size-4" /> All restaurants
+    <div>
+      <Link to="/restaurants" className="link-quiet -mt-4 mb-4">
+        <ArrowLeft className="size-4" aria-hidden /> All restaurants
       </Link>
-      <Card className="mb-6 overflow-hidden">
-        <Picture src={restaurant.imageUrl} text={restaurant.name} className="h-30 w-full text-4xl sm:h-47" />
-        <div className="p-5">
-          <h1 className="text-2xl font-bold">{restaurant.name}</h1>
-          <p className="mt-1 text-sm text-ink-muted">{restaurant.description}</p>
-          <p className="mt-2 flex items-center gap-1 text-sm text-ink-muted"><MapPin className="size-4" /> {restaurant.address}</p>
-          {restaurant.phone && (
-            <p className="mt-1 flex items-center gap-1 text-sm text-ink-muted"><Phone className="size-4" /> {restaurant.phone}</p>
-          )}
-          <div className="mt-1 flex items-start gap-1 text-sm text-ink-muted">
-            <Clock className="mt-0.5 size-4 shrink-0" />
-            {summary ?? (
-              <details>
-                <summary className="cursor-pointer">Opening hours</summary>
-                <ul className="mt-1">{weekRows(restaurant.openingHours).map((r) => <li key={r.day}>{r.day} {r.text}</li>)}</ul>
-              </details>
+      <Card className="mb-8 grid gap-2 p-2 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-6">
+        <Picture src={restaurant.imageUrl} text={restaurant.name}
+          className={`h-47 w-full rounded-[var(--radius-media)] text-5xl md:h-72 ${closed ? "opacity-55 grayscale" : ""}`} />
+        <div className="flex flex-col justify-center px-2 pb-4 pt-2 md:py-6 md:pr-6">
+          <p className="eyebrow mb-2">{restaurant.cuisine}</p>
+          <h1 className="h1">{restaurant.name}</h1>
+          {restaurant.description && <p className="mt-3 text-[15px] text-muted">{restaurant.description}</p>}
+          <ul className="mt-6 space-y-2 text-sm text-muted">
+            <li className="flex items-start gap-2"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden /> {restaurant.address}</li>
+            {restaurant.phone && (
+              <li className="flex items-start gap-2"><Phone className="mt-0.5 size-4 shrink-0" aria-hidden /> <span className="num">{restaurant.phone}</span></li>
             )}
-          </div>
+            <li className="flex items-start gap-2">
+              <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
+              {summary ?? (
+                <details className="group/hours">
+                  <summary className="cursor-pointer rounded-md font-medium text-ink underline-offset-4 hover:underline">Opening hours</summary>
+                  <ul className="num mt-2 space-y-1">{weekRows(restaurant.openingHours).map((r) => <li key={r.day}>{r.day} {r.text}</li>)}</ul>
+                </details>
+              )}
+            </li>
+          </ul>
         </div>
       </Card>
       {closed && (
-        <div role="status" className="mb-4 rounded-xl border border-accent bg-accent-soft px-4 py-3 text-sm font-semibold">
+        <Notice role="status" tone="ink" icon={<Clock />} className="mb-4 font-semibold">
           {openLabel(restaurant)}. You can look at the menu, but ordering is possible only while it is open.
-        </div>
+        </Notice>
       )}
       {otherCart && (
-        <div className="mb-4 rounded-xl bg-accent-soft px-4 py-3 text-sm">
+        <Notice icon={<ShoppingBag />} className="mb-4">
           Your cart has items from <b>{cart.restaurant!.name}</b>. Adding from here starts a new cart.
-        </div>
+        </Notice>
       )}
-      <nav className="sticky top-16 z-10 -mx-4 mb-4 flex gap-2 overflow-x-auto bg-bg/95 px-4 py-2 backdrop-blur">
+      <nav aria-label="Menu categories"
+        className="glass-bar sticky top-[var(--header-h,64px)] z-20 -mx-4 mb-8 flex gap-2 overflow-x-auto border-b-0 px-4 py-3 [scrollbar-width:none] md:-mx-8 md:px-8">
         {categories.map((c) => (
-          <a key={c.id} href={`#cat-${c.id}`} className="shrink-0 rounded-full bg-white px-3 py-1.5 text-sm font-medium border border-line">
-            {c.name}
-          </a>
+          <a key={c.id} href={`#cat-${c.id}`} className="chip">{c.name}</a>
         ))}
       </nav>
       {categories.map((c) => (
-        <section key={c.id} id={`cat-${c.id}`} className="mb-8 scroll-mt-32">
-          <h2 className="mb-3 text-lg font-bold">{c.name}</h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {c.items.map((item) => (
-              <DishCard key={item.id} restaurant={restaurant} item={item} onOpen={() => openDish(item.id)} />
+        <section key={c.id} id={`cat-${c.id}`} className="mb-12 scroll-mt-[calc(var(--header-h,64px)+80px)]">
+          <h2 className="h2 mb-4">{c.name}</h2>
+          <div className={DISH_GRID}>
+            {c.items.map((item, i) => (
+              <DishCard key={item.id} restaurant={restaurant} item={item} category={c.name} index={i} onOpen={() => openDish(item.id)} />
             ))}
           </div>
         </section>
       ))}
-      {openItem && <DishSheet restaurant={restaurant} item={openItem} onClose={closeDish} />}
+      {openItem && (
+        <DishSheet restaurant={restaurant} item={openItem} onClose={closeDish}
+          category={categories.find((c) => c.id === openItem.categoryId)?.name} />
+      )}
       {cart.count > 0 && cart.restaurant?.id === restaurant.id && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 p-3 backdrop-blur">
-          <div className="mx-auto max-w-3xl">
-            <Link to="/cart" className="flex items-center justify-between rounded-xl bg-primary px-5 py-3.5 font-semibold text-ink shadow-lg">
-              <span>{cart.count} item{cart.count > 1 ? "s" : ""} · View cart</span>
-              <span>{money(cart.subtotalMinor)}</span>
-            </Link>
-          </div>
+        <div className="slide-up fixed bottom-4 left-4 right-[88px] z-20 pb-[env(safe-area-inset-bottom)] md:left-1/2 md:right-auto md:w-[460px] md:-translate-x-1/2">
+          <Link to="/cart" className="btn btn-primary btn-lg w-full justify-between px-4 shadow-[var(--shadow-hover)] max-sm:text-[15px] sm:px-6">
+            <span className="min-w-0 truncate">{cart.count} item{cart.count > 1 ? "s" : ""} · View cart</span>
+            <span className="num">{money(cart.subtotalMinor)}</span>
+          </Link>
         </div>
       )}
     </div>

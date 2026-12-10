@@ -30,10 +30,10 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center px-4 py-10">
+    <div className="flex min-h-full items-center justify-center px-4 py-12">
       <div className="w-full max-w-md space-y-6">
-        <div className="flex justify-center"><Link to="/"><Logo /></Link></div>
-        <Card className="p-6">
+        <div className="flex justify-center"><Link to="/" className="logo-link"><Logo /></Link></div>
+        <Card className="p-6 sm:p-8">
           <h1 className="mb-4 text-lg font-bold">Create your account</h1>
           <form className="space-y-4" onSubmit={submit}>
             <Field label="Full name"><Input value={form.fullName} onChange={set("fullName")} required autoComplete="name" /></Field>
@@ -45,8 +45,8 @@ export function RegisterPage() {
             {error && <ErrorBox>{error}</ErrorBox>}
             <Button type="submit" loading={busy} className="w-full">Sign up</Button>
           </form>
-          <p className="mt-4 text-center text-sm text-ink-muted">
-            Have an account? <Link to="/login" state={{ from }} className="font-semibold text-primary-dark hover:underline">Log in</Link>
+          <p className="mt-6 text-center text-sm text-muted">
+            Have an account? <Link to="/login" state={{ from }} className="link">Log in</Link>
           </p>
         </Card>
       </div>

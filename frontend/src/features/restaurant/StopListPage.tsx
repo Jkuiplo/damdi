@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getMenu } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
-import { Card, ErrorBox, PageHeader, Spinner } from "../../components/ui";
+import { Card, ErrorBox, PageHeader, Spinner, Switch } from "../../components/ui";
 import { money } from "../../lib/format";
 import { useToggleSoldOut } from "../manage/useToggleSoldOut";
 
@@ -24,21 +24,19 @@ export function StopListPage() {
   return (
     <div>
       <PageHeader title="Stop list" subtitle={soldOut === 0 ? "Everything is available." : `${soldOut} sold out right now.`} />
-      {toggle.error && <div className="mb-3"><ErrorBox>{errorMessage(toggle.error)}</ErrorBox></div>}
-      <div className="grid gap-4 lg:grid-cols-2">
+      {toggle.error && <div className="mb-4"><ErrorBox>{errorMessage(toggle.error)}</ErrorBox></div>}
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         {categories.map((c) => (
-          <Card key={c.id} label={`Category ${c.name}`} className="p-4">
-            <h2 className="mb-2 font-bold">{c.name}</h2>
-            <ul className="divide-y divide-line">
+          <Card key={c.id} label={`Category ${c.name}`} className="p-2">
+            <h2 className="h3 px-4 pb-2 pt-4">{c.name}</h2>
+            <ul>
               {c.items.map((item) => (
-                <li key={item.id} className="flex items-center gap-3 py-2">
-                  <span className={`flex-1 ${item.available ? "" : "text-ink-muted line-through"}`}>{item.name}</span>
-                  <span className="text-sm text-ink-muted">{money(item.priceMinor)}</span>
-                  <label className="flex items-center gap-2 text-sm font-medium">
-                    <input type="checkbox" className="size-4" checked={!item.available} 
-                      onChange={() => toggle.mutate(item)} aria-label={`${item.name} sold out`} />
-                    Sold out
-                  </label>
+                <li key={item.id} className="row-hover flex items-center gap-4 rounded-[var(--radius-field)] px-4 py-1">
+                  <span className={`min-w-0 flex-1 ${item.available ? "" : "text-muted line-through"}`}>{item.name}</span>
+                  <span className="num text-sm text-muted">{money(item.priceMinor)}</span>
+                  <Switch checked={!item.available} onChange={() => toggle.mutate(item)} label={`${item.name} sold out`}>
+                    <span className="w-16">Sold out</span>
+                  </Switch>
                 </li>
               ))}
             </ul>
