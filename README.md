@@ -19,6 +19,7 @@ open http://localhost:8080                            # demo accounts: see the l
 | How to run, demo script, configuration | [docs/README.md](docs/README.md) |
 | Architecture and the reasons behind it | [docs/architecture.md](docs/architecture.md) |
 | API overview (Swagger per service) | [docs/api.md](docs/api.md) |
+| Cloud deployment (AWS, then Yandex Cloud) | [docs/cloud/README.md](docs/cloud/README.md) |
 
 Stack: Java 21 / Spring Boot 4 (3 services) · PostgreSQL 17 + Flyway · S3 API (MinIO locally) ·
 Node 24 photo-verifier function · React 19 + TypeScript + Vite + Tailwind · MapLibre · nginx gateway.

@@ -1,0 +1,66 @@
+# Dämdi in the cloud
+
+Course project: run the same Dämdi images on a cloud platform, built entirely from code.
+First on **AWS** (practice, paid from free-plan credits, Region `ap-southeast-2` because the
+new AWS sign-up experience fixes the Region from the contact address), then on **Yandex Cloud** (the final target).
+What the app needs from any platform is listed in [../deployment-inventory.md](../deployment-inventory.md).
+
+## Local → cloud
+
+| Local piece | AWS | Yandex Cloud | Course requirement |
+|---|---|---|---|
+| creating things by hand | Terraform, state in an S3 bucket | Terraform, state in Object Storage | Terraform + state bucket |
+| home network | VPC: public/private subnets, NAT, security groups | VPC: subnets, NAT gateway, security groups | VPC |
+| passwords in `.env` | IAM roles and policies; CI signs in with OIDC (no stored keys) | service accounts and roles | IAM |
+| `postgres` container | RDS for PostgreSQL | Managed Service for PostgreSQL | managed Postgres |
+| `minio` | S3 | Object Storage | object storage |
+| `docker compose build` | images in ECR | Container Registry | registry + Docker |
+| docker compose | EKS | Managed Service for Kubernetes | managed Kubernetes |
+| `localhost:8080` | ALB + ACM certificate | ALB + Certificate Manager | Ingress: ALB + TLS |
+| typing commands | GitHub Actions: test → build → push → deploy | same workflow, other target | CI/CD |
+| `photo-verifier` container | Lambda on S3 upload + Rekognition; support chat uses Gemini | Cloud Function + Vision / YandexGPT | serverless + AI |
+| `docker logs` | CloudWatch Logs | Cloud Logging | logging |
+| no costs | tags, AWS Budgets, Cost Explorer | labels, budgets, billing | FinOps |
+
+The Kubernetes part (one Helm chart) is shared by both clouds. Only the Terraform differs.
+
+## Design decision: keep the nginx gateway
+
+The cloud load balancer terminates HTTPS and forwards **everything** to the existing nginx
+gateway inside Kubernetes. nginx keeps doing what it does locally: path routing, login and
+partner-form rate limits, blocking `/internal` and `/actuator`, adding `X-Request-Id`. The
+behaviour is therefore identical locally, on AWS and on Yandex.
+
+## Phases
+
+| # | Phase | Status |
+|---|---|---|
+| 0 | [Account safety, budget alarms, tools](aws/00-account-and-tools.md) | in progress |
+| 1 | Terraform bootstrap: state bucket | |
+| 2 | Network and IAM: VPC, subnets, NAT, security groups | |
+| 3 | Data: RDS Postgres, S3 buckets, ECR repositories | |
+| 4 | Docker images pushed to ECR by hand | |
+| 5 | EKS cluster + Helm chart for the app | |
+| 6 | Ingress: ALB + HTTPS + domain | |
+| 7 | Serverless + AI: Lambda photo-verifier + Rekognition | |
+| 8 | CI/CD with GitHub Actions | |
+| 9 | Logging: Fluent Bit → CloudWatch | |
+| 10 | FinOps: tags, budgets, cost report | |
+| 11 | Demo script and evidence | |
+| Y | The same on Yandex Cloud | |
+
+## Cost (AWS, ap-southeast-2 Sydney, rough)
+
+| Thing | ≈ $/hour |
+|---|---|
+| EKS control plane | 0.10 |
+| 2 × t3.medium worker nodes | 0.11 |
+| NAT gateway | 0.06 |
+| Application Load Balancer | 0.03 |
+| RDS db.t4g.micro | 0.02 |
+| public IPv4 addresses, logs, S3, Lambda, Rekognition | 0.02 |
+| **Total while running** | **≈ 0.35/h ≈ $8/day** |
+
+**Rule: `terraform destroy` at the end of every work session.** Running nonstop, $120 of credit
+lasts about two weeks. Destroyed after each session, it covers about 350 running hours. Only the
+state bucket and the container images stay between sessions, and they cost a few cents.
