@@ -57,6 +57,9 @@ It lives only in `~/.aws/credentials`. Delete it when the course is over. GitHub
 **not** use it (Phase 8 uses short-lived OIDC credentials instead).
 
 ### 3. Budget alarm (before anything else costs money)
+> On a brand-new account the console can refuse this ("data is not available") until Cost
+> Explorer has data, ~24 h. Then skip it: Phase 1 creates the same budget with Terraform.
+
 Console → *Budgets* → *Create budget* → *Customize (advanced)* → *Cost budget*:
 1. Name `damdi-monthly`. Period *Monthly*, **Recurring budget**, *Fixed*, amount **$100**.
 2. *Budget scope* → *Filter specific AWS cost dimensions* → *Dimension*: **Charge type** →

@@ -1,0 +1,10 @@
+# Terraform: never commit state (it can contain secrets) or local caches.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+# Your own values (email, ...) and the generated backend settings (contain the account id).
+terraform.tfvars
+backend.hcl
+# The lock file (.terraform.lock.hcl) IS committed: it pins exact provider builds.

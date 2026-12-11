@@ -24,6 +24,14 @@ What the app needs from any platform is listed in [../deployment-inventory.md](.
 
 The Kubernetes part (one Helm chart) is shared by both clouds. Only the Terraform differs.
 
+## Where the code lives
+
+```
+infra/aws/bootstrap/   state bucket + budget (applied once, never destroyed)
+infra/aws/backend.hcl  shared backend settings, generated, git-ignored
+infra/aws/<stack>/     later stacks (network, data, eks, ...), each with its own state key
+```
+
 ## Design decision: keep the nginx gateway
 
 The cloud load balancer terminates HTTPS and forwards **everything** to the existing nginx
@@ -35,8 +43,8 @@ behaviour is therefore identical locally, on AWS and on Yandex.
 
 | # | Phase | Status |
 |---|---|---|
-| 0 | [Account safety, budget alarms, tools](aws/00-account-and-tools.md) | in progress |
-| 1 | Terraform bootstrap: state bucket | |
+| 0 | [Account safety, budget alarms, tools](aws/00-account-and-tools.md) | done |
+| 1 | [Terraform bootstrap: state bucket + budget](aws/01-terraform-bootstrap.md) | in progress |
 | 2 | Network and IAM: VPC, subnets, NAT, security groups | |
 | 3 | Data: RDS Postgres, S3 buckets, ECR repositories | |
 | 4 | Docker images pushed to ECR by hand | |
