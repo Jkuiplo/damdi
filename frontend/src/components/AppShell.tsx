@@ -46,12 +46,11 @@ const NAV: Record<Role, NavItem[]> = {
 };
 
 export function Logo({ compact = false }: { compact?: boolean }) {
+  // compact: just the mark on phones, the full wordmark from sm up
   return (
-    <span className="flex items-center gap-2 text-xl font-extrabold tracking-[-0.03em] text-ink">
-      <span className="relative flex size-9 items-center justify-center rounded-[12px] bg-ink text-lg leading-none text-on-dark">
-        d<span className="absolute right-[7px] top-[7px] size-2 rounded-full bg-spark" />
-      </span>
-      <span className={compact ? "max-sm:sr-only" : ""}>{APP_NAME}</span>
+    <span className="flex items-center">
+      <img src="/logo.png" alt={APP_NAME} width={154} height={36} className={`h-9 w-auto ${compact ? "max-sm:hidden" : ""}`} />
+      {compact && <img src="/logo-mark.png" alt={APP_NAME} width={37} height={36} className="h-9 w-auto sm:hidden" />}
     </span>
   );
 }

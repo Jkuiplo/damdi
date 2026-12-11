@@ -2,7 +2,7 @@
  * Design tokens: the only file with raw color values. Everything else uses these through
  * var(--name) in CSS or the Tailwind classes mapped below (bg-surface, text-muted, border-line...).
  *
- * Hierarchy rule: selected = ink, action = action. Spark is only for the logo dot, rating stars
+ * Hierarchy rule: selected = ink, action = action. Spark is only for rating stars
  * and counter badges. Success is only for online indicators and statuses.
  */
 :root {
