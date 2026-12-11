@@ -29,8 +29,12 @@ The Kubernetes part (one Helm chart) is shared by both clouds. Only the Terrafor
 ```
 infra/aws/bootstrap/   state bucket + budget (applied once, never destroyed)
 infra/aws/backend.hcl  shared backend settings, generated, git-ignored
-infra/aws/<stack>/     later stacks (network, data, eks, ...), each with its own state key
+infra/aws/network/     VPC, subnets, NAT (destroy after each session: the NAT costs money)
+infra/aws/<stack>/     later stacks (data, eks, ...), each with its own state key
 ```
+
+Security groups and IAM roles live in the stack of the thing they protect or empower
+(database firewall with the database, node roles with EKS, ...), not in one central place.
 
 ## Design decision: keep the nginx gateway
 
@@ -44,14 +48,14 @@ behaviour is therefore identical locally, on AWS and on Yandex.
 | # | Phase | Status |
 |---|---|---|
 | 0 | [Account safety, budget alarms, tools](aws/00-account-and-tools.md) | done |
-| 1 | [Terraform bootstrap: state bucket + budget](aws/01-terraform-bootstrap.md) | in progress |
-| 2 | Network and IAM: VPC, subnets, NAT, security groups | |
-| 3 | Data: RDS Postgres, S3 buckets, ECR repositories | |
+| 1 | [Terraform bootstrap: state bucket + budget](aws/01-terraform-bootstrap.md) | done |
+| 2 | [Network: VPC, subnets, NAT, routes, S3 endpoint](aws/02-network.md) | in progress |
+| 3 | Data: RDS Postgres (+ its security group), S3 buckets, ECR repositories | |
 | 4 | Docker images pushed to ECR by hand | |
-| 5 | EKS cluster + Helm chart for the app | |
+| 5 | EKS cluster (+ node IAM roles, pod IAM) + Helm chart for the app | |
 | 6 | Ingress: ALB + HTTPS + domain | |
-| 7 | Serverless + AI: Lambda photo-verifier + Rekognition | |
-| 8 | CI/CD with GitHub Actions | |
+| 7 | Serverless + AI: Lambda photo-verifier (+ its IAM role) + Rekognition | |
+| 8 | CI/CD with GitHub Actions (+ OIDC IAM role, no stored keys) | |
 | 9 | Logging: Fluent Bit → CloudWatch | |
 | 10 | FinOps: tags, budgets, cost report | |
 | 11 | Demo script and evidence | |
