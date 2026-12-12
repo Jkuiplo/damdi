@@ -5,6 +5,9 @@ First on **AWS** (practice, paid from free-plan credits, Region `ap-southeast-2`
 new AWS sign-up experience fixes the Region from the contact address), then on **Yandex Cloud** (the final target).
 What the app needs from any platform is listed in [../deployment-inventory.md](../deployment-inventory.md).
 
+**Just want to deploy or shut down?** → [aws/RUNBOOK.md](aws/RUNBOOK.md): all the commands in order,
+including what's optional (Gemini key, CI/CD) and how to delete everything at the end.
+
 ## Local → cloud
 
 | Local piece | AWS | Yandex Cloud | Course requirement |
