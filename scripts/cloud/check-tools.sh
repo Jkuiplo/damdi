@@ -42,23 +42,15 @@ if command -v aws >/dev/null 2>&1; then
     fail "region is '${region:-unset}', expected $EXPECTED_REGION"
   fi
 
-  # May this project launch the server sizes Kubernetes needs? --dry-run only asks the
-  # permission question: nothing is created, nothing is paid.
-  echo "Allowed EC2 instance types (dry run, creates nothing):"
-  ami=$(aws ssm get-parameter --query Parameter.Value --output text \
-        --name /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64 2>/dev/null)
-  if [[ -z "$ami" ]]; then
-    fail "could not look up an Amazon Linux image (not signed in?)"
-  else
-    for type in t3.small t3.medium t3.large; do
-      out=$(aws ec2 run-instances --dry-run --image-id "$ami" --instance-type "$type" --count 1 2>&1)
-      case "$out" in
-        *DryRunOperation*)       ok "$type allowed" ;;
-        *UnauthorizedOperation*) printf '  NO    %s denied by the account plan\n' "$type" ;;
-        *)                       printf '  ?     %s: %s\n' "$type" "$(tail -n1 <<<"$out")" ;;
-      esac
-    done
-  fi
+  # The free plan only launches "Free Tier eligible" server types. (A --dry-run launch only checks
+  # IAM permissions, not this plan rule: it said yes to t3.medium, which then failed in Phase 5.)
+  echo "Free Tier eligible EC2 types (the only ones the free plan launches):"
+  eligible=$(aws ec2 describe-instance-types --filters Name=free-tier-eligible,Values=true \
+               --query 'InstanceTypes[].InstanceType' --output text 2>/dev/null | tr -s '\t\n' '  ')
+  echo "        $eligible"
+  for type in m7i-flex.large c7i-flex.large; do
+    if [[ " $eligible " == *" $type "* ]]; then ok "$type eligible"; else printf '  NO    %s not eligible\n' "$type"; fi
+  done
 fi
 
 echo "GitHub:"

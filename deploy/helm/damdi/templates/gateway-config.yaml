@@ -1,0 +1,13 @@
+# The gateway's nginx config: the same template files as in docker compose
+# (deploy/compose/gateway/), filled in from env vars by the nginx image at start.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway-config
+  labels:
+    {{- include "damdi.labels" (dict "root" . "name" "gateway") | nindent 4 }}
+data:
+  default.conf.template: |
+    {{- required "gateway.defaultConf is required (--set-file gateway.defaultConf=deploy/compose/gateway/default.conf.template)" .Values.gateway.defaultConf | nindent 4 }}
+  routes.inc.template: |
+    {{- required "gateway.routes is required (--set-file gateway.routes=deploy/compose/gateway/routes.inc.template)" .Values.gateway.routes | nindent 4 }}

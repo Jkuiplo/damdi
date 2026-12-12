@@ -1,0 +1,47 @@
+# Runs before every install/upgrade (Helm hook), inside the VPC, and creates the three
+# databases and users on the managed server (files/db-init.sh). The services start after it.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-init
+  labels:
+    {{- include "damdi.labels" (dict "root" . "name" "db-init") | nindent 4 }}
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 4
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        {{- include "damdi.labels" (dict "root" . "name" "db-init") | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70        # the "postgres" user of the alpine image
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: psql
+          image: {{ .Values.database.initImage }}
+          command: ["sh", "-c", {{ .Files.Get "files/db-init.sh" | quote }}]
+          env:
+            - { name: PGHOST, value: {{ required "database.host is required" .Values.database.host | quote }} }
+            - { name: PGPORT, value: {{ .Values.database.port | quote }} }
+            - { name: PGSSLMODE, value: {{ .Values.database.sslmode | quote }} }
+            - name: PGUSER
+              valueFrom: { secretKeyRef: { name: {{ .Values.secrets.dbAdmin }}, key: username } }
+            - name: PGPASSWORD
+              valueFrom: { secretKeyRef: { name: {{ .Values.secrets.dbAdmin }}, key: password } }
+            {{- range $name, $s := .Values.services }}
+            {{- $prefix := $name | trimSuffix "-service" | upper }}
+            - { name: {{ $prefix }}_DB_USER, value: {{ $s.dbUser | quote }} }
+            - name: {{ $prefix }}_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ $.Values.secrets.app }}, key: {{ $s.dbPasswordKey }} } }
+            {{- end }}
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 64Mi }
+          securityContext:
+            {{- include "damdi.containerSecurity" . | nindent 12 }}

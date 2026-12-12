@@ -32,10 +32,12 @@ infra/aws/backend.hcl  shared backend settings, generated, git-ignored
 infra/aws/network/     VPC, subnets, NAT (destroy after each session: the NAT costs money)
 infra/aws/storage/     S3 buckets + ECR repositories (kept, cents per month)
 infra/aws/database/    RDS PostgreSQL (destroy after each session, before network)
-infra/aws/<stack>/     later stacks (eks, ...), each with its own state key
+infra/aws/eks/         EKS cluster, nodes, IAM roles (destroy after each session, first)
+deploy/helm/damdi/     Helm chart: the app in Kubernetes (shared by AWS and Yandex)
 ```
 
-Session start: network → database → (eks → app). Session end: the reverse.
+Session start: network → database → eks → `scripts/cloud/deploy.sh <tag>`.
+Session end: `helm uninstall` → eks → database → network.
 
 Security groups and IAM roles live in the stack of the thing they protect or empower
 (database firewall with the database, node roles with EKS, ...), not in one central place.
@@ -55,8 +57,8 @@ behaviour is therefore identical locally, on AWS and on Yandex.
 | 1 | [Terraform bootstrap: state bucket + budget](aws/01-terraform-bootstrap.md) | done |
 | 2 | [Network: VPC, subnets, NAT, routes, S3 endpoint](aws/02-network.md) | done |
 | 3 | [Data: S3 buckets, ECR repositories, RDS Postgres (+ its security group)](aws/03-data.md) | done |
-| 4 | [Docker images → ECR (+ S3 via IAM role in the code)](aws/04-images.md) | in progress |
-| 5 | EKS cluster (+ node IAM roles, pod IAM) + Helm chart for the app | |
+| 4 | [Docker images → ECR (+ S3 via IAM role in the code)](aws/04-images.md) | done |
+| 5 | [EKS cluster (+ node IAM roles, pod IAM) + Helm chart for the app](aws/05-eks.md) | in progress |
 | 6 | Ingress: ALB + HTTPS + domain | |
 | 7 | Serverless + AI: Lambda photo-verifier (+ its IAM role) + Rekognition | |
 | 8 | CI/CD with GitHub Actions (+ OIDC IAM role, no stored keys) | |
@@ -70,12 +72,12 @@ behaviour is therefore identical locally, on AWS and on Yandex.
 | Thing | ≈ $/hour |
 |---|---|
 | EKS control plane | 0.10 |
-| 2 × t3.medium worker nodes | 0.11 |
+| 1 × m7i-flex.large worker node (2 vCPU, 8 GB) | 0.12 |
 | NAT gateway | 0.06 |
 | Application Load Balancer | 0.03 |
 | RDS db.t4g.micro | 0.02 |
 | public IPv4 addresses, logs, S3, Lambda, Rekognition | 0.02 |
-| **Total while running** | **≈ 0.35/h ≈ $8/day** |
+| **Total while running** | **≈ 0.36/h ≈ $8.50/day** |
 
 **Rule: `terraform destroy` at the end of every work session.** Running nonstop, $120 of credit
 lasts about two weeks. Destroyed after each session, it covers about 350 running hours. Only the

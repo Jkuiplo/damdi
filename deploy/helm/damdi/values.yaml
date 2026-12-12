@@ -1,0 +1,112 @@
+# Defaults for any Kubernetes cluster. Cloud specifics: values-aws.yaml (later values-yandex.yaml).
+# Per-deploy values (image tag, database host, bucket names) come from scripts/cloud/deploy.sh.
+# Every setting here is an env var the containers already read in docker compose.
+
+image:
+  registry: ""          # <account>.dkr.ecr.<region>.amazonaws.com (deploy.sh)
+  tag: ""               # the git commit the images were built from (deploy.sh), required
+  pullPolicy: IfNotPresent
+
+# Kubernetes Secrets the pods read. deploy.sh creates them from Secrets Manager before installing.
+secrets:
+  app: damdi-secrets        # JWT_SECRET, RESTAURANT_DB_PASSWORD, ORDER_DB_PASSWORD, COURIER_DB_PASSWORD
+  dbAdmin: damdi-db-admin   # username, password of the database server's admin (db-init Job only)
+
+# dev = schema + demo data (restaurants, menus, accounts with password demo1234); prod = schema only
+profile: dev
+
+database:
+  host: ""              # managed PostgreSQL host name (deploy.sh)
+  port: 5432
+  sslmode: require      # managed servers refuse unencrypted connections
+  initImage: public.ecr.aws/docker/library/postgres:17-alpine   # psql for the db-init Job
+
+storage:
+  endpoint: ""          # S3 API the services call
+  publicEndpoint: ""    # host put into presigned URLs (browsers talk to storage directly)
+  region: us-east-1
+  pathStyle: false
+  # Name of a Secret with S3_ACCESS_KEY / S3_SECRET_KEY (MinIO, Yandex). Empty = no key: the
+  # services use the pod's cloud role (AWS: EKS Pod Identity).
+  credentialsSecret: ""
+  buckets:
+    raw: raw-uploads
+    processed: processed-data
+    images: catalog-images
+
+common:
+  timezone: Asia/Almaty   # PLATFORM_TIMEZONE and ANALYTICS_TIMEZONE (all of Kazakhstan)
+  maxDeliveryKm: "15"     # order-service enforces it, the frontend shows it
+
+# The three Spring Boot services. Ports: 8080 app, 8081 management (health probes, metrics).
+spring:
+  resources:
+    requests: { cpu: 200m, memory: 640Mi }   # what the scheduler reserves on a node
+    limits: { memory: 1Gi }                  # above this the container is restarted (OOMKilled)
+  # Java start-up takes 20-60 s: the startup probe allows up to 3 minutes before liveness counts.
+  startupFailureThreshold: 36
+
+services:
+  restaurant-service:
+    repository: damdi/restaurant-service
+    replicas: 1
+    database: damdi_restaurant
+    dbUser: restaurant_svc
+    dbPasswordKey: RESTAURANT_DB_PASSWORD
+    env:
+      IMAGE_MAX_BYTES: "5242880"
+  order-service:
+    repository: damdi/order-service
+    replicas: 1
+    database: damdi_order
+    dbUser: order_svc
+    dbPasswordKey: ORDER_DB_PASSWORD
+    env:
+      DELIVERY_FEE_MINOR: "50000"
+      LOGIN_MAX_FAILURES: "5"
+      LOGIN_LOCK_MINUTES: "15"
+      PARTNER_REQUESTS_PER_HOUR: "5"
+      SUPPORT_ASSISTANT: demo
+      GEMINI_MODEL: gemini-3.5-flash-lite
+  courier-service:
+    repository: damdi/courier-service
+    replicas: 1
+    database: damdi_courier
+    dbUser: courier_svc
+    dbPasswordKey: COURIER_DB_PASSWORD
+    env:
+      ROUTING_PROVIDER: osrm
+      OSRM_URL: https://router.project-osrm.org
+      GEOCODING_PROVIDER: nominatim
+      DISPATCH_TRIGGER: PREPARING
+      DISPATCH_OFFER_SECONDS: "45"
+      DISPATCH_TICK: 5s
+      DISPATCH_LOCATION_MAX_AGE: 2m
+
+frontend:
+  repository: damdi/frontend
+  replicas: 1
+  env:
+    MAP_PROVIDER: osm
+    MAP_TILE_URL: "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+    MAP_ATTRIBUTION: "© OpenStreetMap contributors"
+    MAP_CENTER_LNG: "71.4300"
+    MAP_CENTER_LAT: "51.1450"
+    MAP_ZOOM: "12"
+    CITY_NAME: Astana
+
+gateway:
+  image: nginxinc/nginx-unprivileged:1.29-alpine
+  replicas: 1
+  # The nginx config files themselves, read from deploy/compose/gateway/ by deploy.sh
+  # (--set-file), so local and cloud share one copy.
+  defaultConf: ""
+  routes: ""
+  # DNS server nginx asks for service addresses. Empty = the cluster DNS (kube-dns), looked up
+  # at install time.
+  resolver: ""
+
+small:   # frontend and gateway (nginx)
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { memory: 128Mi }

@@ -1,0 +1,6 @@
+{{- $env := dict
+    "RESTAURANT_SERVICE_URL" "http://restaurant-service:8080"
+    "COURIER_SERVICE_URL" "http://courier-service:8080"
+    "ANALYTICS_TIMEZONE" .Values.common.timezone
+    "MAX_DELIVERY_KM" .Values.common.maxDeliveryKm -}}
+{{- include "damdi.springService" (dict "root" . "name" "order-service" "storage" false "env" $env) }}

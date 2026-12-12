@@ -1,0 +1,4 @@
+Dämdi {{ .Values.image.tag }} is installed in namespace {{ .Release.Namespace }} (profile {{ .Values.profile }}).
+
+  kubectl -n {{ .Release.Namespace }} get pods
+  kubectl -n {{ .Release.Namespace }} port-forward svc/gateway 8080:8080   # then open http://localhost:8080

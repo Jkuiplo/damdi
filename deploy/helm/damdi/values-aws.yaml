@@ -1,0 +1,8 @@
+# AWS (EKS) settings. Account-specific values (registry, database host, bucket names) are
+# passed by scripts/cloud/deploy.sh from the Terraform outputs.
+storage:
+  endpoint: https://s3.ap-southeast-2.amazonaws.com
+  publicEndpoint: https://s3.ap-southeast-2.amazonaws.com
+  region: ap-southeast-2
+  pathStyle: false        # AWS: bucket name in the host (bucket.s3.<region>.amazonaws.com)
+  credentialsSecret: ""   # no keys: restaurant- and courier-service use their pod IAM role

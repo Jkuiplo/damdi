@@ -43,16 +43,23 @@ for name in "${images[@]}"; do
     continue
   fi
   echo "== $repo:$tag"
-  # amd64 = the processor type of the t3 servers the cluster runs on (Phase 5)
+  # amd64 = the processor type of the cluster's servers (Phase 5: m7i-flex.large)
   docker build --platform linux/amd64 -t "$registry/$repo:$tag" "${CONTEXT[$name]}"
   docker push "$registry/$repo:$tag"
 done
 
 echo
-echo "In ECR now (newest first):"
+echo "In ECR now (newest first; size in bytes, compressed):"
 for name in "${images[@]}"; do
   aws ecr describe-images --region "$region" --repository-name "damdi/$name" \
-    --query 'reverse(sort_by(imageDetails,&imagePushedAt))[:3].[repositoryName,imageTags[0],to_string(imageSizeInBytes),imageScanStatus.status]' \
+    --query 'reverse(sort_by(imageDetails,&imagePushedAt))[:3].[repositoryName,imageTags[0],to_string(imageSizeInBytes)]' \
     --output text
+done
+echo
+echo "Vulnerability scan of tag $tag (takes a minute after the push; empty = no findings or not done yet):"
+for name in "${images[@]}"; do
+  printf '%-28s ' "damdi/$name"
+  aws ecr describe-image-scan-findings --region "$region" --repository-name "damdi/$name" --image-id imageTag="$tag" \
+    --query 'imageScanFindings.findingSeverityCounts' --output json 2>/dev/null | jq -c . || echo "scan not available yet"
 done
 echo "Image tag for the deployment (Phase 5): $tag"

@@ -103,9 +103,9 @@ gh auth login     # GitHub.com → SSH → browser
 ```bash
 ./scripts/cloud/check-tools.sh
 ```
-Besides tools and sign-in, it asks AWS (with `--dry-run`, which creates nothing and costs
-nothing) whether this project may launch the server sizes Kubernetes will need. The free plan
-may limit instance types; better to know now than in Phase 5.
+Besides tools and sign-in, it lists the EC2 server types the free plan will launch ("Free Tier
+eligible") and checks the ones Kubernetes will use. (An earlier version asked with `--dry-run`,
+but that only checks IAM permissions, not the plan's rule; see Phase 5.)
 
 ## Checklist
 - [ ] Builder ID has MFA

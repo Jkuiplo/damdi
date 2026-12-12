@@ -1,0 +1,75 @@
+# The single entry point, as locally: path routing, rate limits, /internal + /actuator blocked,
+# X-Request-Id. Phase 6 puts the AWS load balancer (HTTPS) in front of this Service.
+{{- $dns := lookup "v1" "Service" "kube-system" "kube-dns" }}
+{{- $resolver := .Values.gateway.resolver | default (and $dns $dns.spec.clusterIP) }}
+{{- $ns := .Release.Namespace }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  labels:
+    {{- include "damdi.labels" (dict "root" . "name" "gateway") | nindent 4 }}
+spec:
+  replicas: {{ .Values.gateway.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gateway
+  template:
+    metadata:
+      labels:
+        {{- include "damdi.labels" (dict "root" . "name" "gateway") | nindent 8 }}
+      annotations:
+        # a changed config changes this hash, and that restarts the pods with the new config
+        checksum/config: {{ include (print $.Template.BasePath "/gateway-config.yaml") . | sha256sum }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: nginx
+          image: {{ .Values.gateway.image }}
+          ports:
+            - { name: http, containerPort: 8080 }
+          env:
+            # nginx's resolver doesn't use Kubernetes' search domains: full names are needed.
+            - { name: RESTAURANT_SERVICE_URL, value: "http://restaurant-service.{{ $ns }}.svc.cluster.local:8080" }
+            - { name: ORDER_SERVICE_URL, value: "http://order-service.{{ $ns }}.svc.cluster.local:8080" }
+            - { name: COURIER_SERVICE_URL, value: "http://courier-service.{{ $ns }}.svc.cluster.local:8080" }
+            - { name: FRONTEND_URL, value: "http://frontend.{{ $ns }}.svc.cluster.local:8080" }
+            - name: GATEWAY_RESOLVER
+              value: {{ required "gateway.resolver: cluster DNS not found, set it by hand" $resolver | quote }}
+            # Only used by the local storage proxy paths; in the cloud, browsers go to S3 directly.
+            - { name: S3_INTERNAL_HOST, value: {{ .Values.storage.endpoint | trimPrefix "https://" | trimPrefix "http://" | quote }} }
+            - { name: S3_BUCKET_RAW, value: {{ .Values.storage.buckets.raw | quote }} }
+            - { name: S3_BUCKET_IMAGES, value: {{ .Values.storage.buckets.images | quote }} }
+            - { name: IMAGE_MAX_BYTES, value: {{ (index .Values.services "restaurant-service").env.IMAGE_MAX_BYTES | default "5242880" | quote }} }
+          resources:
+            {{- toYaml .Values.small.resources | nindent 12 }}
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+          volumeMounts:
+            - { name: templates, mountPath: /etc/nginx/templates, readOnly: true }
+            - { name: https, mountPath: /etc/nginx/https }   # empty: TLS ends at the load balancer
+          securityContext:
+            {{- include "damdi.containerSecurity" . | nindent 12 }}
+      volumes:
+        - name: templates
+          configMap: { name: gateway-config }
+        - name: https
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  labels:
+    {{- include "damdi.labels" (dict "root" . "name" "gateway") | nindent 4 }}
+spec:
+  selector:
+    app.kubernetes.io/name: gateway
+  ports:
+    - { name: http, port: 8080, targetPort: http }

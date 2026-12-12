@@ -1,0 +1,6 @@
+apiVersion: v2
+name: damdi
+description: Dämdi food delivery platform (3 Spring Boot services, React frontend, nginx gateway)
+type: application
+version: 0.1.0          # version of this chart (the packaging)
+appVersion: "phase-5"   # the app version is the image tag, set per deploy (--set image.tag=<commit>)

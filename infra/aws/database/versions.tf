@@ -7,5 +7,9 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.0" # any 6.x; the exact build is pinned in .terraform.lock.hcl
     }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.6" # generates the app secrets (app_secrets.tf)
+    }
   }
 }

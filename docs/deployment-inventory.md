@@ -34,7 +34,8 @@ demos), `scripts/smoke-test.sh` (bash + curl + jq), `e2e/` (Playwright), `script
 - AWS SDK for Java v2 (2.60.0), S3 client + presigner (restaurant-service, courier-service).
 - Actuator + Micrometer Prometheus; Spring Boot structured JSON logging (ECS) on stdout.
 - BCrypt passwords; optimistic locking (`@Version`) on orders.
-- Images: `eclipse-temurin:21-jdk-alpine` build → `21-jre-alpine` runtime, non-root user.
+- Images: `eclipse-temurin:21-jdk-alpine` build → `21-jre-alpine` runtime, non-root user
+  (numeric uid/gid 10001, so Kubernetes' `runAsNonRoot` can verify it).
 
 **Frontend**
 - React 19, TypeScript 7, Vite 8, Tailwind CSS 4, React Router 8, TanStack Query 5 (polling, no

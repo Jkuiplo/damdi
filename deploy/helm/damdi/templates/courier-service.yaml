@@ -1,0 +1,4 @@
+{{- $env := include "damdi.storageEnv" . | fromYaml -}}
+{{- $_ := set $env "S3_BUCKET_RAW" .Values.storage.buckets.raw -}}
+{{- $_ := set $env "ORDER_SERVICE_URL" "http://order-service:8080" -}}
+{{- include "damdi.springService" (dict "root" . "name" "courier-service" "storage" true "env" $env) }}

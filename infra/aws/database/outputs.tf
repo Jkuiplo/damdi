@@ -21,3 +21,8 @@ output "admin_secret_arn" {
 output "security_group_id" {
   value = aws_security_group.postgres.id
 }
+
+output "app_secret_arn" {
+  description = "Secrets Manager secret with JWT_SECRET and the three *_DB_PASSWORD values."
+  value       = aws_secretsmanager_secret.app.arn
+}

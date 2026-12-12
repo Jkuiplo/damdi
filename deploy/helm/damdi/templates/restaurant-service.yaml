@@ -1,0 +1,3 @@
+{{- $env := include "damdi.storageEnv" . | fromYaml -}}
+{{- $_ := set $env "S3_BUCKET_IMAGES" .Values.storage.buckets.images -}}
+{{- include "damdi.springService" (dict "root" . "name" "restaurant-service" "storage" true "env" $env) }}
