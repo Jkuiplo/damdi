@@ -5,8 +5,6 @@ import java.net.URL;
 import java.time.Instant;
 import java.util.Map;
 import kz.damdi.courier.config.DamdiProperties;
-import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
-import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
@@ -41,8 +39,7 @@ public class S3FileStorage implements FileStorage {
         this.presigner = S3Presigner.builder()
             .endpointOverride(URI.create(viaGateway ? cfg.endpoint() : cfg.publicEndpoint()))
             .region(Region.of(cfg.region()))
-            .credentialsProvider(StaticCredentialsProvider.create(
-                AwsBasicCredentials.create(cfg.accessKey(), cfg.secretKey())))
+            .credentialsProvider(S3Credentials.of(cfg.accessKey(), cfg.secretKey()))
             .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(cfg.pathStyle()).build())
             .build();
     }

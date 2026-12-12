@@ -83,8 +83,11 @@ Things the cloud setup must provide:
   `PUT` and `GET` from the app's domain (header `Content-Type`).
 - Two endpoints per service: `S3_ENDPOINT` (server-side) and `S3_PUBLIC_ENDPOINT` (put into the
   URLs browsers receive). In the cloud both can be the public storage endpoint.
-- Static access key pair (`S3_ACCESS_KEY`, `S3_SECRET_KEY`) for a service account with access to
-  these buckets.
+- Credentials: a static key pair (`S3_ACCESS_KEY`, `S3_SECRET_KEY`) for a service account with
+  access to these buckets (MinIO, Yandex). **On AWS leave both empty**: restaurant- and
+  courier-service then use the AWS SDK's default credential chain, i.e. the pod's IAM role (EKS Pod
+  Identity), and no key is stored anywhere (`S3Credentials`, since cloud Phase 4). photo-verifier
+  still needs the key pair until cloud Phase 7.
 
 ## 5. Gateway rules (nginx now → load balancer / API gateway later)
 
@@ -144,7 +147,7 @@ All config is env vars (12-factor); the same images run everywhere. Full list wi
 **Secrets (put in a secret store, e.g. Lockbox):**
 - `JWT_SECRET`: shared by all 3 services and photo-verifier; ≥ 32 bytes.
 - `RESTAURANT_DB_PASSWORD`, `ORDER_DB_PASSWORD`, `COURIER_DB_PASSWORD` (+ the DB admin password).
-- `S3_ACCESS_KEY`, `S3_SECRET_KEY`.
+- `S3_ACCESS_KEY`, `S3_SECRET_KEY` (not on AWS: IAM role instead).
 - `WEBHOOK_TOKEN` (storage event → photo-verifier; in the cloud depends on how the trigger calls it).
 - `TWOGIS_API_KEY` (if used); later the Vision key.
 - `GEMINI_API_KEY` (only with `SUPPORT_ASSISTANT=gemini`; order-service refuses to start without it then).

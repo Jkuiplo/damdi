@@ -5,8 +5,6 @@ import java.net.URL;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
-import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
-import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.sync.ResponseTransformer;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -43,7 +41,7 @@ public class S3ImageStorage implements ImageStorage {
     public S3ImageStorage(StorageProperties cfg) {
         this.cfg = cfg;
         this.viaGateway = cfg.publicEndpoint() == null || cfg.publicEndpoint().isBlank();
-        var credentials = StaticCredentialsProvider.create(AwsBasicCredentials.create(cfg.accessKey(), cfg.secretKey()));
+        var credentials = S3Credentials.of(cfg.accessKey(), cfg.secretKey());
         var s3Config = S3Configuration.builder().pathStyleAccessEnabled(cfg.pathStyle()).build();
         this.presigner = S3Presigner.builder()
             .endpointOverride(URI.create(viaGateway ? cfg.endpoint() : cfg.publicEndpoint()))

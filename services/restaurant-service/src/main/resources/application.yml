@@ -69,7 +69,7 @@ damdi:
     endpoint: ${S3_ENDPOINT:http://localhost:9000}   # used by this service (inside the network)
     public-endpoint: ${S3_PUBLIC_ENDPOINT:}         # empty = relative URLs through the gateway
     region: ${S3_REGION:us-east-1}
-    access-key: ${S3_ACCESS_KEY:}
+    access-key: ${S3_ACCESS_KEY:}                   # empty on AWS = the pod's IAM role (S3Credentials)
     secret-key: ${S3_SECRET_KEY:}
     path-style: ${S3_PATH_STYLE:true}               # MinIO needs path-style URLs
     bucket: ${S3_BUCKET_IMAGES:catalog-images}

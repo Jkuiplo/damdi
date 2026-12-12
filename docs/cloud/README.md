@@ -54,8 +54,8 @@ behaviour is therefore identical locally, on AWS and on Yandex.
 | 0 | [Account safety, budget alarms, tools](aws/00-account-and-tools.md) | done |
 | 1 | [Terraform bootstrap: state bucket + budget](aws/01-terraform-bootstrap.md) | done |
 | 2 | [Network: VPC, subnets, NAT, routes, S3 endpoint](aws/02-network.md) | done |
-| 3 | [Data: S3 buckets, ECR repositories, RDS Postgres (+ its security group)](aws/03-data.md) | in progress |
-| 4 | Docker images pushed to ECR by hand | |
+| 3 | [Data: S3 buckets, ECR repositories, RDS Postgres (+ its security group)](aws/03-data.md) | done |
+| 4 | [Docker images → ECR (+ S3 via IAM role in the code)](aws/04-images.md) | in progress |
 | 5 | EKS cluster (+ node IAM roles, pod IAM) + Helm chart for the app | |
 | 6 | Ingress: ALB + HTTPS + domain | |
 | 7 | Serverless + AI: Lambda photo-verifier (+ its IAM role) + Rekognition | |
