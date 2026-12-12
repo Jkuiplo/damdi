@@ -66,3 +66,18 @@ resource "aws_eks_pod_identity_association" "pod" {
   service_account = each.key
   role_arn        = aws_iam_role.pod[each.key].arn
 }
+
+# Phase 7: courier-service reads the photo-verifier's verdicts from the queue and deletes each
+# one after applying it. Only this queue, only reading.
+resource "aws_iam_role_policy" "courier_queue" {
+  name = "sqs-photo-results"
+  role = aws_iam_role.pod["courier-service"].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:ChangeMessageVisibility", "sqs:GetQueueAttributes"]
+      Resource = local.photo_results_queue_arn
+    }]
+  })
+}

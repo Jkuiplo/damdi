@@ -30,6 +30,7 @@ vpc_id=$(tf network vpc_id)
 vpc_cidr=$(tf network vpc_cidr)
 hostname=$(tf dns hostname)
 certificate_arn=$(tf dns certificate_arn)
+photo_results_queue=$(tf serverless results_queue_url)
 
 echo "== Checking that the images with tag $tag are in ECR"
 for repo in restaurant-service order-service courier-service frontend; do
@@ -53,6 +54,21 @@ aws secretsmanager get-secret-value --region "$region" --secret-id "$admin_secre
   | jq -r '"username=\(.username)", "password=\(.password)"' \
   | kubectl -n "$ns" create secret generic damdi-db-admin --from-env-file=/dev/stdin --dry-run=client -o yaml \
   | kubectl apply -f -
+
+# Optional: the Gemini key for the AI support chat. You create it once by hand (docs: 07);
+# without it the offline demo assistant answers.
+gemini_args=()
+if aws secretsmanager describe-secret --region "$region" --secret-id damdi/gemini >/dev/null 2>&1; then
+  aws secretsmanager get-secret-value --region "$region" --secret-id damdi/gemini --query SecretString --output text \
+    | sed 's/^/GEMINI_API_KEY=/' \
+    | kubectl -n "$ns" create secret generic damdi-gemini --from-env-file=/dev/stdin --dry-run=client -o yaml \
+    | kubectl apply -f -
+  gemini_args=(--set services.order-service.env.SUPPORT_ASSISTANT=gemini
+               --set services.order-service.secretEnv.GEMINI_API_KEY=damdi-gemini)
+  echo "Support chat: Gemini"
+else
+  echo "Support chat: offline demo assistant (no secret damdi/gemini)"
+fi
 
 echo "== Cluster controllers in kube-system (install or update)"
 helm upgrade --install aws-load-balancer-controller aws-load-balancer-controller \
@@ -88,6 +104,8 @@ helm upgrade --install damdi "$chart" \
   --set storage.buckets.processed="$bucket_processed" \
   --set storage.buckets.images="$bucket_images" \
   --set gateway.trustedProxies="$vpc_cidr" \
+  --set services.courier-service.env.PHOTO_RESULTS_QUEUE_URL="$photo_results_queue" \
+  "${gemini_args[@]}" \
   --set ingress.host="$hostname" \
   --set ingress.certificateArn="$certificate_arn" \
   --set-file gateway.defaultConf=deploy/compose/gateway/default.conf.template \

@@ -79,6 +79,11 @@ spec:
             {{- range $k, $v := $s.env }}
             - { name: {{ $k }}, value: {{ $v | quote }} }
             {{- end }}
+            {{- /* optional secrets, ENV_NAME: secret-name (the key in the Secret = ENV_NAME) */}}
+            {{- range $k, $v := $s.secretEnv }}
+            - name: {{ $k }}
+              valueFrom: { secretKeyRef: { name: {{ $v }}, key: {{ $k }} } }
+            {{- end }}
             {{- if and .storage $root.Values.storage.credentialsSecret }}
             - name: S3_ACCESS_KEY
               valueFrom: { secretKeyRef: { name: {{ $root.Values.storage.credentialsSecret }}, key: S3_ACCESS_KEY } }

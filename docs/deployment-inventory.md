@@ -44,9 +44,15 @@ demos), `scripts/smoke-test.sh` (bash + curl + jq), `e2e/` (Playwright), `script
 - Image: `node:24-alpine` build → nginx unprivileged.
 
 **Photo verifier ("serverless function")**
-- Node 24, TypeScript, `@aws-sdk/client-s3`. `src/handler.ts` is the function itself;
-  `src/local-server.ts` is only the local HTTP wrapper that receives MinIO webhooks. The verifier
-  is `mock` locally (`VERIFIER_PROVIDER`); a Yandex Vision implementation is planned.
+- Node 24, TypeScript, AWS SDK for JS v3 (S3, SQS, Rekognition). `src/handler.ts` is the function
+  itself (AWS Lambda entry point `handler.handler`); `src/local-server.ts` is only the local HTTP
+  wrapper that receives MinIO webhooks.
+- `VERIFIER_PROVIDER`: `mock` locally, `rekognition` on AWS (Amazon Rekognition DetectLabels;
+  `DELIVERY_LABELS`, `DELIVERY_MIN_CONFIDENCE`); a Yandex Vision implementation is planned.
+- `RESULT_SINK`: `http` locally (POST to courier-service, needs `COURIER_SERVICE_URL`,
+  `JWT_SECRET`), `sqs` on AWS (`RESULTS_QUEUE_URL`; courier-service reads the queue when
+  `PHOTO_RESULTS_QUEUE_URL` is set). S3 endpoint and keys optional: empty = AWS S3 with the
+  function's IAM role.
 
 ## 3. Database (PostgreSQL 17)
 
@@ -87,8 +93,8 @@ Things the cloud setup must provide:
 - Credentials: a static key pair (`S3_ACCESS_KEY`, `S3_SECRET_KEY`) for a service account with
   access to these buckets (MinIO, Yandex). **On AWS leave both empty**: restaurant- and
   courier-service then use the AWS SDK's default credential chain, i.e. the pod's IAM role (EKS Pod
-  Identity), and no key is stored anywhere (`S3Credentials`, since cloud Phase 4). photo-verifier
-  still needs the key pair until cloud Phase 7.
+  Identity), and no key is stored anywhere (`S3Credentials`, since cloud Phase 4). The
+  photo-verifier Lambda uses its execution role the same way (cloud Phase 7).
 
 ## 5. Gateway rules (nginx now → load balancer / API gateway later)
 
@@ -123,7 +129,7 @@ Also done by the gateway, so the replacement must do it too (or keep nginx):
 | order → restaurant | prices at order time, push token versions, push dish rating totals | `RESTAURANT_SERVICE_URL` |
 | order → courier | create/update courier profiles; after an order starts cooking / is ready / is cancelled (start or stop offers; best effort, after commit) | `COURIER_SERVICE_URL` |
 | courier → order | assign / unassign / reassign courier, set status (delivered), read order | `ORDER_SERVICE_URL` |
-| photo-verifier → courier | save the verification result | `COURIER_SERVICE_URL` |
+| photo-verifier → courier | save the verification result | `COURIER_SERVICE_URL` locally; on AWS a queue instead (SQS `damdi-photo-results`, courier-service long-polls it) |
 
 - These use `/internal/**` endpoints with a 1-minute JWT of role `SERVICE`, signed with the same
   `JWT_SECRET`. They must be reachable service-to-service but **not from the internet**.
@@ -138,6 +144,7 @@ Also done by the gateway, so the replacement must do it too (or keep nginx):
 | OSRM public demo router (`router.project-osrm.org`) | courier-service (routes, ETA) | no | demo server, no SLA: use 2GIS routing (`ROUTING_PROVIDER=2gis` + `TWOGIS_API_KEY`) or self-host OSRM (`OSRM_URL`) |
 | Nominatim (OSM geocoding) | courier-service (pin → street address) | no | ~1 request/s policy: use 2GIS (`GEOCODING_PROVIDER=2gis`) |
 | 2GIS (tiles, routing, geocoding) | optional, all three above | `TWOGIS_API_KEY` | key stays server-side except tile URLs |
+| Amazon Rekognition | photo-verifier on AWS (`VERIFIER_PROVIDER=rekognition`) | no (IAM role) | ~$0.001 per photo |
 | Yandex Vision | photo-verifier (planned, not built) | yes | replaces the `mock` verifier |
 | Google Gemini (`generativelanguage.googleapis.com`) | order-service, support chat (when `SUPPORT_ASSISTANT=gemini`) | `GEMINI_API_KEY` | order-service needs outbound HTTPS to Google. Data sent: chat messages and a short summary of the customer's own recent orders (no addresses, phones or names); mention it in the privacy policy. Paid per token: set a budget/quota in Google Cloud. Without a key use `demo` |
 

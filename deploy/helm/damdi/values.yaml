@@ -68,6 +68,9 @@ services:
       PARTNER_REQUESTS_PER_HOUR: "5"
       SUPPORT_ASSISTANT: demo
       GEMINI_MODEL: gemini-3.5-flash-lite
+    # Env vars taken from Secrets, ENV_NAME: secret-name. deploy.sh adds GEMINI_API_KEY: damdi-gemini
+    # (and SUPPORT_ASSISTANT=gemini) when the key is in Secrets Manager.
+    secretEnv: {}
   courier-service:
     repository: damdi/courier-service
     replicas: 1
@@ -82,6 +85,8 @@ services:
       DISPATCH_OFFER_SECONDS: "45"
       DISPATCH_TICK: 5s
       DISPATCH_LOCATION_MAX_AGE: 2m
+      # Cloud: where the photo-verifier function's verdicts arrive (deploy.sh sets it). Empty = off.
+      PHOTO_RESULTS_QUEUE_URL: ""
 
 frontend:
   repository: damdi/frontend

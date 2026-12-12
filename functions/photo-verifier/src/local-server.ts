@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage } from "node:http";
 import { timingSafeEqual } from "node:crypto";
-import { config } from "./config.js";
+import { config, webhookToken } from "./config.js";
 import { handler } from "./handler.js";
 import { log } from "./log.js";
 
@@ -10,6 +10,8 @@ import { log } from "./log.js";
  * pass the event to the same handler a cloud function would run.
  * A 5xx reply makes MinIO keep the event in its queue and retry.
  */
+webhookToken(); // fail at startup, not on the first event, when it's missing
+
 const server = createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/health") {
     res.writeHead(200, { "Content-Type": "application/json" }).end('{"status":"UP"}');
@@ -36,7 +38,7 @@ const server = createServer(async (req, res) => {
 
 /** MinIO sends the configured token as "Bearer <token>". Compared in constant time. */
 function authorized(header: string | undefined): boolean {
-  const expected = Buffer.from(`Bearer ${config.webhookToken}`);
+  const expected = Buffer.from(`Bearer ${webhookToken()}`);
   const actual = Buffer.from(header ?? "");
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }

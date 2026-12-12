@@ -33,6 +33,7 @@ infra/aws/network/     VPC, subnets, NAT (destroy after each session: the NAT co
 infra/aws/storage/     S3 buckets + ECR repositories (kept, cents per month)
 infra/aws/database/    RDS PostgreSQL (destroy after each session, before network)
 infra/aws/dns/         Route 53 zone aws.<domain> + ACM certificate (kept, $0.50/month)
+infra/aws/serverless/  Lambda photo-verifier, SQS queues, S3 trigger (kept, ~free while idle)
 infra/aws/eks/         EKS cluster, nodes, IAM roles (destroy after each session, first)
 deploy/helm/damdi/     Helm chart: the app in Kubernetes (shared by AWS and Yandex)
 ```
@@ -60,8 +61,8 @@ behaviour is therefore identical locally, on AWS and on Yandex.
 | 3 | [Data: S3 buckets, ECR repositories, RDS Postgres (+ its security group)](aws/03-data.md) | done |
 | 4 | [Docker images → ECR (+ S3 via IAM role in the code)](aws/04-images.md) | done |
 | 5 | [EKS cluster (+ node IAM roles, pod IAM) + Helm chart for the app](aws/05-eks.md) | done |
-| 6 | [Ingress: ALB + HTTPS (ACM) + DNS (Route 53, external-dns)](aws/06-ingress.md) | in progress |
-| 7 | Serverless + AI: Lambda photo-verifier (+ its IAM role) + Rekognition | |
+| 6 | [Ingress: ALB + HTTPS (ACM) + DNS (Route 53, external-dns)](aws/06-ingress.md) | done |
+| 7 | [Serverless + AI: Lambda + Rekognition photo check, SQS, Gemini support chat](aws/07-serverless-ai.md) | in progress |
 | 8 | CI/CD with GitHub Actions (+ OIDC IAM role, no stored keys) | |
 | 9 | Logging: Fluent Bit → CloudWatch | |
 | 10 | FinOps: tags, budgets, cost report | |

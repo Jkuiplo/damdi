@@ -20,9 +20,15 @@ data "terraform_remote_state" "dns" {
   config  = { bucket = local.state_bucket, key = "dns/terraform.tfstate", region = var.region }
 }
 
+data "terraform_remote_state" "serverless" {
+  backend = "s3"
+  config  = { bucket = local.state_bucket, key = "serverless/terraform.tfstate", region = var.region }
+}
+
 locals {
-  dns_zone_id        = data.terraform_remote_state.dns.outputs.zone_id
-  cluster_name       = data.terraform_remote_state.network.outputs.cluster_name # the subnets are tagged with it
-  private_subnet_ids = data.terraform_remote_state.network.outputs.private_subnet_ids
-  bucket_arns        = data.terraform_remote_state.storage.outputs.bucket_arns
+  photo_results_queue_arn = data.terraform_remote_state.serverless.outputs.results_queue_arn
+  dns_zone_id             = data.terraform_remote_state.dns.outputs.zone_id
+  cluster_name            = data.terraform_remote_state.network.outputs.cluster_name # the subnets are tagged with it
+  private_subnet_ids      = data.terraform_remote_state.network.outputs.private_subnet_ids
+  bucket_arns             = data.terraform_remote_state.storage.outputs.bucket_arns
 }

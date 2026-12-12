@@ -6,7 +6,7 @@ export interface StoredObject {
   key: string;
 }
 
-/** MinIO bucket notification (S3-compatible "Records" format), used locally. */
+/** S3 event "Records" format: AWS S3 sends it to Lambda, MinIO copies it for its webhooks. */
 interface MinioEvent {
   Records?: { s3?: { bucket?: { name?: string }; object?: { key?: string } } }[];
 }

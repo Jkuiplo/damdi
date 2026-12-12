@@ -1,6 +1,6 @@
 // The AI check sits behind this interface. Locally: MockPhotoVerifier.
 // In the cloud: an implementation calling Yandex Vision (or AWS Rekognition),
-// chosen by VERIFIER_PROVIDER. The handler never knows which one runs.
+// chosen by VERIFIER_PROVIDER ("rekognition" on AWS). The handler never knows which one runs.
 
 export interface Verdict {
   verified: boolean;
@@ -14,5 +14,6 @@ export interface Verdict {
 
 export interface PhotoVerifier {
   readonly name: string;
-  verify(image: Uint8Array, contentType: string | undefined): Promise<Verdict>;
+  /** `source`: where the photo lies, for verifiers that can read it there themselves. */
+  verify(image: Uint8Array, contentType: string | undefined, source?: { bucket: string; key: string }): Promise<Verdict>;
 }

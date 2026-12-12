@@ -61,6 +61,12 @@
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>s3</artifactId>
         </dependency>
+        <!-- Reads photo verification results from a queue (AWS SQS / Yandex Message Queue);
+             only active when PHOTO_RESULTS_QUEUE_URL is set -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>sqs</artifactId>
+        </dependency>
 
         <!-- Security: validates the JWT issued by order-service -->
         <dependency>
