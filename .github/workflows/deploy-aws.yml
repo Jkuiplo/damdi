@@ -1,0 +1,111 @@
+# CD: every push to main is tested (CI), built into images, scanned, and deployed to EKS.
+#   push to main ─► ci (tests) ─► images (build, push to ECR, security gate) ─► deploy (helm)
+# Also startable by hand: Actions tab -> "Deploy to AWS" -> "Run workflow".
+#
+# AWS login without keys: GitHub gives this run a signed OIDC token, AWS trusts tokens from
+# this repository's main branch only (infra/aws/github) and returns 1-hour credentials.
+# The cluster only exists during your work sessions: when it's down, the images are still
+# built and pushed, and the deploy job says "skipped" instead of failing.
+name: Deploy to AWS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # allows asking GitHub for the OIDC token
+
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false # never stop a deployment halfway; the next one waits
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-2' }}
+  CLUSTER: damdi
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  images:
+    needs: ci
+    if: github.ref == 'refs/heads/main' # AWS would refuse other branches anyway
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: github-${{ github.run_id }} # shows up in CloudTrail
+      - id: tag
+        run: echo "tag=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+      # The same script you run by hand: build 4 images, push, wait for the scan, fail on CRITICAL.
+      - name: Build, push, security gate
+        run: ./scripts/cloud/push-images.sh
+      - run: echo "Images pushed with tag \`${{ steps.tag.outputs.tag }}\`" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # No "environment:" here: it would change the OIDC token's subject to "environment:<name>",
+    # and the AWS role only trusts "ref:refs/heads/main" (infra/aws/github/oidc.tf).
+    env:
+      TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.tf-plugin-cache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: github-${{ github.run_id }}
+
+      - name: Is the cluster running?
+        id: cluster
+        run: |
+          status=$(aws eks describe-cluster --name "$CLUSTER" --query cluster.status --output text 2>/dev/null || echo NONE)
+          echo "Cluster $CLUSTER: $status"
+          if [[ $status == ACTIVE ]]; then
+            echo "up=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "up=false" >> "$GITHUB_OUTPUT"
+            echo "### Deploy skipped: cluster \`$CLUSTER\` is not running ($status)" >> "$GITHUB_STEP_SUMMARY"
+            echo "The images are in ECR. Next session: \`./scripts/cloud/deploy.sh ${{ needs.images.outputs.tag }}\`, or run this workflow again." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - if: steps.cluster.outputs.up == 'true'
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.15.9
+          terraform_wrapper: false # the wrapper would add text to `terraform output -raw`
+      - if: steps.cluster.outputs.up == 'true'
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.0
+
+      # deploy.sh reads the stacks' outputs (terraform output) from their state in S3: read-only,
+      # the role can't change anything there.
+      - name: Connect Terraform to the state bucket
+        if: steps.cluster.outputs.up == 'true'
+        run: |
+          account=$(aws sts get-caller-identity --query Account --output text)
+          printf 'bucket = "damdi-tfstate-%s"\nregion = "%s"\nencrypt = true\nuse_lockfile = true\n' \
+            "$account" "$AWS_REGION" > infra/aws/backend.hcl
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
+          for stack in network storage database dns serverless eks; do
+            terraform -chdir="infra/aws/$stack" init -backend-config=../backend.hcl -input=false >/dev/null
+          done
+
+      - name: Deploy (helm upgrade --install)
+        if: steps.cluster.outputs.up == 'true'
+        run: |
+          ./scripts/cloud/deploy.sh "${{ needs.images.outputs.tag }}"
+          url="https://$(terraform -chdir=infra/aws/dns output -raw hostname)"
+          echo "### Deployed \`${{ needs.images.outputs.tag }}\` to $url" >> "$GITHUB_STEP_SUMMARY"
+          kubectl -n damdi get deploy -o wide | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"

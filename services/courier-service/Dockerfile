@@ -11,6 +11,8 @@ RUN ./mvnw -B -q package -DskipTests \
 
 # ---- runtime stage: small JRE image, non-root user ----
 FROM eclipse-temurin:21-jre-alpine
+# Security fixes released after the base image was built (the ECR scan / CI gate checks this).
+RUN apk upgrade --no-cache
 # Fixed numeric ids: Kubernetes can only verify "not root" (runAsNonRoot) for a numeric USER.
 RUN addgroup -S -g 10001 damdi && adduser -S -u 10001 -G damdi damdi
 WORKDIR /app

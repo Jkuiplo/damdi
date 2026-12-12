@@ -8,6 +8,10 @@ RUN npm run build
 
 # ---- runtime: static files on unprivileged nginx (runs as a non-root user, port 8080) ----
 FROM nginxinc/nginx-unprivileged:1.29-alpine
+# Security fixes released after the base image was built (the ECR scan / CI gate checks this).
+USER root
+RUN apk upgrade --no-cache
+USER 101
 COPY --from=build /src/dist /usr/share/nginx/html
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 # Defaults: OpenStreetMap tiles, Astana. Override with env vars, no rebuild needed.

@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Build the app images and push them to ECR, tagged with the current git commit.
-# The by-hand version of every step is in docs/cloud/aws/04-images.md; CI replaces this in Phase 8.
+# The by-hand version of every step is in docs/cloud/aws/04-images.md. GitHub Actions runs this
+# same script (Phase 8, .github/workflows/deploy-aws.yml).
+#
+# Security gate: waits for ECR's vulnerability scan and fails if an image has a CRITICAL finding
+# (FAIL_ON_CRITICAL=false to only report).
 #
 # Usage:  ./scripts/cloud/push-images.sh                  all four images
 #         ./scripts/cloud/push-images.sh frontend ...     only these
@@ -56,10 +60,22 @@ for name in "${images[@]}"; do
     --output text
 done
 echo
-echo "Vulnerability scan of tag $tag (takes a minute after the push; empty = no findings or not done yet):"
+echo "== Vulnerability scan of tag $tag (ECR scans each pushed image; waiting for the results)"
+critical_total=0
 for name in "${images[@]}"; do
-  printf '%-28s ' "damdi/$name"
-  aws ecr describe-image-scan-findings --region "$region" --repository-name "damdi/$name" --image-id imageTag="$tag" \
-    --query 'imageScanFindings.findingSeverityCounts' --output json 2>/dev/null | jq -c . || echo "scan not available yet"
+  aws ecr wait image-scan-complete --region "$region" --repository-name "damdi/$name" --image-id imageTag="$tag"
+  counts=$(aws ecr describe-image-scan-findings --region "$region" --repository-name "damdi/$name" \
+    --image-id imageTag="$tag" --query 'imageScanFindings.findingSeverityCounts' --output json | jq -c '. // {}')
+  printf '%-28s %s\n' "damdi/$name" "$counts"
+  critical_total=$((critical_total + $(jq '.CRITICAL // 0' <<<"$counts")))
 done
-echo "Image tag for the deployment (Phase 5): $tag"
+if (( critical_total > 0 )); then
+  echo "CRITICAL vulnerabilities: $critical_total. Details:"
+  echo "  aws ecr describe-image-scan-findings --repository-name damdi/<image> --image-id imageTag=$tag \\"
+  echo "    --query 'imageScanFindings.findings[?severity==\`CRITICAL\`].[name,attributes[0].value]' --output text"
+  if [[ ${FAIL_ON_CRITICAL:-true} == true ]]; then
+    echo "Security gate: failed (the images are in ECR, but don't deploy them)."
+    exit 2
+  fi
+fi
+echo "Image tag for the deployment: $tag"
