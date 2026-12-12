@@ -30,8 +30,12 @@ The Kubernetes part (one Helm chart) is shared by both clouds. Only the Terrafor
 infra/aws/bootstrap/   state bucket + budget (applied once, never destroyed)
 infra/aws/backend.hcl  shared backend settings, generated, git-ignored
 infra/aws/network/     VPC, subnets, NAT (destroy after each session: the NAT costs money)
-infra/aws/<stack>/     later stacks (data, eks, ...), each with its own state key
+infra/aws/storage/     S3 buckets + ECR repositories (kept, cents per month)
+infra/aws/database/    RDS PostgreSQL (destroy after each session, before network)
+infra/aws/<stack>/     later stacks (eks, ...), each with its own state key
 ```
+
+Session start: network → database → (eks → app). Session end: the reverse.
 
 Security groups and IAM roles live in the stack of the thing they protect or empower
 (database firewall with the database, node roles with EKS, ...), not in one central place.
@@ -49,8 +53,8 @@ behaviour is therefore identical locally, on AWS and on Yandex.
 |---|---|---|
 | 0 | [Account safety, budget alarms, tools](aws/00-account-and-tools.md) | done |
 | 1 | [Terraform bootstrap: state bucket + budget](aws/01-terraform-bootstrap.md) | done |
-| 2 | [Network: VPC, subnets, NAT, routes, S3 endpoint](aws/02-network.md) | in progress |
-| 3 | Data: RDS Postgres (+ its security group), S3 buckets, ECR repositories | |
+| 2 | [Network: VPC, subnets, NAT, routes, S3 endpoint](aws/02-network.md) | done |
+| 3 | [Data: S3 buckets, ECR repositories, RDS Postgres (+ its security group)](aws/03-data.md) | in progress |
 | 4 | Docker images pushed to ECR by hand | |
 | 5 | EKS cluster (+ node IAM roles, pod IAM) + Helm chart for the app | |
 | 6 | Ingress: ALB + HTTPS + domain | |
