@@ -105,6 +105,17 @@ gateway:
   # DNS server nginx asks for service addresses. Empty = the cluster DNS (kube-dns), looked up
   # at install time.
   resolver: ""
+  # Address range allowed to tell nginx the client's real IP (X-Forwarded-For): the load
+  # balancer's. Default: nobody (no load balancer in front).
+  trustedProxies: 127.0.0.1/32
+
+# Public entry (Phase 6): a Kubernetes Ingress. On AWS the AWS Load Balancer Controller turns it
+# into an Application Load Balancer; everything goes to the gateway, which routes as locally.
+ingress:
+  enabled: false
+  className: alb
+  host: ""                # aws.<domain> (deploy.sh)
+  annotations: {}         # load-balancer specifics, see values-aws.yaml
 
 small:   # frontend and gateway (nginx)
   resources:

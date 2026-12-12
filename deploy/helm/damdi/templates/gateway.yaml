@@ -36,6 +36,7 @@ spec:
             - { name: ORDER_SERVICE_URL, value: "http://order-service.{{ $ns }}.svc.cluster.local:8080" }
             - { name: COURIER_SERVICE_URL, value: "http://courier-service.{{ $ns }}.svc.cluster.local:8080" }
             - { name: FRONTEND_URL, value: "http://frontend.{{ $ns }}.svc.cluster.local:8080" }
+            - { name: GATEWAY_TRUSTED_PROXIES, value: {{ .Values.gateway.trustedProxies | quote }} }
             - name: GATEWAY_RESOLVER
               value: {{ required "gateway.resolver: cluster DNS not found, set it by hand" $resolver | quote }}
             # Only used by the local storage proxy paths; in the cloud, browsers go to S3 directly.

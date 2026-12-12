@@ -18,8 +18,19 @@ map $http_x_request_id $req_id {
     ""      $request_id;
 }
 
+# The client's real address when a load balancer sits in front (cloud): take it from
+# X-Forwarded-For, but ONLY if the request comes from a trusted proxy address range
+# (GATEWAY_TRUSTED_PROXIES: the VPC range in the cloud). Locally the default trusts only
+# 127.0.0.1, so a browser can't fake its address with that header. Rate limits and the
+# partner form's per-IP count need the real address: behind a load balancer every request
+# would otherwise come "from" the load balancer.
+set_real_ip_from ${GATEWAY_TRUSTED_PROXIES};
+real_ip_header X-Forwarded-For;
+real_ip_recursive on;
+
 # One JSON object per line on stdout, like the services.
 log_format json escape=json '{"@timestamp":"$time_iso8601","service":"gateway","requestId":"$req_id",'
+    '"clientIp":"$remote_addr",'
     '"method":"$request_method","uri":"$uri","status":$status,"durationMs":$request_time,'
     '"upstream":"$upstream_addr","bytes":$body_bytes_sent}';
 access_log /dev/stdout json;

@@ -15,7 +15,13 @@ data "terraform_remote_state" "storage" {
   config  = { bucket = local.state_bucket, key = "storage/terraform.tfstate", region = var.region }
 }
 
+data "terraform_remote_state" "dns" {
+  backend = "s3"
+  config  = { bucket = local.state_bucket, key = "dns/terraform.tfstate", region = var.region }
+}
+
 locals {
+  dns_zone_id        = data.terraform_remote_state.dns.outputs.zone_id
   cluster_name       = data.terraform_remote_state.network.outputs.cluster_name # the subnets are tagged with it
   private_subnet_ids = data.terraform_remote_state.network.outputs.private_subnet_ids
   bucket_arns        = data.terraform_remote_state.storage.outputs.bucket_arns

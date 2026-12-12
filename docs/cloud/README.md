@@ -32,12 +32,13 @@ infra/aws/backend.hcl  shared backend settings, generated, git-ignored
 infra/aws/network/     VPC, subnets, NAT (destroy after each session: the NAT costs money)
 infra/aws/storage/     S3 buckets + ECR repositories (kept, cents per month)
 infra/aws/database/    RDS PostgreSQL (destroy after each session, before network)
+infra/aws/dns/         Route 53 zone aws.<domain> + ACM certificate (kept, $0.50/month)
 infra/aws/eks/         EKS cluster, nodes, IAM roles (destroy after each session, first)
 deploy/helm/damdi/     Helm chart: the app in Kubernetes (shared by AWS and Yandex)
 ```
 
 Session start: network → database → eks → `scripts/cloud/deploy.sh <tag>`.
-Session end: `helm uninstall` → eks → database → network.
+Session end: `helm uninstall` → wait until the ALB is gone → eks → database → network.
 
 Security groups and IAM roles live in the stack of the thing they protect or empower
 (database firewall with the database, node roles with EKS, ...), not in one central place.
@@ -58,8 +59,8 @@ behaviour is therefore identical locally, on AWS and on Yandex.
 | 2 | [Network: VPC, subnets, NAT, routes, S3 endpoint](aws/02-network.md) | done |
 | 3 | [Data: S3 buckets, ECR repositories, RDS Postgres (+ its security group)](aws/03-data.md) | done |
 | 4 | [Docker images → ECR (+ S3 via IAM role in the code)](aws/04-images.md) | done |
-| 5 | [EKS cluster (+ node IAM roles, pod IAM) + Helm chart for the app](aws/05-eks.md) | in progress |
-| 6 | Ingress: ALB + HTTPS + domain | |
+| 5 | [EKS cluster (+ node IAM roles, pod IAM) + Helm chart for the app](aws/05-eks.md) | done |
+| 6 | [Ingress: ALB + HTTPS (ACM) + DNS (Route 53, external-dns)](aws/06-ingress.md) | in progress |
 | 7 | Serverless + AI: Lambda photo-verifier (+ its IAM role) + Rekognition | |
 | 8 | CI/CD with GitHub Actions (+ OIDC IAM role, no stored keys) | |
 | 9 | Logging: Fluent Bit → CloudWatch | |
@@ -74,7 +75,7 @@ behaviour is therefore identical locally, on AWS and on Yandex.
 | EKS control plane | 0.10 |
 | 1 × m7i-flex.large worker node (2 vCPU, 8 GB) | 0.12 |
 | NAT gateway | 0.06 |
-| Application Load Balancer | 0.03 |
+| Application Load Balancer (+ its public IPs) | 0.04 |
 | RDS db.t4g.micro | 0.02 |
 | public IPv4 addresses, logs, S3, Lambda, Rekognition | 0.02 |
 | **Total while running** | **≈ 0.36/h ≈ $8.50/day** |

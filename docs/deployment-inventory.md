@@ -106,6 +106,9 @@ Files: `deploy/compose/gateway/default.conf.template`, `routes.inc.template`.
 
 Also done by the gateway, so the replacement must do it too (or keep nginx):
 - **Rate limit on `POST /api/auth/login`: 30 per minute per IP** (burst 20) → 429.
+- **Behind a load balancer** set `GATEWAY_TRUSTED_PROXIES` to its address range (AWS: the VPC CIDR):
+  nginx then takes the client IP from `X-Forwarded-For` (`set_real_ip_from`). Default
+  `127.0.0.1/32` = trust nobody. The access log has `clientIp`.
 - `POST /api/support/messages` waits for the AI answer (up to ~20 s): keep the load balancer's backend timeout above 30 s (nginx default 60 s).
 - **Rate limit on `POST /api/partner-requests` (public form): 10 per minute per IP** (burst 5) → 429. order-service adds a per-IP hourly count in the database. Both need the real client IP: the load balancer must pass it in `X-Forwarded-For` (order-service reads the last entry).
 - Body size limits: 1 MB for the API; 10 MB for photo uploads; 5 MB for pictures.

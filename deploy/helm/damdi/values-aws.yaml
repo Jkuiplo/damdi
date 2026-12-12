@@ -6,3 +6,23 @@ storage:
   region: ap-southeast-2
   pathStyle: false        # AWS: bucket name in the host (bucket.s3.<region>.amazonaws.com)
   credentialsSecret: ""   # no keys: restaurant- and courier-service use their pod IAM role
+
+gateway:
+  trustedProxies: 10.20.0.0/16   # the VPC: the ALB connects to the gateway from inside it
+
+# The AWS Load Balancer Controller reads these annotations
+# (https://kubernetes-sigs.github.io/aws-load-balancer-controller/latest/guide/ingress/annotations/).
+# The certificate ARN is added by deploy.sh.
+ingress:
+  enabled: true
+  className: alb
+  annotations:
+    alb.ingress.kubernetes.io/load-balancer-name: damdi
+    alb.ingress.kubernetes.io/scheme: internet-facing        # in the public subnets, reachable from the internet
+    alb.ingress.kubernetes.io/target-type: ip                # send straight to the gateway pods' VPC addresses
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"            # http:// answers with a redirect to https://
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06   # TLS 1.3 and 1.2 only
+    alb.ingress.kubernetes.io/healthcheck-path: /health
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=60   # support chat waits up to ~30 s
+    alb.ingress.kubernetes.io/tags: Project=damdi,Env=aws-course,ManagedBy=aws-load-balancer-controller

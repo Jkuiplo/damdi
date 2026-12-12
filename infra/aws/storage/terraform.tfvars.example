@@ -1,0 +1,3 @@
+# Copy to terraform.tfvars (git-ignored). Phase 6: only the app's own address (and local
+# port-forward) may upload to / read from the buckets in a browser.
+cors_allowed_origins = ["https://aws.example.xyz", "http://localhost:8080"]

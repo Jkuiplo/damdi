@@ -10,6 +10,9 @@ cd "$(dirname "$0")/../.."
 tag=${1:?"usage: $0 <image tag>   (the commit the images were pushed with, see scripts/cloud/push-images.sh)"}
 ns=damdi
 chart=deploy/helm/damdi
+# Cluster controllers (official charts, pinned versions). Their IAM roles: infra/aws/eks/controllers.tf
+LBC_CHART_VERSION=3.7.1          # AWS Load Balancer Controller: Ingress -> ALB
+EXTERNAL_DNS_CHART_VERSION=1.24.0 # external-dns: Ingress host -> Route 53 record
 
 tf() { terraform -chdir="infra/aws/$1" output -raw "$2"; }   # read one output of a stack
 
@@ -23,6 +26,10 @@ app_secret=$(tf database app_secret_arn)
 bucket_raw=$(tf storage bucket_raw)
 bucket_processed=$(tf storage bucket_processed)
 bucket_images=$(tf storage bucket_images)
+vpc_id=$(tf network vpc_id)
+vpc_cidr=$(tf network vpc_cidr)
+hostname=$(tf dns hostname)
+certificate_arn=$(tf dns certificate_arn)
 
 echo "== Checking that the images with tag $tag are in ECR"
 for repo in restaurant-service order-service courier-service frontend; do
@@ -47,6 +54,29 @@ aws secretsmanager get-secret-value --region "$region" --secret-id "$admin_secre
   | kubectl -n "$ns" create secret generic damdi-db-admin --from-env-file=/dev/stdin --dry-run=client -o yaml \
   | kubectl apply -f -
 
+echo "== Cluster controllers in kube-system (install or update)"
+helm upgrade --install aws-load-balancer-controller aws-load-balancer-controller \
+  --repo https://aws.github.io/eks-charts --version "$LBC_CHART_VERSION" \
+  --namespace kube-system \
+  --set clusterName="$cluster" \
+  --set region="$region" \
+  --set vpcId="$vpc_id" \
+  --set serviceAccount.name=aws-load-balancer-controller \
+  --set replicaCount=1 \
+  --set enableServiceMutatorWebhook=false \
+  --wait --timeout 5m
+helm upgrade --install external-dns external-dns \
+  --repo https://kubernetes-sigs.github.io/external-dns/ --version "$EXTERNAL_DNS_CHART_VERSION" \
+  --namespace kube-system \
+  --set provider.name=aws \
+  --set serviceAccount.name=external-dns \
+  --set "sources={ingress}" \
+  --set "domainFilters={$hostname}" \
+  --set policy=sync \
+  --set txtOwnerId=damdi \
+  --set "env[0].name=AWS_DEFAULT_REGION" --set "env[0].value=$region" \
+  --wait --timeout 5m
+
 echo "== helm upgrade --install (db-init Job first, then the app; waits until all pods are ready)"
 helm upgrade --install damdi "$chart" \
   --namespace "$ns" \
@@ -57,10 +87,27 @@ helm upgrade --install damdi "$chart" \
   --set storage.buckets.raw="$bucket_raw" \
   --set storage.buckets.processed="$bucket_processed" \
   --set storage.buckets.images="$bucket_images" \
+  --set gateway.trustedProxies="$vpc_cidr" \
+  --set ingress.host="$hostname" \
+  --set ingress.certificateArn="$certificate_arn" \
   --set-file gateway.defaultConf=deploy/compose/gateway/default.conf.template \
   --set-file gateway.routes=deploy/compose/gateway/routes.inc.template \
+  --force-conflicts \
   --wait --timeout 15m
+# --force-conflicts: the chart is the source of truth. Helm 4 tracks which tool owns each field;
+# after a manual `kubectl scale` kubectl owns the replica count, and without this flag Helm would
+# refuse to set it back.
 
 kubectl -n "$ns" get pods -o wide
+
+echo "== Waiting for the load balancer (first time ~2-3 minutes)"
+for _ in $(seq 60); do
+  alb=$(kubectl -n "$ns" get ingress damdi -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' 2>/dev/null || true)
+  [[ -n "$alb" ]] && break
+  sleep 5
+done
+echo "Load balancer: ${alb:-not ready yet (kubectl -n $ns describe ingress damdi)}"
 echo
-echo "Open the app:  kubectl -n $ns port-forward svc/gateway 8080:8080   then http://localhost:8080"
+echo "App:  https://$hostname"
+echo "      (DNS and the ALB's first health checks can take a few more minutes on a new load balancer)"
+echo "Debug without the load balancer:  kubectl -n $ns port-forward svc/gateway 8080:8080"
