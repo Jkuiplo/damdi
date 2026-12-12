@@ -29,6 +29,7 @@ cd ~/code/java/damdi
 | `serverless`              | photo-verifier Lambda, SQS queues, S3 trigger       | kept        | ~0 while idle               |
 | `github`                  | OIDC login + role for GitHub Actions                | kept        | free                        |
 | `logging`                 | CloudWatch log group, saved queries, alarms → email | kept        | ~$0.20/month + cents per GB |
+| `finops`                  | daily budget, anomaly detection, 23:00 reminder     | kept        | ~free                       |
 | `network`                 | VPC, subnets, **NAT gateway**                       | per session | ~$0.06/h                    |
 | `database`                | RDS PostgreSQL                                      | per session | ~$0.02/h                    |
 | `eks`                     | Kubernetes cluster + 1 node, IAM roles              | per session | ~$0.22/h                    |
@@ -124,6 +125,16 @@ terraform init -backend-config=../backend.hcl && terraform apply
 ```
 
 Then click _Confirm subscription_ in the email from AWS. deploy.sh installs Fluent Bit itself.
+
+### A5c. Cost guardrails ([10](10-finops.md))
+Needs `logging` (A5b): the reminder uses its alert email.
+```bash
+cd ~/code/java/damdi/infra/aws/finops
+cp terraform.tfvars.example terraform.tfvars && nano terraform.tfvars   # alert_email = "…"
+terraform init -backend-config=../backend.hcl && terraform apply
+```
+Every evening at 23:00 (Astana) you get an email if a cluster, database, NAT gateway or load
+balancer is still running. `./scripts/cloud/cost-report.sh` shows cost and remaining credit.
 
 ### A6. Gemini key for the support chat ([07](07-serverless-ai.md) step 4), optional
 
@@ -228,6 +239,7 @@ After B5. Reverse order of A (stacks that use other stacks go first):
 
 ```bash
 cd ~/code/java/damdi/infra/aws
+(cd finops     && terraform destroy)
 (cd logging    && terraform destroy)     # deletes the stored logs too
 (cd github     && terraform destroy)
 (cd serverless && terraform destroy)

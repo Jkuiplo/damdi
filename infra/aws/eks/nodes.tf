@@ -25,6 +25,35 @@ resource "aws_iam_role_policy_attachment" "node" {
   policy_arn = each.value
 }
 
+# Launch template (Phase 10, FinOps): EKS creates the EC2 server, its disk and network cards
+# itself, so Terraform's default_tags never reach them and they'd show up untagged ("who owns
+# this cost?"). The template tags them like everything else. Disk settings move here too
+# (a node group with a launch template can't set disk_size).
+data "aws_default_tags" "current" {}
+
+resource "aws_launch_template" "node" {
+  name_prefix = "${var.name}-node-"
+  description = "EKS node: 20 GB encrypted gp3 disk, tags on the server, disk and network cards"
+
+  block_device_mappings {
+    device_name = "/dev/xvda" # the root disk of the AL2023 EKS image
+    ebs {
+      volume_size           = 20
+      volume_type           = "gp3"
+      encrypted             = true
+      delete_on_termination = true
+    }
+  }
+
+  dynamic "tag_specifications" {
+    for_each = ["instance", "volume", "network-interface"]
+    content {
+      resource_type = tag_specifications.value
+      tags          = merge(data.aws_default_tags.current.tags, { Name = "${var.name}-node" })
+    }
+  }
+}
+
 resource "aws_eks_node_group" "main" {
   cluster_name    = aws_eks_cluster.main.name
   node_group_name = "default"
@@ -34,7 +63,11 @@ resource "aws_eks_node_group" "main" {
   ami_type       = "AL2023_x86_64_STANDARD" # Amazon Linux 2023, amd64: matches our images
   instance_types = [var.node_instance_type]
   capacity_type  = var.node_capacity_type
-  disk_size      = 20
+
+  launch_template {
+    id      = aws_launch_template.node.id
+    version = aws_launch_template.node.latest_version
+  }
 
   scaling_config {
     desired_size = var.node_count
