@@ -13,6 +13,7 @@ chart=deploy/helm/damdi
 # Cluster controllers (official charts, pinned versions). Their IAM roles: infra/aws/eks/controllers.tf
 LBC_CHART_VERSION=3.7.1          # AWS Load Balancer Controller: Ingress -> ALB
 EXTERNAL_DNS_CHART_VERSION=1.24.0 # external-dns: Ingress host -> Route 53 record
+FLUENT_BIT_CHART_VERSION=0.2.1    # aws-for-fluent-bit: container logs -> CloudWatch Logs
 
 tf() { terraform -chdir="infra/aws/$1" output -raw "$2"; }   # read one output of a stack
 
@@ -91,6 +92,21 @@ helm upgrade --install external-dns external-dns \
   --set policy=sync \
   --set txtOwnerId=damdi \
   --set "env[0].name=AWS_DEFAULT_REGION" --set "env[0].value=$region" \
+  --wait --timeout 5m
+# Logs of namespace damdi only (the file names in /var/log/containers are pod_namespace_container),
+# JSON lines unpacked under "data", one stream per pod and container. Log group: infra/aws/logging.
+helm upgrade --install aws-for-fluent-bit aws-for-fluent-bit \
+  --repo https://aws.github.io/eks-charts --version "$FLUENT_BIT_CHART_VERSION" \
+  --namespace kube-system \
+  --set fullnameOverride=aws-for-fluent-bit \
+  --set serviceAccount.name=aws-for-fluent-bit \
+  --set input.path='/var/log/containers/*_damdi_*.log' \
+  --set filter.keepLog=Off \
+  --set cloudWatchLogs.region="$region" \
+  --set cloudWatchLogs.logGroupName=/damdi/eks/app \
+  --set cloudWatchLogs.autoCreateGroup=false \
+  --set cloudWatchLogs.logStreamPrefix=app- \
+  --set "cloudWatchLogs.logStreamTemplate=\$kubernetes['pod_name'].\$kubernetes['container_name']" \
   --wait --timeout 5m
 
 echo "== helm upgrade --install (db-init Job first, then the app; waits until all pods are ready)"

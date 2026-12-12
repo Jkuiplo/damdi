@@ -38,6 +38,7 @@ infra/aws/database/    RDS PostgreSQL (destroy after each session, before networ
 infra/aws/dns/         Route 53 zone aws.<domain> + ACM certificate (kept, $0.50/month)
 infra/aws/serverless/  Lambda photo-verifier, SQS queues, S3 trigger (kept, ~free while idle)
 infra/aws/github/      GitHub Actions OIDC provider + deploy role (kept, free)
+infra/aws/logging/     CloudWatch log group, saved queries, alarms → email (kept, ~$0.20/month)
 infra/aws/eks/         EKS cluster, nodes, IAM roles (destroy after each session, first)
 deploy/helm/damdi/     Helm chart: the app in Kubernetes (shared by AWS and Yandex)
 ```
@@ -67,8 +68,8 @@ behaviour is therefore identical locally, on AWS and on Yandex.
 | 5 | [EKS cluster (+ node IAM roles, pod IAM) + Helm chart for the app](aws/05-eks.md) | done |
 | 6 | [Ingress: ALB + HTTPS (ACM) + DNS (Route 53, external-dns)](aws/06-ingress.md) | done |
 | 7 | [Serverless + AI: Lambda + Rekognition photo check, SQS, Gemini support chat](aws/07-serverless-ai.md) | done |
-| 8 | [CI/CD with GitHub Actions (OIDC role, no stored keys; CRITICAL-vulnerability gate)](aws/08-cicd.md) | in progress |
-| 9 | Logging: Fluent Bit → CloudWatch | |
+| 8 | [CI/CD with GitHub Actions (OIDC role, no stored keys; CRITICAL-vulnerability gate)](aws/08-cicd.md) | done |
+| 9 | [Logging: Fluent Bit → CloudWatch Logs, Logs Insights, alarms → email](aws/09-logging.md) | in progress |
 | 10 | FinOps: tags, budgets, cost report | |
 | 11 | Demo script and evidence | |
 | Y | The same on Yandex Cloud | |

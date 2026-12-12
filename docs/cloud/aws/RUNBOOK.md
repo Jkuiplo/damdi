@@ -25,6 +25,7 @@ cd ~/code/java/damdi
 | `dns` | Route 53 zone `aws.<domain>`, TLS certificate | kept | $0.50/month |
 | `serverless` | photo-verifier Lambda, SQS queues, S3 trigger | kept | ~0 while idle |
 | `github` | OIDC login + role for GitHub Actions | kept | free |
+| `logging` | CloudWatch log group, saved queries, alarms → email | kept | ~$0.20/month + cents per GB |
 | `network` | VPC, subnets, **NAT gateway** | per session | ~$0.06/h |
 | `database` | RDS PostgreSQL | per session | ~$0.02/h |
 | `eks` | Kubernetes cluster + 1 node, IAM roles | per session | ~$0.22/h |
@@ -96,6 +97,14 @@ cd ~/code/java/damdi/infra/aws/github
 terraform init -backend-config=../backend.hcl && terraform apply
 gh variable set AWS_ROLE_ARN --body "$(terraform output -raw role_arn)"
 ```
+
+### A5b. Central logs and alarm emails ([09](09-logging.md))
+```bash
+cd ~/code/java/damdi/infra/aws/logging
+cp terraform.tfvars.example terraform.tfvars && nano terraform.tfvars   # alert_email = "…"
+terraform init -backend-config=../backend.hcl && terraform apply
+```
+Then click *Confirm subscription* in the email from AWS. deploy.sh installs Fluent Bit itself.
 
 ### A6. Gemini key for the support chat ([07](07-serverless-ai.md) step 4), optional
 Without it, the support chat uses the offline demo assistant: everything else works the same.
@@ -180,6 +189,7 @@ All four print nothing → only the kept stacks remain (cents per day).
 After B5. Reverse order of A (stacks that use other stacks go first):
 ```bash
 cd ~/code/java/damdi/infra/aws
+(cd logging    && terraform destroy)     # deletes the stored logs too
 (cd github     && terraform destroy)
 (cd serverless && terraform destroy)
 (cd dns        && terraform destroy)     # then remove the 4 "aws" NS records at the registrar
@@ -203,6 +213,7 @@ state). Delete it last, in the console:
 | Page doesn't open after deploy | `kubectl -n damdi describe ingress damdi` (events at the bottom); a new ALB needs a few minutes |
 | Photo stays "checking" | `kubectl -n damdi logs deploy/courier-service \| grep -i photo` (403 = run `eks` apply); `aws logs tail /aws/lambda/damdi-photo-verifier` |
 | eks plan: "Unable to find remote state" | A kept stack is missing: apply `storage`, `dns`, `serverless` first |
+| No logs in `/damdi/eks/app` | `kubectl -n kube-system logs daemonset/aws-for-fluent-bit` (AccessDenied = run `eks` apply; ResourceNotFound = apply `logging`) |
 | Node group stuck "creating" ~30 min | Instance type not allowed on the free plan: keep the default `m7i-flex.large` |
 | CI deploy: "Not authorized to perform sts:AssumeRoleWithWebIdentity" | `AWS_ROLE_ARN` variable missing/wrong (A5), or the run isn't on `main` |
 | Security gate fails (CRITICAL) | New vulnerability in a base image: push a new commit (fresh build with `apk upgrade`); see [08](08-cicd.md) |
