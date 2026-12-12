@@ -30,3 +30,6 @@ functions/photo-verifier/build/
 # local TLS certificates made by scripts/dev-https.sh
 deploy/compose/certs/*
 !deploy/compose/certs/.gitkeep
+
+# Proof collected by scripts/cloud/demo-evidence.sh (account details: keep out of git)
+demo-evidence/

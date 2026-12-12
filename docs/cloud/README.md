@@ -5,6 +5,7 @@ First on **AWS** (practice, paid from free-plan credits, Region `ap-southeast-2`
 new AWS sign-up experience fixes the Region from the contact address), then on **Yandex Cloud** (the final target).
 What the app needs from any platform is listed in [../deployment-inventory.md](../deployment-inventory.md).
 
+**Preparing the demonstration?** → [DEMO.md](DEMO.md).
 **Just want to deploy or shut down?** → [aws/RUNBOOK.md](aws/RUNBOOK.md): all the commands in order,
 including what's optional (Gemini key, CI/CD) and how to delete everything at the end.
 
@@ -71,8 +72,8 @@ behaviour is therefore identical locally, on AWS and on Yandex.
 | 7 | [Serverless + AI: Lambda + Rekognition photo check, SQS, Gemini support chat](aws/07-serverless-ai.md) | done |
 | 8 | [CI/CD with GitHub Actions (OIDC role, no stored keys; CRITICAL-vulnerability gate)](aws/08-cicd.md) | done |
 | 9 | [Logging: Fluent Bit → CloudWatch Logs, Logs Insights, alarms → email](aws/09-logging.md) | done |
-| 10 | [FinOps: daily budget, anomaly detection, leftovers reminder, cost report, tag coverage](aws/10-finops.md) | in progress |
-| 11 | Demo script and evidence | |
+| 10 | [FinOps: daily budget, anomaly detection, leftovers reminder, cost report, tag coverage](aws/10-finops.md) | done |
+| 11 | [Demonstration: requirements map, 15-min script, evidence collector, Q&A](DEMO.md) | done (rehearsal pending) |
 | Y | The same on Yandex Cloud | |
 
 ## Cost (AWS, ap-southeast-2 Sydney, rough)

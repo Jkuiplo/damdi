@@ -66,3 +66,17 @@ test("sqs sink sends the result as the message body", async () => {
     objectKey: "deliveries/o/p.jpg", verified: true, confidence: 0.9, reason: "ok", resultKey: "verifications/x.json",
   });
 });
+
+test("rekognition verifier: an unreadable picture is a rejection, other errors are retried", async () => {
+  const jpeg = new Uint8Array(50_000); jpeg.set([0xff, 0xd8, 0xff, 0xe0]);
+  const failing = (name: string) => ({ send: async () => { throw Object.assign(new Error(name), { name }); } });
+
+  const bad = await new RekognitionPhotoVerifier(DELIVERY, 70, failing("InvalidImageFormatException") as any).verify(jpeg, "image/jpeg");
+  assert.equal(bad.verified, false);
+  assert.match(bad.reason, /could not be read/);
+
+  await assert.rejects(
+    new RekognitionPhotoVerifier(DELIVERY, 70, failing("ThrottlingException") as any).verify(jpeg, "image/jpeg"),
+    /ThrottlingException/,
+  );
+});

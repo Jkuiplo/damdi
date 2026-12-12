@@ -106,8 +106,9 @@ R=$(expect 200 GET "/api/geocode/reverse?lat=51.1283&lng=71.4305" "$CUSTOMER")
 check "address lookup answers (provider $(jq -r .provider <<<"$R"), label: $(jq -r '.label // "none"' <<<"$R"))" 'has("label")' "$R"
 
 step "6. Delivery photo -> storage event -> verifier -> DELIVERED"
-# Mock verifier accepts JPEG/PNG between 10 KB and 10 MB (checks the magic bytes).
-{ printf '\xff\xd8\xff\xe0'; head -c 40000 /dev/zero; } > "$TMP/photo.jpg"
+# A real food photo: the local mock verifier accepts it (a JPEG of 10 KB..10 MB), and so does
+# Amazon Rekognition in the cloud (it sees "Burger", "Food").
+cp "$(dirname "$0")/../deploy/compose/seed-images/burger-lab.jpg" "$TMP/photo.jpg"
 UPLOAD=$(expect 200 POST "/api/deliveries/$ORDER_ID/photos/upload-url" "$COURIER" '{"contentType":"image/jpeg"}')
 mapfile -t HEADERS < <(jq -r '.headers | to_entries[] | "-H\n\(.key): \(.value)"' <<<"$UPLOAD")
 PUT_URL=$(jq -r .url <<<"$UPLOAD")

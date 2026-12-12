@@ -4,6 +4,8 @@ import type { PhotoVerifier, Verdict } from "./PhotoVerifier.js";
 
 /** Rekognition accepts at most 5 MB sent directly; bigger photos it reads from S3 itself. */
 const MAX_INLINE_BYTES = 5 * 1024 * 1024;
+/** Rekognition's answers for "this is not a picture I can read". */
+const UNREADABLE = new Set(["InvalidImageFormatException", "ImageTooLargeException", "InvalidS3ObjectException"]);
 
 /**
  * The AI check on AWS: Amazon Rekognition's DetectLabels, a ready-made image recognition
@@ -32,14 +34,27 @@ export class RekognitionPhotoVerifier implements PhotoVerifier {
       return { verified: false, confidence: 0.9, reason: "Image is too large", details: { sizeBytes: image.length } };
     }
 
-    const res = await this.client.send(
-      new DetectLabelsCommand({
-        Image: inline ? { Bytes: image } : { S3Object: { Bucket: source!.bucket, Name: source!.key } },
-        MaxLabels: 25,
-        MinConfidence: 50, // ask for more than we need, so the result JSON shows what was seen
-      }),
-    );
-    return decide(res.Labels ?? [], this.deliveryLabels, this.minConfidence);
+    let labels: Label[];
+    try {
+      const res = await this.client.send(
+        new DetectLabelsCommand({
+          Image: inline ? { Bytes: image } : { S3Object: { Bucket: source!.bucket, Name: source!.key } },
+          MaxLabels: 25,
+          MinConfidence: 50, // ask for more than we need, so the result JSON shows what was seen
+        }),
+      );
+      labels = res.Labels ?? [];
+    } catch (err) {
+      // A file that starts like a JPEG/PNG but isn't a readable picture (corrupt, truncated):
+      // that's a verdict, not a failure. Throwing would make Lambda retry pointlessly and leave
+      // the courier waiting forever. Other errors (throttling, network) still throw and retry.
+      const name = (err as { name?: string }).name ?? "";
+      if (UNREADABLE.has(name)) {
+        return { verified: false, confidence: 0.99, reason: "The photo could not be read", details: { error: name } };
+      }
+      throw err;
+    }
+    return decide(labels, this.deliveryLabels, this.minConfidence);
   }
 }
 

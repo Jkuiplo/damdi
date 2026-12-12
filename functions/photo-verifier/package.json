@@ -8,7 +8,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node dist/local-server.js",
-    "test": "tsc -p tsconfig.json && node --test dist/test/"
+    "test": "tsc -p tsconfig.json && node --test \"dist/test/**/*.test.js\""
   },
   "dependencies": {
     "@aws-sdk/client-rekognition": "3.1185.0",
