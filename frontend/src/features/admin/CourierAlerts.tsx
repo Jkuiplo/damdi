@@ -14,7 +14,7 @@ interface Problem { orderId: string; text: string }
  * (courier-service), or ready for 5+ minutes without a courier (order-service; also catches
  * orders that were never offered, e.g. when nobody was online).
  */
-export function CourierAlerts({ onOpen }: { onOpen: (orderId: string) => void }) {
+function useCourierProblems() {
   const alerts = useQuery({ queryKey: ["dispatch-alerts"], queryFn: dispatchAlerts, refetchInterval: POLL.orders });
   const ready = useQuery({
     queryKey: ["admin-orders", "READY", "", 0, "alerts"],
@@ -33,6 +33,16 @@ export function CourierAlerts({ onOpen }: { onOpen: (orderId: string) => void })
       problems.push({ orderId: o.id, text: `${o.restaurantName} → ${o.dropoffAddress}: ready for ${mins} min, no courier` });
     }
   }
+  return problems;
+}
+
+export function CourierAlertBadge() {
+  const count = useCourierProblems().length;
+  return count ? <span className="count-badge" aria-label={`${count} awaiting courier`}>{count}</span> : null;
+}
+
+export function CourierAlerts({ onOpen }: { onOpen: (orderId: string) => void }) {
+  const problems = useCourierProblems();
   if (problems.length === 0) return null;
 
   return (

@@ -34,7 +34,7 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown;
     body = JSON.stringify(init.json);
   }
   const { anonymous: _anonymous, json: _json, ...fetchInit } = init;
-  const res = await fetch(path, { ...fetchInit, headers, body });
+  const res = await fetch(path, { ...fetchInit, headers, body, signal: fetchInit.signal ?? AbortSignal.timeout(45_000) });
   if (res.status === 401 && sendToken) {
     onUnauthorized(); // expired or invalid token: back to login
   }
@@ -62,5 +62,6 @@ export function errorMessage(err: unknown): string {
     }
     return err.message;
   }
+  if (err instanceof DOMException && err.name === "TimeoutError") return "Request timed out. Check your connection and try again.";
   return "Something went wrong. Please try again.";
 }

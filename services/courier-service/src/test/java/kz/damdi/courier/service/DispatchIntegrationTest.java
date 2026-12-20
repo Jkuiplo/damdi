@@ -22,9 +22,12 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicReference;
 import kz.damdi.courier.api.ApiException;
 import kz.damdi.courier.api.dto.OrderUpdate;
+import kz.damdi.courier.api.dto.UploadUrlResponse;
+import kz.damdi.courier.api.dto.VerificationResult;
 import kz.damdi.courier.client.OrderClient;
 import kz.damdi.courier.config.CurrentUser;
 import kz.damdi.courier.domain.Courier;
+import kz.damdi.courier.domain.PhotoStatus;
 import kz.damdi.courier.domain.Roles;
 import kz.damdi.courier.repository.CourierRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -71,6 +74,8 @@ class DispatchIntegrationTest {
     @Autowired
     DispatchService dispatch;
     @Autowired
+    DeliveryService delivery;
+    @Autowired
     CourierRepository couriers;
     @Autowired
     JdbcClient db;
@@ -103,6 +108,39 @@ class DispatchIntegrationTest {
             orderCourier.put(inv.getArgument(0), inv.getArgument(1));
             return view(inv.getArgument(0), inv.getArgument(1));
         });
+    }
+
+    @Test
+    void concurrentPhotoRequestsAndLateVerificationOnlyAllowOneDelivery() throws Exception {
+        Courier courier = courierAt("Photo", 0.3);
+        UUID id = UUID.randomUUID();
+        dispatch.claim(id, user(courier));
+        when(orderClient.get(id)).thenReturn(new OrderClient.OrderView(id, UUID.randomUUID(), UUID.randomUUID(),
+            courier.getId(), "PICKED_UP", PICKUP_LAT, PICKUP_LNG, 51.15, 71.43));
+
+        Callable<UploadUrlResponse> send = () -> delivery.requestUploadUrl(id, "image/jpeg", user(courier));
+        List<Object> results = inParallel(send, send);
+        assertThat(results).filteredOn(UploadUrlResponse.class::isInstance).hasSize(1);
+        assertThat(results).filteredOn(ApiException.class::isInstance).hasSize(1);
+        String first = pendingPhoto(id);
+        later(Duration.ofSeconds(91));
+        delivery.expireUploads();
+        send.call();
+        String second = pendingPhoto(id);
+        assertThat(second).isNotEqualTo(first);
+        assertThat(delivery.applyVerification(new VerificationResult(first, true, 0.9, "late", null)).status())
+            .isEqualTo(PhotoStatus.REJECTED);
+        org.mockito.Mockito.verify(orderClient, org.mockito.Mockito.never()).markDelivered(id);
+
+        VerificationResult ok = new VerificationResult(second, true, 0.9, "ok", null);
+        assertThat(delivery.applyVerification(ok).status()).isEqualTo(PhotoStatus.VERIFIED);
+        delivery.applyVerification(ok);
+        org.mockito.Mockito.verify(orderClient).markDelivered(id);
+    }
+
+    private String pendingPhoto(UUID order) {
+        return db.sql("SELECT object_key FROM delivery_photos WHERE order_id = ? AND status = 'PENDING'")
+            .param(order).query(String.class).single();
     }
 
     // ---- the cascade ----
@@ -170,14 +208,14 @@ class DispatchIntegrationTest {
         UUID order = UUID.randomUUID();
         dispatch.orderUpdated(update(order, "PREPARING"));
 
-        assertThat(dispatch.myOffers(user(near))).singleElement()
+        assertThat(dispatch.myOffers(user(near), false)).singleElement()
             .satisfies(o -> assertThat(o.secondsLeft()).isEqualTo(45));
         var assignment = dispatch.accept(offerIdOf(order), user(near));
 
         assertThat(assignment.courierId()).isEqualTo(near.getId());
         assertThat(orderCourier).containsEntry(order, near.getId());
         assertThat(statusOf(order)).isEqualTo(DispatchService.ASSIGNED);
-        assertThat(dispatch.myOffers(user(near))).isEmpty();
+        assertThat(dispatch.myOffers(user(near), false)).isEmpty();
     }
 
     @Test
@@ -226,7 +264,7 @@ class DispatchIntegrationTest {
         assertThat(offerStatuses(order)).containsExactly("ACCEPTED", "WITHDRAWN");
         assertThat(dispatch.details(order).couriers()).extracting(c -> c.courierName() + ":" + c.releaseReason())
             .containsExactly("Near:GIVEN_BACK", "Chosen:null");
-        assertThat(dispatch.myOffers(user(mid))).isEmpty();
+        assertThat(dispatch.myOffers(user(mid), false)).isEmpty();
     }
 
     @Test
@@ -302,6 +340,38 @@ class DispatchIntegrationTest {
 
         assertThat(results).filteredOn(r -> r instanceof ApiException).hasSize(1);
         assertThat(currentCouriers(order)).hasSize(1);
+    }
+
+    @Test
+    void freshlyFreedCourierGetsWaitingOrderWithoutRepeatingDeclines() {
+        Courier busy = courierAt("Busy", 0.3);
+        Courier other = courierAt("Other", 0.4);
+        UUID first = UUID.randomUUID();
+        UUID next = UUID.randomUUID();
+        dispatch.claim(first, user(busy));
+        dispatch.orderUpdated(update(next, "READY"));
+        dispatch.decline(offerIdOf(next), user(other));
+        assertThat(dispatch.processDue()).isZero();
+        db.sql("UPDATE assignments SET finished_at = now() WHERE order_id = ?").param(first).update();
+        assertThat(dispatch.processDue()).isOne();
+        assertThat(openOfferOf(next)).isEqualTo(busy.getId());
+        assertThat(dispatch.alerts()).isEmpty();
+    }
+
+    @Test
+    void presenceExpiresOnlyForIdleCouriers() {
+        Courier idle = courierAt("Idle", 0.5);
+        Courier busy = courierAt("Busy", 0.3);
+        Courier watching = courierAt("Watching", 0.8);
+        dispatch.claim(UUID.randomUUID(), user(busy));
+        later(Duration.ofMinutes(18));
+        dispatch.myOffers(user(watching), false);
+        dispatch.myOffers(user(idle), true);
+        later(Duration.ofMinutes(3));
+        dispatch.processDue();
+        assertThat(couriers.findById(idle.getId()).orElseThrow().isAvailable()).isFalse();
+        assertThat(couriers.findById(busy.getId()).orElseThrow().isAvailable()).isTrue();
+        assertThat(couriers.findById(watching.getId()).orElseThrow().isAvailable()).isTrue();
     }
 
     // ---- helpers ----

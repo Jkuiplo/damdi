@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Clock, MapPin, Phone, ShoppingBag } from "lucide-react";
@@ -12,8 +12,9 @@ import { hoursSummary, openLabel, weekRows } from "../../lib/openingHours";
 
 export function MenuPage() {
   const { id = "" } = useParams();
-  const { data, isLoading, error } = useQuery({ queryKey: ["menu", id], queryFn: () => getMenu(id) });
+  const { data, isLoading, error } = useQuery({ queryKey: ["menu", id], queryFn: () => getMenu(id), refetchInterval: 15_000 });
   const cart = useCart();
+  useEffect(() => { if (data) cart.syncMenu(data); }, [data, cart.syncMenu]);
   // The open dish is in the URL (?dish=<id>): the phone's back button closes the sheet, and a dish can be linked.
   const [params, setParams] = useSearchParams();
   const location = useLocation();

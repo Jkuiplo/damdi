@@ -1,5 +1,7 @@
 package kz.damdi.order.service;
 
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -8,6 +10,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -47,6 +50,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Order use cases. Methods return DTOs (built inside the transaction), so lazy
@@ -106,6 +110,32 @@ public class OrderService {
 
     @Transactional
     public OrderDto create(CurrentUser customer, CreateOrderRequest req) {
+        return create(customer, req, null);
+    }
+
+    private static String fingerprint(CreateOrderRequest req) {
+        try {
+            byte[] bytes = JsonMapper.shared().writeValueAsBytes(req);
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    @Transactional
+    public OrderDto create(CurrentUser customer, CreateOrderRequest req, UUID checkoutId) {
+        String hash = null;
+        if (checkoutId != null) {
+            hash = fingerprint(req);
+            users.lockCheckout(customer.userId());
+            var previous = orders.findByCustomerIdAndCheckoutId(customer.userId(), checkoutId);
+            if (previous.isPresent()) {
+                if (!hash.equals(previous.get().getCheckoutHash())) {
+                    throw ApiException.conflict("This checkout was already submitted. Check your orders.");
+                }
+                return OrderDto.from(previous.get());
+            }
+        }
         // The structured address wins; the one-line address is built from it, so every
         // existing reader of dropoffAddress (courier app, staff, admin) keeps working.
         var address = req.address() == null ? null : req.address().toDomain();
@@ -131,6 +161,7 @@ public class OrderService {
         if (req.expectedTotalMinor() != null && req.expectedTotalMinor() != order.getTotalMinor()) {
             throw ApiException.conflict("The total has changed since you checked it. Please review your order.");
         }
+        order.identifyCheckout(checkoutId, hash);
         orders.save(order);
         log.info("Order created orderId={} restaurantId={} totalMinor={} payment={}", order.getId(),
             order.getRestaurantId(), order.getTotalMinor(), payment);
@@ -232,7 +263,7 @@ public class OrderService {
     public List<OrderDto> availableForCouriers() {
         // not claimed yet: no apartment details or phone until a courier takes the order
         return orders.findByCourierIdIsNullAndStatusInOrderByCreatedAtAsc(CLAIMABLE).stream()
-            .map(o -> OrderDto.from(o).withoutContact()).toList();
+            .map(o -> OrderDto.from(o).withoutAddress(false)).toList();
     }
 
     @Transactional(readOnly = true)
@@ -350,7 +381,12 @@ public class OrderService {
     /** The order as this user may see it: money hidden from staff, contact details only where needed. */
     static OrderDto view(Order order, CurrentUser user) {
         OrderDto dto = OrderDto.forViewer(order, user.role());
-        return OrderAccess.canSeeContact(user, order) ? dto : dto.withoutContact();
+        if (OrderAccess.canSeeContact(user, order)) return dto;
+        boolean kitchen = Roles.RESTAURANT_STAFF.equals(user.role())
+            && order.getRestaurantId().equals(user.restaurantId())
+            && EnumSet.of(OrderStatus.CREATED, OrderStatus.ACCEPTED, OrderStatus.PREPARING, OrderStatus.READY)
+                .contains(order.getStatus());
+        return dto.withoutAddress(kitchen);
     }
 
     private static List<OrderDto> toDtos(List<Order> list) {

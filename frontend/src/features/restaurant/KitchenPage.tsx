@@ -121,6 +121,7 @@ function TicketCard({ order, busy, onNext, onCancel, fresh = false }: {
       <ul className="my-3 space-y-1 text-[15px]">
         {order.items.map((i) => <li key={i.menuItemId}><b className="num">{i.quantity}×</b> {i.name}</li>)}
       </ul>
+      {order.contactPhone && <a className="link mb-2 inline-block" href={`tel:${order.contactPhone.replace(/[^+0-9]/g, "")}`}>Call customer · {order.contactPhone}</a>}
       {order.comment && <p className="mb-3 rounded-[12px] bg-surface-2 px-3 py-2 text-[13px] ring-1 ring-inset ring-line">Note: {order.comment}</p>}
       {order.status === "READY" && (
         <p className="mb-3 text-[13px] text-muted">{order.courierId ? "Courier assigned, on the way" : "Waiting for a courier"}</p>

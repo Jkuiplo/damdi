@@ -1,11 +1,15 @@
 import { NavLink, Outlet, useNavigate } from "react-router";
 import { BarChart3, Bike, BookOpen, Headset, Inbox, ChefHat, CircleUserRound, LayoutDashboard, ListX, LogOut, Receipt, ScrollText, ShoppingBag, Store, Users, UtensilsCrossed } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { myOrders } from "../api/endpoints";
+import { statusLabel } from "./StatusBadge";
 import type { Role } from "../api/types";
 import { homeFor, useAuth } from "../auth/AuthContext";
 import { useCart } from "../cart/CartContext";
 import { APP_NAME } from "../config";
 import { IconButton } from "./ui";
+import { CourierAlertBadge } from "../features/admin/CourierAlerts";
 import { NewRequestsBadge } from "../features/admin/NewRequestsBadge";
 import { SupportChat } from "../features/support/SupportChat";
 import { SupportWaitingBadge } from "../features/support/SupportWaitingBadge";
@@ -35,7 +39,7 @@ const NAV: Record<Role, NavItem[]> = {
   ],
   ADMIN: [
     { to: "/admin", label: "Dashboard", icon: <LayoutDashboard className="size-4" /> },
-    { to: "/admin/orders", label: "Orders", icon: <Receipt className="size-4" /> },
+    { to: "/admin/orders", label: "Orders", icon: <Receipt className="size-4" />, badge: <CourierAlertBadge /> },
     { to: "/admin/restaurants", label: "Restaurants", icon: <Store className="size-4" /> },
     { to: "/admin/couriers", label: "Couriers", icon: <Bike className="size-4" /> },
     { to: "/admin/users", label: "Users", icon: <Users className="size-4" /> },
@@ -59,6 +63,40 @@ export function Logo({ compact = false }: { compact?: boolean }) {
 export const CONTAINER = "mx-auto w-full max-w-[1240px] px-4 md:px-8";
 
 /** One layout for every role: a glass bar on top, content (and maps) flow below it. */
+function ConnectionBanner() {
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
+  return online ? null : <div role="alert" className="bg-danger p-2 text-center text-white">Offline · waiting for connection</div>;
+}
+
+function OrderUpdates() {
+  const { data } = useQuery({ queryKey: ["my-orders"], queryFn: myOrders, refetchInterval: 8000 });
+  const last = useRef(new Map<string, string>());
+  const [notice, setNotice] = useState<{ id: string; text: string }>();
+  useEffect(() => {
+    if (!data) return;
+    const changed = data.find(order => last.current.has(order.id) && last.current.get(order.id) !== order.status);
+    last.current = new Map(data.map(order => [order.id, order.status]));
+    if (changed) setNotice({ id: changed.id, text: changed.restaurantName + " · " + statusLabel[changed.status] });
+  }, [data]);
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = setTimeout(() => setNotice(undefined), 6000);
+    return () => clearTimeout(timeout);
+  }, [notice]);
+  return notice ? <div role="status" className="bg-ink p-2 text-center text-on-dark">
+    <NavLink to={`/orders/${notice.id}`} onClick={() => setNotice(undefined)}>{notice.text} →</NavLink>
+  </div> : null;
+}
+
 export function AppShell() {
   const { user, signOut } = useAuth();
   const cart = useCart();
@@ -83,6 +121,8 @@ export function AppShell() {
   return (
     <div className="flex min-h-full flex-col">
       <header ref={header} className="glass-bar sticky top-0 z-30">
+        <ConnectionBanner />
+        {user.role === "CUSTOMER" && <OrderUpdates key={user.id} />}
         <div className={`${CONTAINER} flex h-16 items-center gap-4`}>
           <NavLink to={homeFor(user.role)} aria-label={`${APP_NAME} home`} className="logo-link">
             <Logo compact />

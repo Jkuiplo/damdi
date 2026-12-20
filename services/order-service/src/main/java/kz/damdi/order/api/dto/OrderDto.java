@@ -16,7 +16,7 @@ import kz.damdi.order.domain.Roles;
  * Order view for every role. Money fields are nullable: restaurant staff get them
  * as null (the brief: staff see no financial data), see {@link #forViewer}.
  * Contact details ({@code address}, {@code contactPhone}) are null for viewers who may not
- * see them, see {@link #withoutContact}; {@code dropoffAddress} is always there.
+ * see them, see {@link #withoutAddress}; {@code dropoffAddress} is always there.
  */
 public record OrderDto(
     UUID id, UUID customerId, UUID restaurantId, String restaurantName, String restaurantAddress,
@@ -54,11 +54,10 @@ public record OrderDto(
             full.history, full.address, full.contactPhone, full.paymentMethod, full.paymentStatus);
     }
 
-    /** Same order without the apartment details and the phone (the one-line address stays). */
-    public OrderDto withoutContact() {
+    public OrderDto withoutAddress(boolean keepPhone) {
         return new OrderDto(id, customerId, restaurantId, restaurantName, restaurantAddress, pickupLat, pickupLng,
             dropoffAddress, dropoffLat, dropoffLng, comment, courierId, status, itemsTotalMinor, deliveryFeeMinor,
-            totalMinor, prepMinutes, createdAt, updatedAt, items, history, null, null, paymentMethod, paymentStatus);
+            totalMinor, prepMinutes, createdAt, updatedAt, items, history, null, keepPhone ? contactPhone : null, paymentMethod, paymentStatus);
     }
 
     public static OrderDto from(Order o) {

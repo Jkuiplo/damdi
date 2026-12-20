@@ -240,10 +240,14 @@ moved into its own service later without touching the other two. They only ever 
   (courier app, kitchen, admin); with a structured address the server builds it as "street
   building", so old clients and screens keep working. The map pin still gives the coordinates;
   reverse geocoding fills street and building, and the last order's address is offered first.
-- **Phone:** sent at checkout, else the profile phone. Apartment details and the phone are
-  shown only to the customer, admins and the order's own courier while the delivery is active
-  (`OrderAccess.canSeeContact`): not to the kitchen, not to couriers browsing open orders.
-  They are never logged.
+- **Phone:** sent at checkout, else the profile phone. The customer, admins and the assigned
+  courier on an active delivery can see the phone and apartment details. The order's kitchen
+  staff can also call the customer from creation through READY. Apartment details stay hidden
+  from the kitchen.
+- **Checkout retries:** the client generates a UUID per checkout and sends it as
+  `Idempotency-Key`. The service serializes retries on the customer's row and compares the
+  payload digest before pricing. The same request returns the original order. A different
+  payload with the same key returns 409.
 - **Payment:** `CASH` or `CARD` (demo: no card fields at all, nothing stored or charged). There is
   no payment-status column: `Order.paymentStatus()` derives it from method and order status
   (cash → pay on delivery → paid when delivered; card → paid → refunded when cancelled), so it
@@ -267,7 +271,10 @@ also for the mobile app), or the order is **offered** to the nearest free courie
   no delivery in progress, no other open offer, and not someone who declined, let it run out or
   gave this order back. Nearest first, straight-line distance (good enough to rank, and free).
 - **Nobody left:** the dispatch is `NOBODY_ACCEPTED`. The order stays in the open list and the
-  admin's Orders page shows a banner; the admin can assign any courier. The banner also lists
+  scheduler resumes offers when a previously busy or newly online courier becomes eligible.
+  Foreground offer polling refreshes the courier's presence. After about 20 minutes without it,
+  the courier goes offline unless a delivery is in progress. The admin sees an Orders badge
+  and can assign a courier from the banner. The banner also lists
   READY orders without a courier for 5+ minutes (from order-service), which catches orders never
   offered at all (nobody online, or courier-service was down when order-service told it).
 - **Give back** (before pickup): order-service clears the courier (only that courier, only
@@ -433,8 +440,9 @@ This is the local stand-in for the cloud chain
 5. courier-service stores the result. If the photo is VERIFIED, it moves the order to
    DELIVERED. If REJECTED, the courier sees the reason and uploads another photo.
 
-Everything is **idempotent**: a repeated event (at-least-once delivery) changes nothing the
-second time. The function's handler (`src/handler.ts`) takes the event, not an HTTP request.
+The service locks the assignment before issuing a URL, allowing only one pending attempt.
+Every 5 seconds the cleanup job rejects attempts older than 90 seconds. The courier can then
+retry manually. Late and duplicate callbacks cannot change a recorded result. The function's handler (`src/handler.ts`) takes the event, not an HTTP request.
 The small `local-server.ts` wraps it for MinIO webhooks, and a cloud entry point will wrap
 the same handler. `events.ts` already understands both the MinIO and the Yandex event format.
 
@@ -625,7 +633,7 @@ restaurant-service data. The client never sends prices.
 | Main flow in browsers | `e2e/tests/order-flow.spec.ts` | customer orders → kitchen cooks → courier delivers with a photo → customer sees *Delivered* |
 | Accounts in browsers | `e2e/tests/accounts.spec.ts` | admin reset → *Set a new password*; block ends a live session; 5 wrong passwords lock; Account page |
 | Restaurants | `e2e/tests/restaurants.spec.ts` | a placed order keeps its price; owner edits menu, staff stop list, customer sees both; pause and hours refuse orders; other owner 403; blocked owner 401 in restaurant-service |
-| Checkout | `e2e/tests/checkout.spec.ts` | address fields, card, confirm sheet, refund on cancel; price changed between quote and confirm → 409 → new total; phone only for the courier who took the order, cash to collect; old request shape |
+| Checkout | `e2e/tests/checkout.spec.ts` | address fields, card, confirm sheet, refund on cancel; price changed between quote and confirm → 409 → new total; kitchen and assigned courier contact rules, cash to collect; old request shape |
 | Dishes | `e2e/tests/dishes.spec.ts` | bottom sheet (Add, Back, Escape, link); owner's nutrition shown; asked after delivery, stars, final, "New" until 3; other customer 404, not delivered 400 |
 | Courier assignment | `DispatchIntegrationTest` (Testcontainers, real PostgreSQL), `e2e/tests/dispatch.spec.ts` | cascade, give back, reassign, cancel, and the races (see [Courier assignment](#courier-assignment-phase-5)); in the browser: offer with countdown, decline, admin banner and assign, give back, accept |
 | Kitchen dashboard | `KitchenStatsTest`, `newOrders.test.ts`, `e2e/tests/kitchen.spec.ts` | day boundary in Astana time, Accept → Ready over midnight, 7-day window, on time, late now, no money fields; new orders by id; in the browser: tiles, sound on (remembered), chime, banner, NEW badge, title, alert on the Today page |

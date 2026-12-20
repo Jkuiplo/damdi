@@ -39,6 +39,18 @@ class RoutingServiceTest {
     }
 
     @Test
+    void retriesAfterFailureAndCachesOnlyTheRoadGeometry() {
+        Route road = new Route(1000, 120, List.of(new double[] {1, 2}), "fake", false);
+        RoutingProvider provider = org.mockito.Mockito.mock(RoutingProvider.class);
+        org.mockito.Mockito.when(provider.route(0, 0, 1, 1)).thenThrow(new IllegalStateException()).thenReturn(road);
+        RoutingService service = new RoutingService(provider);
+        assertThat(service.route(0, 0, 1, 1).approximate()).isTrue();
+        assertThat(service.route(0, 0, 1, 1)).isSameAs(road);
+        assertThat(service.route(0, 0, 1, 1)).isSameAs(road);
+        org.mockito.Mockito.verify(provider, org.mockito.Mockito.times(2)).route(0, 0, 1, 1);
+    }
+
+    @Test
     void parses2GisWktGeometry() {
         List<double[]> pts = TwoGisRoutingProvider.parseLineString("LINESTRING(76.9 43.2, 76.91 43.21,76.92 43.22)");
         assertThat(pts).hasSize(3);

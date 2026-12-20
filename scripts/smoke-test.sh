@@ -162,15 +162,18 @@ step "10. Pictures (private bucket, presigned links)"
 R=$(expect 200 GET "/api/restaurants/$RESTAURANT_ID" "")
 check "restaurant picture is a signed link" '.imageUrl | test("X-Amz-Signature")' "$R"
 PIC=$(jq -r .imageUrl <<<"$R")
-[[ $(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL$PIC") == 200 ]] && ok "signed link loads the picture" || fail "signed picture link"
-[[ $(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL${PIC%%\?*}") == 403 ]] && ok "without a signature: 403 (private bucket)" \
+[[ $PIC == /* ]] && PIC="$BASE_URL$PIC"
+[[ $(curl -s -o /dev/null -w '%{http_code}' "$PIC") == 200 ]] && ok "signed link loads the picture" || fail "signed picture link"
+[[ $(curl -s -o /dev/null -w '%{http_code}' "${PIC%%\?*}") == 403 ]] && ok "without a signature: 403 (private bucket)" \
   || fail "unsigned picture link should be 403"
 PHOTO="$(dirname "$0")/../deploy/compose/seed-images/fries.jpg"
 ITEM_ID=$(jq -r '[.categories[].items[] | select(.imageUrl == null)][0].id' <<<"$MENU")   # leaves the demo pictures alone
 R=$(expect 200 POST "/api/restaurants/$RESTAURANT_ID/images/upload-url" "$OWNER" \
   "{\"target\":\"MENU_ITEM\",\"targetId\":\"$ITEM_ID\",\"contentType\":\"image/jpeg\",\"sizeBytes\":$(wc -c <"$PHOTO")}")
 check "owner gets an upload link" '.key | startswith("incoming/")' "$R"
-[[ $(curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'Content-Type: image/jpeg' --data-binary "@$PHOTO" "$BASE_URL$(jq -r .uploadUrl <<<"$R")") == 200 ]] \
+IMAGE_PUT=$(jq -r .uploadUrl <<<"$R")
+[[ $IMAGE_PUT == /* ]] && IMAGE_PUT="$BASE_URL$IMAGE_PUT"
+[[ $(curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'Content-Type: image/jpeg' --data-binary "@$PHOTO" "$IMAGE_PUT") == 200 ]] \
   && ok "file uploaded straight to storage" || fail "upload to storage"
 R=$(expect 200 PUT "/api/restaurants/$RESTAURANT_ID/items/$ITEM_ID/image" "$OWNER" "{\"key\":\"$(jq -r .key <<<"$R")\"}")
 check "server checked it and the dish shows it" '.imageUrl | test("/images/")' "$R"
@@ -207,7 +210,7 @@ CARD_ORDER=$(jq -r .id <<<"$R")
 check "the order has the quoted total ($TOTAL tiyn)" ".totalMinor == $TOTAL" "$R"
 check "one-line address built from the structured one; card paid (demo)" \
   '.dropoffAddress == "Mangilik El 20" and .address.apartment == "7" and .paymentStatus == "PAID"' "$R"
-check "staff see no phone or apartment" '.contactPhone == null and .address == null' "$(expect 200 GET "/api/orders/$CARD_ORDER" "$STAFF")"
+check "staff see phone but no apartment" '.contactPhone == "+77010000002" and .address == null' "$(expect 200 GET "/api/orders/$CARD_ORDER" "$STAFF")"
 check "an order in the old shape is a cash order" '.paymentMethod == "CASH" and .address == null' "$ORDER"
 R=$(expect 200 POST "/api/orders/$CARD_ORDER/transitions" "$CUSTOMER" '{"to":"CANCELLED","reason":"smoke test"}')
 check "cancelled card order is refunded (demo)" '.paymentStatus == "REFUNDED"' "$R"

@@ -16,6 +16,8 @@ export function useRoute(from: LatLng | null, to: LatLng | null) {
     queryFn: () => fetchRoute(from!, to!),
     enabled: !!from && !!to,
     staleTime: POLL.routeRefresh,
-    placeholderData: (prev) => prev, // keep the old line while the new one loads
+    refetchInterval: query => query.state.data?.approximate ? POLL.routeRefresh : false,
+    placeholderData: (previous, query) => a && b && query?.queryKey[3] === b.lat && query?.queryKey[4] === b.lng
+      ? previous : undefined,
   });
 }

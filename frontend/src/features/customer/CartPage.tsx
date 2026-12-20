@@ -24,9 +24,18 @@ const PHONE = /^\+?[0-9 ()-]{5,29}$/;
 const EMPTY_ADDRESS = { street: "", building: "", apartment: "", entrance: "", floor: "", intercom: "" };
 type AddressForm = typeof EMPTY_ADDRESS;
 
+function newCheckoutId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  return Array.from(bytes, (byte, index) =>
+    ([4, 6, 8, 10].includes(index) ? "-" : "") + byte.toString(16).padStart(2, "0")).join("");
+}
+
 export function CartPage() {
   const cart = useCart();
   const { user } = useAuth();
+  const checkoutKey = `damdi.checkout.${user?.id}`;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [center] = useState<LatLng>(() => {
@@ -110,8 +119,10 @@ export function CartPage() {
     queryKey: ["menu", cart.restaurant?.id],
     queryFn: () => getMenu(cart.restaurant!.id),
     enabled: !!cart.restaurant,
-    refetchInterval: 60_000,
+    refetchInterval: reviewing ? false : 15_000,
+    refetchOnWindowFocus: !reviewing,
   });
+  useEffect(() => { if (live.data) cart.syncMenu(live.data); }, [live.data, cart.syncMenu]);
   const closedNow = live.data && !live.data.restaurant.openNow ? openLabel(live.data.restaurant) : null;
 
   const { maxDeliveryKm } = runtimeConfig();
@@ -127,33 +138,44 @@ export function CartPage() {
     dropoffLng: dropoff.lng,
   };
   const quote = useQuery({
-    queryKey: ["quote", priced.restaurantId, priced.items, dropoff.lat.toFixed(5), dropoff.lng.toFixed(5)],
+    queryKey: ["quote", priced.restaurantId, priced.items, cart.subtotalMinor, dropoff.lat.toFixed(5), dropoff.lng.toFixed(5)],
     queryFn: () => quoteOrder(priced),
     enabled: cart.count > 0 && !tooFar,
     placeholderData: keepPreviousData,
+    refetchOnWindowFocus: !reviewing,
     retry: false,
   });
 
   const place = useMutation({
-    mutationFn: () => createOrder({
-      ...priced,
-      address: {
-        street: address.street.trim(), building: address.building.trim(),
-        apartment: address.apartment || null, entrance: address.entrance || null,
-        floor: address.floor || null, intercom: address.intercom || null,
-      },
-      contactPhone: phone.trim(),
-      paymentMethod: payment,
-      comment: comment || undefined,
-      expectedTotalMinor: quote.data!.totalMinor,
-    }),
+    mutationFn: () => {
+      const id = sessionStorage.getItem(checkoutKey) ?? newCheckoutId();
+      sessionStorage.setItem(checkoutKey, id);
+      return createOrder({
+        ...priced,
+        address: {
+          street: address.street.trim(), building: address.building.trim(),
+          apartment: address.apartment || null, entrance: address.entrance || null,
+          floor: address.floor || null, intercom: address.intercom || null,
+        },
+        contactPhone: phone.trim(),
+        paymentMethod: payment,
+        comment: comment || undefined,
+        expectedTotalMinor: quote.data!.totalMinor,
+      }, id);
+    },
     onSuccess: (order) => {
+      sessionStorage.removeItem(checkoutKey);
       cart.clear();
       queryClient.invalidateQueries({ queryKey: ["my-orders"] });
       navigate(`/orders/${order.id}`);
     },
     // 409: a price changed or a dish sold out meanwhile. Show the new numbers before trying again.
-    onError: (e) => { if (e instanceof ApiError && e.status === 409) quote.refetch(); },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+        sessionStorage.removeItem(checkoutKey);
+        if (error.status === 409) { live.refetch(); quote.refetch(); }
+      }
+    },
   });
 
   if (cart.count === 0) {
@@ -166,7 +188,7 @@ export function CartPage() {
 
   const phoneOk = PHONE.test(phone.trim());
   const ready = !!address.street.trim() && !!address.building.trim() && phoneOk && !tooFar && !closedNow
-    && !!quote.data && !quote.isFetching && !quote.error;
+    && cart.lines.every(line => line.item.available) && !!quote.data && !quote.isFetching && !quote.error;
   const oneLine = `${address.street.trim()} ${address.building.trim()}`;
   const details = addressDetails({ ...address, apartment: address.apartment || null, entrance: address.entrance || null,
     floor: address.floor || null, intercom: address.intercom || null });
@@ -252,7 +274,10 @@ export function CartPage() {
                   <button type="button" aria-label="Add one"
                     onClick={() => cart.setQuantity(l.item.id, l.quantity + 1)}><Plus className="size-4" aria-hidden /></button>
                 </div>
-                <span className="min-w-0 flex-1 text-sm">{l.item.name}</span>
+                <span className="min-w-0 flex-1 text-sm">{l.item.name}
+                  {!l.item.available && <strong className="block text-danger">Unavailable · remove to continue</strong>}
+                  {l.previousPrice != null && <small className="block text-muted">Price updated from {money(l.previousPrice)} to {money(l.item.priceMinor)}</small>}
+                </span>
                 <span className="num text-sm font-semibold">{money(l.item.priceMinor * l.quantity)}</span>
               </li>
             ))}

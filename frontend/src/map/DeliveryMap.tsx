@@ -10,7 +10,7 @@ export function DeliveryMap({ live, order, className }: { live: LiveDelivery; or
   const fit = [live.pickup, live.dropoff];
   return (
     <BaseMap fitTo={fit} className={className} key={order.id}>
-      {live.routes.map((r, i) => <RouteLine key={i} id={`route-${i}`} route={r} />)}
+      {live.routes.map((r, i) => <RouteLine key={`${i}-${r.approximate}`} id={`route-${i}`} route={r} />)}
       <PickupPin at={live.pickup} />
       <DropoffPin at={live.dropoff} />
       {live.courier && live.phase !== "done" && <CourierMarker at={live.courier} heading={live.heading} />}

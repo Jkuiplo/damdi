@@ -25,6 +25,9 @@ public class Courier {
     @Column(name = "created_at", updatable = false)
     private Instant createdAt;
 
+    @Column(name = "last_seen_at")
+    private Instant lastSeenAt;
+
     protected Courier() {
     }
 
@@ -37,6 +40,7 @@ public class Courier {
         this.active = true;
         this.available = false;
         this.createdAt = now;
+        this.lastSeenAt = now;
     }
 
     public boolean canTakeOrders() {
@@ -51,6 +55,8 @@ public class Courier {
     public boolean isActive() { return active; }
     public boolean isAvailable() { return available; }
     public Instant getCreatedAt() { return createdAt; }
+
+    public void markSeen(Instant now) { lastSeenAt = now; }
 
     public void setName(String name) { this.name = name; }
     public void setPhone(String phone) { this.phone = phone; }

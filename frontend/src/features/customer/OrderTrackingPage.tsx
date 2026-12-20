@@ -1,7 +1,8 @@
-import { Link, useParams } from "react-router";
+import { useCart } from "../../cart/CartContext";
+import { Link, useNavigate, useParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Bike, CircleCheck, Clock, MapPin } from "lucide-react";
-import { getOrder, orderRatings, photos, transition } from "../../api/endpoints";
+import { getMenu, getOrder, orderRatings, photos, transition } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import type { Order } from "../../api/types";
 import { StatusBadge } from "../../components/StatusBadge";
@@ -30,6 +31,26 @@ export function OrderTrackingPage() {
 function Tracking({ order }: { order: Order }) {
   const live = useLiveDelivery(order);
   const queryClient = useQueryClient();
+  const cart = useCart();
+  const navigate = useNavigate();
+  const repeat = useMutation({
+    mutationFn: async () => {
+      const menu = await getMenu(order.restaurantId);
+      const items = menu.categories.flatMap(category => category.items);
+      const lines = order.items.flatMap(line => {
+        const item = items.find(item => item.id === line.menuItemId && item.available);
+        return item ? [{ item, quantity: line.quantity }] : [];
+      });
+      if (!lines.length) throw new Error("These dishes are no longer available.");
+      const changes = [
+        lines.length !== order.items.length && "Unavailable items will be skipped.",
+        cart.count > 0 && "This will replace your current cart.",
+      ].filter(Boolean);
+      if (changes.length && !window.confirm(changes.join(" ") + " Continue?")) return;
+      cart.replace(menu.restaurant, lines);
+      navigate("/cart");
+    },
+  });
   const cancel = useMutation({
     mutationFn: () => transition(order.id, "CANCELLED", "Cancelled by customer"),
     onSuccess: (o) => queryClient.setQueryData(["order", o.id], o),
@@ -131,6 +152,8 @@ function Tracking({ order }: { order: Order }) {
               <div className="flex justify-between text-muted"><span>Delivery</span><span>{money(order.deliveryFeeMinor)}</span></div>
               <div className="flex justify-between text-lg font-bold"><span>Total</span><span>{money(order.totalMinor)}</span></div>
             </div>
+            {live.phase === "done" && <Button className="mt-4 w-full" loading={repeat.isPending} onClick={() => repeat.mutate()}>Order again</Button>}
+            {repeat.error && <ErrorBox>{repeat.error.message}</ErrorBox>}
             {order.status === "CREATED" && (
               <>
                 {cancel.error && <div className="mt-4"><ErrorBox>{errorMessage(cancel.error)}</ErrorBox></div>}

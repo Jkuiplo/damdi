@@ -31,7 +31,10 @@ export function currentPosition(): Promise<LatLng> {
   if (problem) return Promise.reject(new Error(problem));
   return new Promise((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(
-      (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      (pos) => {
+        if (pos.coords.accuracy > 250) reject(new Error("Location is too imprecise. Try again or choose the address on the map."));
+        else resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+      },
       (err) => reject(new Error(geolocationErrorText(err))),
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 } // explicit tap: a fresh fix, not a cached one,
     );

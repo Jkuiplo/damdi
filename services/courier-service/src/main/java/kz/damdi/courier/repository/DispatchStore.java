@@ -34,6 +34,20 @@ public class DispatchStore {
     public record Candidate(UUID courierId, double distanceKm) {
     }
 
+    private static final String ELIGIBLE = """
+                FROM couriers c
+                JOIN courier_locations l ON l.courier_id = c.id
+                WHERE c.active AND c.available AND l.updated_at >= :freshSince
+                  AND NOT EXISTS (SELECT 1 FROM assignments a
+                                  WHERE a.courier_id = c.id AND a.released_at IS NULL AND a.finished_at IS NULL)
+                  AND NOT EXISTS (SELECT 1 FROM offers o
+                                  WHERE o.courier_id = c.id
+                                    AND (o.status = 'PENDING'
+                                         OR (o.order_id = :orderId AND o.status IN ('DECLINED', 'EXPIRED'))))
+                  AND NOT EXISTS (SELECT 1 FROM assignments a
+                                  WHERE a.order_id = :orderId AND a.courier_id = c.id AND a.release_reason = 'GIVEN_BACK')
+                """;
+
     private final JdbcClient db;
 
     public DispatchStore(JdbcClient db) {
@@ -78,17 +92,17 @@ public class DispatchStore {
      * none). SKIP LOCKED: rows another replica (or a courier's request) is working on are skipped,
      * not waited for, so two replicas never process the same order, and the job never blocks.
      */
-    public List<UUID> lockDue(Instant now, int limit) {
+    public List<UUID> lockDue(Instant now, Instant freshSince, int limit) {
         return db.sql("""
                 SELECT d.order_id FROM dispatches d
-                WHERE d.status = 'OFFERING'
+                WHERE (d.status = 'OFFERING' OR (d.status = 'NOBODY_ACCEPTED' AND EXISTS (SELECT 1 %s)))
                   AND NOT EXISTS (SELECT 1 FROM offers o
-                                  WHERE o.order_id = d.order_id AND o.status = 'PENDING' AND o.expires_at > ?)
+                                  WHERE o.order_id = d.order_id AND o.status = 'PENDING' AND o.expires_at > :now)
                 ORDER BY d.updated_at
-                LIMIT ?
+                LIMIT :limit
                 FOR UPDATE OF d SKIP LOCKED
-                """)
-            .params(ts(now), limit)
+                """.formatted(ELIGIBLE.replace(":orderId", "d.order_id")))
+            .param("now", ts(now)).param("freshSince", ts(freshSince)).param("limit", limit)
             .query((rs, n) -> rs.getObject(1, UUID.class)).list();
     }
 
@@ -96,6 +110,20 @@ public class DispatchStore {
     public boolean hasOpenOffer(UUID orderId, Instant now) {
         return db.sql("SELECT EXISTS (SELECT 1 FROM offers WHERE order_id = ? AND status = 'PENDING' AND expires_at > ?)")
             .params(orderId, ts(now)).query(Boolean.class).single();
+    }
+
+    public void recordPresence(UUID courierId, Instant now) {
+        db.sql("UPDATE couriers SET last_seen_at = ? WHERE id = ? AND available AND last_seen_at < ?")
+            .params(ts(now), courierId, ts(now.minusSeconds(30))).update();
+    }
+
+    public void endIdleShifts(Instant cutoff) {
+        db.sql("""
+                UPDATE couriers c SET available = false
+                WHERE available AND last_seen_at < ?
+                AND NOT EXISTS (SELECT 1 FROM assignments a WHERE a.courier_id = c.id
+                                AND a.released_at IS NULL AND a.finished_at IS NULL)
+                """).param(ts(cutoff)).update();
     }
 
     public List<Dispatch> withStatus(String status) {
@@ -117,20 +145,10 @@ public class DispatchStore {
                            power(sin(radians(l.lat - :lat) / 2), 2)
                          + cos(radians(:lat)) * cos(radians(l.lat)) * power(sin(radians(l.lng - :lng) / 2), 2)
                        ))) AS distance_km
-                FROM couriers c
-                JOIN courier_locations l ON l.courier_id = c.id
-                WHERE c.active AND c.available AND l.updated_at >= :freshSince
-                  AND NOT EXISTS (SELECT 1 FROM assignments a
-                                  WHERE a.courier_id = c.id AND a.released_at IS NULL AND a.finished_at IS NULL)
-                  AND NOT EXISTS (SELECT 1 FROM offers o
-                                  WHERE o.courier_id = c.id
-                                    AND (o.status = 'PENDING'
-                                         OR (o.order_id = :orderId AND o.status IN ('DECLINED', 'EXPIRED'))))
-                  AND NOT EXISTS (SELECT 1 FROM assignments a
-                                  WHERE a.order_id = :orderId AND a.courier_id = c.id AND a.release_reason = 'GIVEN_BACK')
+                %s
                 ORDER BY distance_km, c.id
                 LIMIT :limit
-                """)
+                """.formatted(ELIGIBLE))
             .param("lat", lat).param("lng", lng).param("freshSince", ts(freshSince))
             .param("orderId", orderId).param("limit", limit)
             .query((rs, n) -> new Candidate(rs.getObject("courier_id", UUID.class), rs.getDouble("distance_km")))

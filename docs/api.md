@@ -43,10 +43,14 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
   - `paymentMethod`: `CASH` (default) or `CARD`. Card is a demo: no card data, nothing charged.
   - `expectedTotalMinor`: the total the customer confirmed (from `/quote`). If the server's total
     differs (a price changed meanwhile), the answer is **409** and nothing is saved.
+  - Optional `Idempotency-Key` header on `POST /api/orders` (UUID). Reuse it with the same payload
+    after an uncertain response to get the existing order. Changing the payload returns 409.
+    Keys are scoped to the signed-in customer.
 - **Orders** also carry `address`, `contactPhone`, `paymentMethod` and `paymentStatus`
   (`PAY_ON_DELIVERY`, `PAID`, `REFUNDED` (card, cancelled), `NOT_PAID` (cash, cancelled)).
-  `address` and `contactPhone` are null for restaurant staff/owners, for couriers who have not
-  taken the order (or after it is finished), and on old orders; `dropoffAddress` is always there.
+  Restaurant staff see only the phone on their own restaurant's CREATED, ACCEPTED, PREPARING
+  and READY orders. Owners and unassigned couriers see neither field. Assigned couriers lose
+  access to both fields after delivery. `dropoffAddress` remains visible.
 - **Menu items** also have `nutrition` (`{weightGrams, kcal, proteinG, fatG, carbsG}`, each
   nullable; the whole object null when nothing was given; on update missing = unchanged) and
   `rating` (`{count, average}`; `average` is null below 3 ratings: show "New").
@@ -130,7 +134,7 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 | GET `/api/couriers` | admin | all couriers with positions |
 | PATCH `/api/couriers/{id}/active` | admin | (de)activate |
 | POST `/api/deliveries/{orderId}/claim` | courier (online) | take an order from the list (unchanged); 409 if another courier has it. Withdraws an open offer for it |
-| GET `/api/deliveries/offers` | courier | phase 5: the open offer (list of 0 or 1): order, pickup/drop-off, `distanceKm`, `cashToCollectMinor`, `expiresAt`, `secondsLeft` (server clock). Poll every ~2 s while online |
+| GET `/api/deliveries/offers` | courier | phase 5: the open offer (list of 0 or 1): order, pickup/drop-off, `distanceKm`, `cashToCollectMinor`, `expiresAt`, `secondsLeft` (server clock). Poll every ~2 s while online. Background clients send `?background=true` to avoid extending availability |
 | POST `/api/deliveries/offers/{offerId}/accept` | courier (online, own offer) | → the assignment (same as claim). 409 when the offer ran out, was withdrawn or answered; 404 for someone else's offer |
 | POST `/api/deliveries/offers/{offerId}/decline` | courier (own offer) | 204; the next courier gets the offer at once. This courier is not offered this order again |
 | POST `/api/deliveries/{orderId}/give-back` `{reason?}` | assigned courier | phase 5: "can't deliver" before pickup; 204, the order is offered to the next courier (not to this one again). 409 after pickup, 404 if not yours |
@@ -138,7 +142,7 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 | GET `/api/admin/deliveries/{orderId}` | admin | offers made (who, distance, answer) and every courier the order had (`releaseReason`: `GIVEN_BACK`, `REASSIGNED`, `CANCELLED`) |
 | POST `/api/admin/deliveries/{orderId}/assign` `{courierId, reason?}` | admin | give an active order (also on the way) to this courier; the previous one is released; audited in order-service |
 | GET `/api/deliveries/{orderId}/tracking` | customer, courier, restaurant of the order; admin | live position + pickup/drop-off |
-| POST `/api/deliveries/{orderId}/photos/upload-url` `{contentType}` | assigned courier, PICKED_UP | presigned PUT (locally a relative URL: send it to the same origin) |
+| POST `/api/deliveries/{orderId}/photos/upload-url` `{contentType}` | assigned courier, PICKED_UP | presigned PUT (relative locally). 409 while a photo is pending or verified. Pending attempts time out after 90 s plus up to one cleanup interval (5 s) |
 | GET `/api/deliveries/{orderId}/photos` | involved users, admin | photos + status + presigned GET |
 | GET `/api/routes?fromLat&fromLng&toLat&toLng` | any logged-in user | road route, distance, duration, `approximate` flag |
 | GET `/api/geocode/reverse?lat&lng` | any logged-in user | street address for a point (`label` null if unknown) |

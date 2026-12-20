@@ -31,6 +31,10 @@ public class Order {
 
     @Id
     private UUID id;
+    @Column(name = "checkout_id", updatable = false)
+    private UUID checkoutId;
+    @Column(name = "checkout_hash", updatable = false)
+    private String checkoutHash;
     @Column(name = "customer_id", updatable = false)
     private UUID customerId;
     @Column(name = "restaurant_id", updatable = false)
@@ -234,6 +238,12 @@ public class Order {
     public UUID getId() { return id; }
     public UUID getCustomerId() { return customerId; }
     public UUID getRestaurantId() { return restaurantId; }
+    public void identifyCheckout(UUID checkoutId, String checkoutHash) {
+        this.checkoutId = checkoutId;
+        this.checkoutHash = checkoutHash;
+    }
+
+    public String getCheckoutHash() { return checkoutHash; }
     public String getRestaurantName() { return restaurantName; }
     public String getRestaurantAddress() { return restaurantAddress; }
     public double getPickupLat() { return pickupLat; }

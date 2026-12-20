@@ -92,7 +92,7 @@ damdi:
     osrm-url: ${OSRM_URL:https://router.project-osrm.org}
     twogis-url: ${TWOGIS_ROUTING_URL:https://routing.api.2gis.com}
     twogis-key: ${TWOGIS_API_KEY:}
-    timeout: 4s
+    timeout: 7s
   geocoding:
     provider: ${GEOCODING_PROVIDER:nominatim}    # nominatim | 2gis
     nominatim-url: ${NOMINATIM_URL:https://nominatim.openstreetmap.org}

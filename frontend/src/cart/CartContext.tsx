@@ -1,11 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { MenuItem, Restaurant } from "../api/types";
+import type { Menu, MenuItem, Restaurant } from "../api/types";
 
 // The cart lives in the browser only (localStorage); the server sees it at checkout.
 // One restaurant per cart, like most delivery apps.
 export interface CartLine {
   item: MenuItem;
   quantity: number;
+  previousPrice?: number;
 }
 
 interface Cart {
@@ -16,6 +17,8 @@ interface Cart {
 interface CartState extends Cart {
   add: (restaurant: CartRestaurant, item: MenuItem) => void;
   setQuantity: (itemId: string, quantity: number) => void;
+  replace: (restaurant: Restaurant, lines: CartLine[]) => void;
+  syncMenu: (menu: Menu) => void;
   clear: () => void;
   count: number;
   subtotalMinor: number;
@@ -41,6 +44,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => localStorage.setItem(KEY, JSON.stringify(cart)), [cart]);
 
+  const syncMenu = useMemo(() => (menu: Menu) => setCart(current => {
+    if (current.restaurant?.id !== menu.restaurant.id) return current;
+    const items = new Map(menu.categories.flatMap(category => category.items).map(item => [item.id, item]));
+    const lines = current.lines.map(line => {
+      const item = items.get(line.item.id) ?? { ...line.item, available: false };
+      if (item.priceMinor === line.item.priceMinor && item.available === line.item.available && item.name === line.item.name) return line;
+      return { ...line, item, previousPrice: item.priceMinor !== line.item.priceMinor ? line.item.priceMinor : line.previousPrice };
+    });
+    return lines.every((line, index) => current.lines[index] === line) ? current : { ...current, lines };
+  }), []);
+
   const value = useMemo<CartState>(() => {
     const add: CartState["add"] = (restaurant, item) =>
       setCart((c) => {
@@ -64,11 +78,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
       ...cart,
       add,
       setQuantity,
+      syncMenu,
+      replace: ({ id, name, lat, lng }, lines) => setCart({ restaurant: { id, name, lat, lng }, lines }),
       clear: () => setCart(empty),
       count: cart.lines.reduce((n, l) => n + l.quantity, 0),
       subtotalMinor: cart.lines.reduce((s, l) => s + l.quantity * l.item.priceMinor, 0),
     };
-  }, [cart]);
+  }, [cart, syncMenu]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

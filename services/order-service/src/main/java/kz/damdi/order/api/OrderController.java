@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -47,8 +48,9 @@ public class OrderController {
         description = "Optional: address {street, building, apartment, entrance, floor, intercom} (then dropoffAddress "
             + "is built from it), contactPhone (default: profile phone), paymentMethod CASH|CARD (default CASH, card is a "
             + "demo), expectedTotalMinor (409 if the server's total differs).")
-    public OrderDto create(@Valid @RequestBody CreateOrderRequest req, @AuthenticationPrincipal Jwt jwt) {
-        return orderService.create(CurrentUser.from(jwt), req);
+    public OrderDto create(@Valid @RequestBody CreateOrderRequest req, @AuthenticationPrincipal Jwt jwt,
+                           @RequestHeader(value = "Idempotency-Key", required = false) UUID checkoutId) {
+        return orderService.create(CurrentUser.from(jwt), req, checkoutId);
     }
 
     @PostMapping("/quote")

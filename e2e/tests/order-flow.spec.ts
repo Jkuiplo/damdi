@@ -31,6 +31,7 @@ test("customer orders, kitchen cooks, courier delivers", async ({ browser }) => 
 
   // --- kitchen: the new ticket appears by itself (polling); three steps
   await staff.goto("/kitchen");
+  await expect(card(staff).getByRole("link", { name: /Call customer/ })).toHaveAttribute("href", "tel:+77010000002");
   for (const step of ["Accept", "Start cooking", "Mark ready"]) {
     await card(staff).getByRole("button", { name: step }).click();
   }
@@ -49,8 +50,18 @@ test("customer orders, kitchen cooks, courier delivers", async ({ browser }) => 
   await card(courier).locator('input[type="file"]')
     .setInputFiles({ name: "door.jpg", mimeType: "image/jpeg", buffer: fakeJpeg() });
 
+  await expect(card(courier).getByText("Retake photo")).toBeVisible();
+  await card(courier).getByRole("button", { name: "Send photo" }).click();
+
   // --- the storage event runs the verifier; the customer's page updates by polling
   await expect(customer.getByText("Delivered. Enjoy your meal!")).toBeVisible({ timeout: 45_000 });
+
+  await customer.getByRole("button", { name: "Order again" }).click();
+  await expect(customer).toHaveURL(/\/cart$/);
+  await customer.context().setOffline(true);
+  await expect(customer.getByText(/Offline · waiting for connection/)).toBeVisible();
+  await customer.context().setOffline(false);
+  await expect(customer.getByText(/Offline · waiting for connection/)).toHaveCount(0);
 
   // the kitchen ticket leaves the live queue once the order is delivered
   await expect(card(staff)).toHaveCount(0, { timeout: 20_000 });

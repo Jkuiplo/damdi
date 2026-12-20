@@ -30,19 +30,28 @@ export function useLocationReporter(enabled: boolean): { state: ReporterState; p
     setProblem(null);
     setState("waiting");
     const watch = navigator.geolocation.watchPosition(
-      (pos) => { latest.current = pos; setState("sharing"); },
+      (pos) => {
+        if (pos.coords.accuracy > 250) {
+          if (!latest.current) setProblem("Waiting for a more accurate GPS fix");
+          return;
+        }
+        latest.current = pos;
+        setProblem(null);
+        setState("sharing");
+      },
       (err) => { setProblem(geolocationErrorText(err)); setState("unavailable"); },
       { enableHighAccuracy: true, maximumAge: 5_000 },
     );
     const timer = setInterval(() => {
       const p = latest.current;
-      if (p) {
+      if (p && Date.now() - p.timestamp < 90_000) {
         sendLocation(p.coords.latitude, p.coords.longitude, p.coords.heading).catch(() => {
           // one lost update is fine: the next one follows in a few seconds
         });
       }
     }, POLL.location);
     return () => {
+      latest.current = null;
       navigator.geolocation.clearWatch(watch);
       clearInterval(timer);
     };

@@ -347,7 +347,8 @@ class OrderServiceTest {
         assertThat(inPool.address()).isNull();
         assertThat(inPool.dropoffAddress()).isEqualTo("Kabanbay Batyr 53");   // enough to decide
         assertThat(service.get(order.getId(), courier).contactPhone()).isNull();
-        assertThat(service.get(order.getId(), staff).contactPhone()).isNull();
+        assertThat(service.get(order.getId(), staff).contactPhone()).isEqualTo("+77010000002");
+        assertThat(service.get(order.getId(), staff).address()).isNull();
         assertThat(service.get(order.getId(), owner).address()).isNull();
 
         order.assignCourier(courierId, Instant.now());
@@ -359,6 +360,7 @@ class OrderServiceTest {
         // once the delivery is over the courier no longer needs them
         order.force(OrderStatus.DELIVERED, admin.toActor(), "test", Instant.now());
         assertThat(service.get(order.getId(), courier).contactPhone()).isNull();
+        assertThat(service.get(order.getId(), staff).contactPhone()).isNull();
     }
 
     // ---- phase 5: courier assignment ----

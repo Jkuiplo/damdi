@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { lerp, type LatLng } from "../lib/geo";
+import { distanceKm, lerp, type LatLng } from "../lib/geo";
 
 /**
  * Positions arrive every few seconds; jumping the marker looks broken. This hook
@@ -11,9 +11,9 @@ export function useAnimatedPosition(target: LatLng | null, durationMs: number): 
   const shownRef = useRef<LatLng | null>(target);
 
   useEffect(() => {
-    if (!target) return;
+    if (!target) { shownRef.current = null; setShown(null); return; }
     const from = shownRef.current;
-    if (!from) {
+    if (!from || distanceKm(from, target) > 0.5) {
       shownRef.current = target;
       setShown(target);
       return;
@@ -32,5 +32,5 @@ export function useAnimatedPosition(target: LatLng | null, durationMs: number): 
     return () => cancelAnimationFrame(frame);
   }, [target?.lat, target?.lng, durationMs]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return shown;
+  return target ? shown : null;
 }

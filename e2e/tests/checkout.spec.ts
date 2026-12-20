@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { bearer, login, PASSWORD, shortId, signIn } from "./helpers";
 
@@ -102,6 +103,28 @@ test("structured address, card payment, the server's total confirmed in a sheet"
   await expect(page.getByText("Refunded to card (demo)")).toBeVisible();
 });
 
+test("cart reprices itself and retrying after a lost response recovers the same order", async ({ browser }) => {
+  const page = await signIn(browser, email("CUSTOMER"), { geolocation: NEAR });
+  await cartWithSoup(page, "E2E retry street");
+  expect((await setSoupPrice(165000)).status()).toBe(200);
+  await expect(page.getByText("Price updated from")).toContainText(tenge("1 650"), { timeout: 25_000 });
+  await page.getByRole("button", { name: "Continue" }).click();
+  const confirm = page.getByRole("button", { name: /^Confirm order · / });
+  await expect(confirm).toHaveText(tenge("2 150"));
+  let submitted = "";
+  await page.route("**/api/orders", async route => {
+    if (route.request().method() !== "POST" || submitted) return route.continue();
+    const response = await route.fetch();
+    submitted = (await response.json()).id;
+    await route.abort("connectionreset");
+  });
+  await confirm.click();
+  await expect.poll(() => submitted).toBeTruthy();
+  await confirm.click();
+  await expect(page).toHaveURL(new RegExp("/orders/" + submitted + "$"));
+  await page.getByRole("button", { name: "Cancel order" }).click();
+});
+
 test("a price change between Continue and Confirm is caught and the new total shown", async ({ browser }) => {
   const page = await signIn(browser, email("CUSTOMER"), { geolocation: NEAR });
   await setSoupPrice(150000);
@@ -172,4 +195,16 @@ test("an order in the old shape (one-line address only) still works", async () =
   const order = await res.json();
   expect(order).toMatchObject({ dropoffAddress: "Old client 1", address: null, paymentMethod: "CASH" });
   await api.post(`/api/orders/${order.id}/transitions`, { headers: bearer(token.CUSTOMER), data: { to: "CANCELLED", reason: "e2e checkout cleanup" } });
+});
+
+test("concurrent retries create one order and a changed request cannot reuse its key", async () => {
+  const headers = { ...bearer(token.CUSTOMER), "Idempotency-Key": randomUUID() };
+  const data = { restaurantId: rid, items: [{ menuItemId: soup, quantity: 1 }],
+    dropoffAddress: "Retry 7", dropoffLat: NEAR.latitude, dropoffLng: NEAR.longitude };
+  const results = await Promise.all([1, 2].map(() => api.post("/api/orders", { headers, data })));
+  expect(results.map(response => response.status())).toEqual([201, 201]);
+  const [first, second] = await Promise.all(results.map(response => response.json()));
+  expect(second.id).toBe(first.id);
+  expect((await api.post("/api/orders", { headers, data: { ...data, comment: "changed" } })).status()).toBe(409);
+  await api.post(`/api/orders/${first.id}/transitions`, { headers, data: { to: "CANCELLED", reason: "Test complete" } });
 });

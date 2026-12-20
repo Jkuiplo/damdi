@@ -91,7 +91,7 @@ export const createOrder = (body: QuoteBody & {
   paymentMethod?: PaymentMethod;
   /** The total the customer confirmed; a different server total answers 409. */
   expectedTotalMinor?: number;
-}) => api<Order>("/api/orders", { method: "POST", json: body });
+}, checkoutId: string) => api<Order>("/api/orders", { method: "POST", headers: { "Idempotency-Key": checkoutId }, json: body });
 export const myOrders = () => api<Order[]>("/api/orders/my");
 export const getOrder = (id: string) => api<Order>(`/api/orders/${id}`);
 export const transition = (id: string, to: OrderStatus, reason?: string) =>
@@ -173,7 +173,7 @@ export const route = (from: { lat: number; lng: number }, to: { lat: number; lng
 
 /** Uploads a file straight to object storage with a presigned URL (no service in between). */
 export async function uploadToStorage(target: Pick<UploadUrl, "url" | "method" | "headers">, file: Blob): Promise<void> {
-  const res = await fetch(target.url, { method: target.method, headers: target.headers, body: file });
+  const res = await fetch(target.url, { method: target.method, headers: target.headers, body: file, signal: AbortSignal.timeout(60_000) });
   if (!res.ok) throw new Error(`Upload failed (${res.status})`);
 }
 

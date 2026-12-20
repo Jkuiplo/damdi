@@ -2,6 +2,7 @@ package kz.damdi.order.repository;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import kz.damdi.order.domain.Order;
 import kz.damdi.order.domain.OrderStatus;
@@ -11,6 +12,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 public interface OrderRepository extends JpaRepository<Order, UUID>, JpaSpecificationExecutor<Order> {
+
+    Optional<Order> findByCustomerIdAndCheckoutId(UUID customerId, UUID checkoutId);
 
     List<Order> findByCustomerIdOrderByCreatedAtDesc(UUID customerId, Pageable page);
 

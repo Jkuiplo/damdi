@@ -78,6 +78,11 @@ public class DeliveryService {
         if (!"PICKED_UP".equals(order.status())) {
             throw ApiException.conflict("Upload the photo after picking up the order (status is " + order.status() + ")");
         }
+        photos.lockDelivery(orderId);
+        if (photos.existsByOrderIdAndStatus(orderId, PhotoStatus.PENDING)
+            || photos.existsByOrderIdAndStatus(orderId, PhotoStatus.VERIFIED)) {
+            throw ApiException.conflict("A delivery photo has already been submitted. Check its status.");
+        }
         UUID photoId = UUID.randomUUID();
         String key = "deliveries/" + orderId + "/" + photoId + extensionFor(contentType);
         photos.save(new DeliveryPhoto(photoId, orderId, a.getCourierId(), key, clock.instant()));
@@ -87,12 +92,18 @@ public class DeliveryService {
             upload.expiresAt());
     }
 
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 5000)
+    @Transactional
+    public void expireUploads() {
+        photos.expirePending(clock.instant().minusSeconds(90));
+    }
+
     @Transactional(readOnly = true)
     public List<PhotoDto> photos(UUID orderId, CurrentUser user) {
         watchable(orderId, user);
         return photos.findByOrderIdOrderByCreatedAtDesc(orderId).stream()
             // PENDING photos may not be uploaded yet, so no download link for them
-            .map(p -> PhotoDto.from(p, p.getStatus() == PhotoStatus.PENDING ? null
+            .map(p -> PhotoDto.from(p, p.getStatus() != PhotoStatus.VERIFIED ? null
                 : storage.presignDownload(p.getObjectKey()).toString()))
             .toList();
     }

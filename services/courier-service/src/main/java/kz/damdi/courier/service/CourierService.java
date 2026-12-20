@@ -50,6 +50,7 @@ public class CourierService {
             throw ApiException.forbidden("Your courier account is deactivated");
         }
         c.setAvailable(available);
+        c.markSeen(clock.instant());
         return CourierDto.from(c, LocationDto.from(locations.findById(c.getId()).orElse(null)));
     }
 

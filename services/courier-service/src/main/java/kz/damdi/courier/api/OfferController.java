@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -34,8 +35,8 @@ public class OfferController {
 
     @GetMapping
     @Operation(summary = "My open offer (empty list or one), with secondsLeft")
-    public List<OfferDto> mine(@AuthenticationPrincipal Jwt jwt) {
-        return dispatch.myOffers(CurrentUser.from(jwt));
+    public List<OfferDto> mine(@AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "false") boolean background) {
+        return dispatch.myOffers(CurrentUser.from(jwt), background);
     }
 
     @PostMapping("/{offerId}/accept")

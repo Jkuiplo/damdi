@@ -17,7 +17,7 @@ import { useLocationReporter, type ReporterState } from "./useLocationReporter";
 
 export function CourierPage() {
   const queryClient = useQueryClient();
-  const me = useQuery({ queryKey: ["courier-me"], queryFn: courierMe });
+  const me = useQuery({ queryKey: ["courier-me"], queryFn: courierMe, refetchInterval: 15_000 });
   const online = !!me.data?.available;
   const gps = useLocationReporter(online);
   const mine = useQuery({ queryKey: ["courier-orders"], queryFn: () => courierOrders(true), refetchInterval: POLL.orders });
@@ -129,6 +129,7 @@ function ActiveDelivery({ order }: { order: Order }) {
           <p className="num text-sm text-muted">
             {live.phase === "to-customer" ? "To customer" : "To restaurant"}: <b className="text-ink">{km(leg.distanceMeters)}</b>,
             about <b className="text-ink">{minutes(leg.durationSeconds)}</b>
+            {leg.approximate && " · approximate, retrying route"}
           </p>
         )}
         <ul className="space-y-1 text-[15px]">{order.items.map((i) => <li key={i.menuItemId}><b className="num">{i.quantity}×</b> {i.name}</li>)}</ul>

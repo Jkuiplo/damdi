@@ -36,6 +36,8 @@ test("offer, decline, admin assigns, give back, accept", async ({ browser, reque
     await expect(offer).toHaveCount(0);
 
     // --- nobody else is online: the admin sees the alert and gives the order to Asel
+    await adminPage.goto("/admin/users");
+    await expect(adminPage.getByLabel(/awaiting courier/).first()).toBeVisible();
     await adminPage.goto("/admin/orders");
     const alert = adminPage.getByRole("alert").filter({ hasText: "need" });
     await expect(alert).toContainText(shortId(first));

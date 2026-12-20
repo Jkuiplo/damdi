@@ -96,6 +96,16 @@ class DeliveryServiceTest {
     }
 
     @Test
+    void pendingPhotoPreventsDuplicateUpload() {
+        when(assignments.current(ORDER)).thenReturn(Optional.of(assignment()));
+        when(orderClient.get(ORDER)).thenReturn(order("PICKED_UP", courier.getId()));
+        when(photos.existsByOrderIdAndStatus(ORDER, PhotoStatus.PENDING)).thenReturn(true);
+        assertThatThrownBy(() -> service.requestUploadUrl(ORDER, "image/jpeg", courierUser))
+            .hasMessageContaining("already been submitted");
+        verify(storage, never()).presignUpload(anyString(), anyString());
+    }
+
+    @Test
     void otherCourierCannotUpload() {
         when(assignments.current(ORDER)).thenReturn(Optional.of(assignment()));
         CurrentUser other = new CurrentUser(UUID.randomUUID().toString(), Roles.COURIER, null, UUID.randomUUID());

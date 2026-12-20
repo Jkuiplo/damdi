@@ -128,10 +128,12 @@ public class DispatchService {
     // ---- couriers ----
 
     /** The courier's open offer (0 or 1; a list so the app needs no change if that ever grows). */
-    @Transactional(readOnly = true)
-    public List<OfferDto> myOffers(CurrentUser user) {
+    @Transactional
+    public List<OfferDto> myOffers(CurrentUser user, boolean background) {
         Courier courier = courierService.ownProfile(user);
         Instant now = clock.instant();
+        if (!courier.canTakeOrders()) return List.of();
+        if (!background) store.recordPresence(courier.getId(), now);
         return store.openOfferFor(courier.getId(), now)
             .flatMap(o -> store.find(o.orderId()).map(d -> toDto(o, d, now)))
             .stream().toList();
@@ -278,6 +280,7 @@ public class DispatchService {
      * holding an uncommitted offer for a courier the other one also wants.
      */
     public int processDue() {
+        store.endIdleShifts(clock.instant().minus(Duration.ofMinutes(20)));
         int handled = 0;
         for (int round = 0; round < JOB_BATCH; round++) {
             Boolean result = tx.execute(status -> processOneDue());
@@ -294,7 +297,7 @@ public class DispatchService {
     /** null: nothing due; false: someone else had just handled it; true: handled. */
     private Boolean processOneDue() {
         Instant now = clock.instant();
-        List<UUID> due = store.lockDue(now, 1);
+        List<UUID> due = store.lockDue(now, now.minus(settings.locationMaxAge()), 1);
         if (due.isEmpty()) {
             return null;
         }

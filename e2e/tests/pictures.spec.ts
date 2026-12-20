@@ -67,7 +67,7 @@ test("the demo restaurants show their pictures through signed links only", async
   expect((await api.get(src.split("?")[0])).status()).toBe(403);   // the bucket is private
 });
 
-test("owner adds a dish picture in the browser, the customer sees it, Remove brings back the letter", async ({ browser }) => {
+test("owner adds a dish picture in the browser, the customer sees it, Remove brings back the dish icon", async ({ browser }) => {
   const owner = await signIn(browser, people[0].email);
   await owner.getByRole("link", { name: "Menu" }).click();
   await owner.getByRole("button", { name: "Edit Lentil soup" }).click();
@@ -89,7 +89,9 @@ test("owner adds a dish picture in the browser, the customer sees it, Remove bri
   await expect(owner.getByRole("button", { name: "Add picture" })).toBeVisible();
   await customer.reload();
   await expect(customer.getByRole("heading", { name: "Lentil soup" })).toBeVisible();
-  await expect(customer.locator("img")).toHaveCount(0);           // letter placeholder instead
+  const dish = customer.getByRole("article", { name: "Lentil soup" });
+  await expect(dish.locator("img")).toHaveCount(0);
+  await expect(dish.locator(".bg-placeholder svg")).toBeVisible();
 });
 
 test("a file that is not a picture is refused in the browser and by the server", async ({ browser }) => {

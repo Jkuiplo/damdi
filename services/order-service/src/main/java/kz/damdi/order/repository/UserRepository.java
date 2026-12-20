@@ -12,6 +12,9 @@ import org.springframework.data.repository.query.Param;
 
 public interface UserRepository extends JpaRepository<User, UUID> {
 
+    @Query(value = "SELECT id FROM users WHERE id = :id FOR UPDATE", nativeQuery = true)
+    UUID lockCheckout(@Param("id") UUID id);
+
     Optional<User> findByEmail(String normalizedEmail);
 
     boolean existsByEmail(String normalizedEmail);
