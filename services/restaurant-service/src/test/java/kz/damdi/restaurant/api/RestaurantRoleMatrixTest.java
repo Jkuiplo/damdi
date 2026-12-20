@@ -27,13 +27,15 @@ import org.springframework.test.web.servlet.MockMvc;
  * "A" for owner/staff only means "past the role check": whether it is THEIR restaurant is
  * decided by RestaurantAccess (RestaurantAccessTest).
  */
-@WebMvcTest(controllers = {RestaurantController.class, MenuController.class, InternalController.class,
+@WebMvcTest(controllers = {kz.damdi.restaurant.translation.TranslationController.class, RestaurantController.class, MenuController.class, InternalController.class,
     AuditController.class, ImageController.class})
 @Import(SecurityConfig.class)
 @TestPropertySource(properties = {
     "damdi.jwt.secret=test-secret-test-secret-test-secret-1234",
     "damdi.jwt.issuer=damdi"})
 class RestaurantRoleMatrixTest {
+    @MockitoBean kz.damdi.restaurant.translation.TranslationService translations;
+    @MockitoBean kz.damdi.restaurant.translation.CatalogueLanguage catalogueLanguage;
 
     private static final String R = "/api/restaurants/" + RoleMatrix.RESTAURANT;
     private static final String ID = UUID.randomUUID().toString();
@@ -75,6 +77,9 @@ class RestaurantRoleMatrixTest {
             row("PATCH", R + "/accepting-orders", "{\"acceptingOrders\":false}",   "U    F    F     A   F    A     F  F"),
             row("PUT", R + "/opening-hours", HOURS,                                "U    F    F     A   F    A     F  F"),
 
+            row("GET", R + "/translations", "U F F A F A F F"),
+            row("PUT", R + "/translations", "{\"entityType\":\"MENU_ITEM\",\"entityId\":\"" + ID
+                + "\",\"field\":\"name\",\"lang\":\"kk\",\"value\":\"Soup\"}", "U F F A F A F F"),
             row("POST", R + "/categories", CATEGORY,                               "U    F    F     A   F    A     F  F"),
             row("PUT", R + "/categories/" + ID, CATEGORY,                          "U    F    F     A   F    A     F  F"),
             row("DELETE", R + "/categories/" + ID,                                 "U    F    F     A   F    A     F  F"),

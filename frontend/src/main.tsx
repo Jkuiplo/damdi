@@ -5,8 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "./auth/AuthContext";
 import { CartProvider } from "./cart/CartContext";
 import { APP_NAME } from "./config";
-import { loadRuntimeConfig } from "./lib/runtimeConfig";
-import { router } from "./router";
+import { loadRuntimeConfig, runtimeConfig } from "./lib/runtimeConfig";
+import { initLanguage, languages, pickLanguage, preference } from "./i18n";
 import "./index.css";
 
 const queryClient = new QueryClient({
@@ -18,7 +18,9 @@ const queryClient = new QueryClient({
 document.title = APP_NAME;
 
 // Load /config.json (map provider etc.) before the first render.
-loadRuntimeConfig().then(() => {
+loadRuntimeConfig().then(async () => {
+  initLanguage(pickLanguage(localStorage.getItem(preference), navigator.languages, languages(), runtimeConfig().defaultLanguage));
+  const { router } = await import("./router");
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>

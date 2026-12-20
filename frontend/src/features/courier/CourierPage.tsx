@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Banknote, Bike, ChefHat, CreditCard, MapPin, Navigation, PackageCheck, Phone, Power, Store } from "lucide-react";
 import { availableOrders, claimOrder, courierMe, courierOrders, setAvailability, transition } from "../../api/endpoints";
@@ -40,39 +41,39 @@ export function CourierPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader title={`Hi, ${me.data!.name.split(" ")[0]}`} subtitle={<LocationStatus state={gps.state} problem={gps.problem} />}
+      <PageHeader title={tr("Hi, {{v0}}", { v0: me.data!.name.split(" ")[0] })} subtitle={<LocationStatus state={gps.state} problem={gps.problem} />}
         actions={
           <Button variant={online ? "secondary" : "primary"} size="lg" loading={toggle.isPending} onClick={() => toggle.mutate()}>
-            <Power className="size-4" aria-hidden /> {online ? "Go offline" : "Go online"}
+            <Power className="size-4" aria-hidden /> {online ? tr("Go offline") : tr("Go online")}
           </Button>
         } />
       {toggle.error && <div className="mb-6"><ErrorBox>{errorMessage(toggle.error)}</ErrorBox></div>}
 
       <OfferCards online={online} />
 
-      <h2 className="eyebrow mb-4">My deliveries</h2>
+      <h2 className="eyebrow mb-4">{tr("My deliveries")}</h2>
       <div className="mb-12 space-y-6">
-        {mine.data?.length === 0 && <EmptyState icon={<Bike />} title="No active deliveries">Take an order below.</EmptyState>}
+        {mine.data?.length === 0 && <EmptyState icon={<Bike />} title={tr("No active deliveries")}>{tr("Take an order below.")}</EmptyState>}
         {mine.data?.map((o) => <ActiveDelivery key={o.id} order={o} />)}
       </div>
 
-      <h2 className="eyebrow mb-4">Available orders</h2>
+      <h2 className="eyebrow mb-4">{tr("Available orders")}</h2>
       {!online ? (
-        <EmptyState icon={<Power />} title="You are offline">Go online to see and take orders.</EmptyState>
+        <EmptyState icon={<Power />} title={tr("You are offline")}>{tr("Go online to see and take orders.")}</EmptyState>
       ) : (
         <div className="space-y-3">
           {claim.error && <ErrorBox>{errorMessage(claim.error)}</ErrorBox>}
-          {open.data?.length === 0 && <EmptyState icon={<Store />} title="No orders waiting">New orders appear here automatically.</EmptyState>}
+          {open.data?.length === 0 && <EmptyState icon={<Store />} title={tr("No orders waiting")}>{tr("New orders appear here automatically.")}</EmptyState>}
           {open.data?.map((o) => (
-            <Card key={o.id} label={`Order #${shortId(o.id)}`} className="enter flex flex-wrap items-center gap-4 p-4 sm:px-6">
+            <Card key={o.id} label={tr("Order #{{v0}}", { v0: shortId(o.id) })} className="enter flex flex-wrap items-center gap-4 p-4 sm:px-6">
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2"><p className="h3">{o.restaurantName}</p><StatusBadge status={o.status} /></div>
                 <p className="flex items-start gap-2 text-sm text-muted"><Store className="mt-0.5 size-4 shrink-0" aria-hidden /> {o.restaurantAddress}</p>
                 <p className="flex items-start gap-2 text-sm text-muted"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden /> {o.dropoffAddress}</p>
-                <p className="num text-sm text-muted">{o.paymentStatus === "PAY_ON_DELIVERY" ? `Cash: collect ${money(o.totalMinor)}` : "Paid by card"}</p>
+                <p className="num text-sm text-muted">{o.paymentStatus === "PAY_ON_DELIVERY" ? tr("Cash: collect {{v0}}", { v0: money(o.totalMinor) }) : tr("Paid by card")}</p>
               </div>
               <Button className="max-sm:w-full" loading={claim.isPending && claim.variables === o.id} onClick={() => claim.mutate(o.id)}>
-                Take order
+                {tr("Take order")}
               </Button>
             </Card>
           ))}
@@ -84,10 +85,10 @@ export function CourierPage() {
 
 function LocationStatus({ state, problem }: { state: ReporterState; problem: string | null }) {
   const text: Record<ReporterState, string> = {
-    off: "Offline: your location is not shared",
-    waiting: "Waiting for GPS…",
-    sharing: "Online: sharing your location every few seconds",
-    unavailable: `Online, but no location: ${problem ?? "not available"} (demo: scripts/courier-sim)`,
+    off: tr("Offline: your location is not shared"),
+    waiting: tr("Waiting for GPS…"),
+    sharing: tr("Online: sharing your location every few seconds"),
+    unavailable: `Online, but no location: ${problem ?? tr("not available")} (demo: scripts/courier-sim)`,
   };
   return (
     <span className="flex items-center gap-2">
@@ -107,7 +108,7 @@ function ActiveDelivery({ order }: { order: Order }) {
   const leg = live.routes[0];
 
   return (
-    <Card label={`Order #${shortId(order.id)}`} className="p-2">
+    <Card label={tr("Order #{{v0}}", { v0: shortId(order.id) })} className="p-2">
       <div className="flex flex-wrap items-start justify-between gap-2 px-2 pb-4 pt-2 sm:px-4 sm:pt-4">
         <div className="min-w-0 space-y-1">
           <p className="eyebrow num">#{shortId(order.id)}</p>
@@ -119,7 +120,7 @@ function ActiveDelivery({ order }: { order: Order }) {
               <Phone className="size-4" aria-hidden /> {order.contactPhone}
             </a>
           )}
-          {order.comment && <p className="text-sm text-muted">Note: {order.comment}</p>}
+          {order.comment && <p className="text-sm text-muted">{tr("Note:")} {order.comment}</p>}
         </div>
         <StatusBadge status={order.status} />
       </div>
@@ -127,20 +128,19 @@ function ActiveDelivery({ order }: { order: Order }) {
       <div className="space-y-4 px-2 pb-2 pt-4 sm:px-4 sm:pb-4">
         {leg && (
           <p className="num text-sm text-muted">
-            {live.phase === "to-customer" ? "To customer" : "To restaurant"}: <b className="text-ink">{km(leg.distanceMeters)}</b>,
-            about <b className="text-ink">{minutes(leg.durationSeconds)}</b>
-            {leg.approximate && " · approximate, retrying route"}
+            {live.phase === "to-customer" ? tr("To customer") : tr("To restaurant")}: <b className="text-ink">{km(leg.distanceMeters)}</b>{tr(", about")} <b className="text-ink">{minutes(leg.durationSeconds)}</b>
+            {leg.approximate && tr(" · approximate, retrying route")}
           </p>
         )}
         <ul className="space-y-1 text-[15px]">{order.items.map((i) => <li key={i.menuItemId}><b className="num">{i.quantity}×</b> {i.name}</li>)}</ul>
         <CashNote order={order} />
         {pickUp.error && <ErrorBox>{errorMessage(pickUp.error)}</ErrorBox>}
         {(order.status === "ACCEPTED" || order.status === "PREPARING") && (
-          <Notice icon={<ChefHat />}>The kitchen is still preparing this order.</Notice>
+          <Notice icon={<ChefHat />}>{tr("The kitchen is still preparing this order.")}</Notice>
         )}
         {order.status === "READY" && (
           <Button size="lg" className="w-full" loading={pickUp.isPending} onClick={() => pickUp.mutate()}>
-            <PackageCheck className="size-5" aria-hidden /> I picked up the order
+            <PackageCheck className="size-5" aria-hidden /> {tr("I picked up the order")}
           </Button>
         )}
         {order.status === "PICKED_UP" && <PhotoUpload orderId={order.id} />}
@@ -154,10 +154,10 @@ function ActiveDelivery({ order }: { order: Order }) {
 function CashNote({ order }: { order: Order }) {
   if (order.paymentStatus === "PAY_ON_DELIVERY") {
     return (
-      <Notice tone="ink" icon={<Banknote />} className="num font-semibold">Collect {money(order.totalMinor)} cash</Notice>
+      <Notice tone="ink" icon={<Banknote />} className="num font-semibold">{tr("Collect")} {money(order.totalMinor)} {tr("cash")}</Notice>
     );
   }
   return (
-    <Notice icon={<CreditCard />} className="font-semibold">Paid by card: nothing to collect</Notice>
+    <Notice icon={<CreditCard />} className="font-semibold">{tr("Paid by card: nothing to collect")}</Notice>
   );
 }

@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useMutation } from "@tanstack/react-query";
 import { CirclePause, CirclePlay } from "lucide-react";
 import { setAcceptingOrders } from "../../api/endpoints";
@@ -14,23 +15,23 @@ export function PauseSwitch({ restaurant, onChanged }: { restaurant: Restaurant;
   });
   const paused = !restaurant.acceptingOrders;
   return (
-    <Card label="Taking orders" className={`card-pad mb-6 flex flex-wrap items-center gap-4 rounded-[var(--radius-sheet)] ${paused ? "border-ink bg-surface-2" : ""}`}>
+    <Card label={tr("Taking orders")} className={`card-pad mb-6 flex flex-wrap items-center gap-4 rounded-[var(--radius-sheet)] ${paused ? "border-ink bg-surface-2" : ""}`}>
       <span className={`flex size-12 shrink-0 items-center justify-center rounded-full ${paused ? "bg-ink text-on-dark" : "bg-action-tint text-action"}`}>
         {paused ? <CirclePause className="size-6" aria-hidden /> : <CirclePlay className="size-6" aria-hidden />}
       </span>
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-2 text-lg font-bold">
           {!paused && <span className="online-dot" aria-hidden />}
-          {paused ? "Paused: not taking orders" : "Taking orders"}
+          {paused ? tr("Paused: not taking orders") : tr("Taking orders")}
         </p>
         <p className="mt-1 text-sm text-muted">
-          Customers see: <b>{openLabel(restaurant)}</b>.{" "}
-          {paused ? "Orders already placed are not affected." : "Pause when the kitchen cannot take more orders."}
+          {tr("Customers see:")} <b>{openLabel(restaurant)}</b>.{" "}
+          {paused ? tr("Orders already placed are not affected.") : tr("Pause when the kitchen cannot take more orders.")}
         </p>
         {toggle.error && <div className="mt-3"><ErrorBox>{errorMessage(toggle.error)}</ErrorBox></div>}
       </div>
       <Button variant={paused ? "primary" : "danger"} loading={toggle.isPending} onClick={() => toggle.mutate()}>
-        {paused ? "Resume taking orders" : "Pause orders"}
+        {paused ? tr("Resume taking orders") : tr("Pause orders")}
       </Button>
     </Card>
   );

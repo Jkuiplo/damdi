@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Receipt, Star } from "lucide-react";
@@ -17,11 +18,11 @@ export function OrdersPage() {
 
   return (
     <div>
-      <PageHeader title="My orders" />
-      {data?.length === 0 && <EmptyState icon={<Receipt />} title="No orders yet" />}
-      {active.length > 0 && <h2 className="eyebrow mb-4">In progress</h2>}
+      <PageHeader title={tr("My orders")} />
+      {data?.length === 0 && <EmptyState icon={<Receipt />} title={tr("No orders yet")} />}
+      {active.length > 0 && <h2 className="eyebrow mb-4">{tr("In progress")}</h2>}
       <div className="mb-12 space-y-3">{active.map((o, i) => <OrderRow key={o.id} order={o} index={i} />)}</div>
-      {past.length > 0 && <h2 className="eyebrow mb-4">History</h2>}
+      {past.length > 0 && <h2 className="eyebrow mb-4">{tr("History")}</h2>}
       <div className="space-y-3">{past.map((o, i) => <OrderRow key={o.id} order={o} index={i} rate={rateable.has(o.id)} />)}</div>
     </div>
   );
@@ -38,7 +39,7 @@ function OrderRow({ order, rate = false, index = 0 }: { order: import("../../api
             <StatusBadge status={order.status} />
             {rate && (
               <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-3 py-1 text-xs font-semibold ring-1 ring-inset ring-line">
-                <Star className="size-3 fill-spark text-spark" aria-hidden /> Rate the food
+                <Star className="size-3 fill-spark text-spark" aria-hidden /> {tr("Rate the food")}
               </span>
             )}
           </div>

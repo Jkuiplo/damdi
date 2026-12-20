@@ -1,8 +1,9 @@
+import { decimal, tr } from "../i18n";
 import type { DishRatings, MenuItem } from "../api/types";
 
 /** "4.6" for a rated dish, "New" while it has fewer than 3 ratings (the server sends no average then). */
 export function ratingText(rating: MenuItem["rating"]): string {
-  return rating?.average != null ? rating.average.toFixed(1) : "New";
+  return rating?.average != null ? decimal(rating.average) : tr("New");
 }
 
 /** The newest order the customer has not rated or dismissed yet: the one to ask about. */

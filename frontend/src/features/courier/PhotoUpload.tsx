@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, CircleCheck, CircleX, LoaderCircle } from "lucide-react";
@@ -58,24 +59,24 @@ export function PhotoUpload({ orderId }: { orderId: string }) {
     <div className="space-y-2">
       {!checking && latest?.status === "REJECTED" && (
         <div className="flex items-start gap-2 rounded-[var(--radius-field)] bg-danger-tint px-4 py-3 text-sm font-medium text-danger-hover">
-          <CircleX className="mt-0.5 size-4 shrink-0" aria-hidden /> Photo rejected: {latest.reason}. Please take another one.
+          <CircleX className="mt-0.5 size-4 shrink-0" aria-hidden /> {tr("Photo rejected:")} {latest.reason}{tr(". Please take another one.")}
         </div>
       )}
       {latest?.status === "VERIFIED" && (
         <div className="flex items-center gap-2 rounded-[var(--radius-field)] bg-action-tint px-4 py-3 text-sm font-medium">
-          <CircleCheck className="size-4 text-action" aria-hidden /> Photo verified, order delivered.
+          <CircleCheck className="size-4 text-action" aria-hidden /> {tr("Photo verified, order delivered.")}
         </div>
       )}
       {checking && (
         <div className="flex items-center gap-2 text-sm text-muted" role="status">
-          <LoaderCircle className="size-4 animate-spin" aria-hidden /> {busy ? "Uploading…" : "Checking photo… You can retry if verification times out."}
+          <LoaderCircle className="size-4 animate-spin" aria-hidden /> {busy ? tr("Uploading…") : tr("Checking photo… You can retry if verification times out.")}
         </div>
       )}
       {(error || list.error) && <ErrorBox>{error || errorMessage(list.error)}</ErrorBox>}
       {latest?.status !== "VERIFIED" && !checking && (
         <div className="space-y-3">
-          {preview && <img className="max-h-64 rounded-2xl object-contain" src={preview} alt="Delivery preview" />}
-          {file && <button type="button" className="btn btn-primary" onClick={send}>Send photo</button>}
+          {preview && <img className="max-h-64 rounded-2xl object-contain" src={preview} alt={tr("Delivery preview")} />}
+          {file && <button type="button" className="btn btn-primary" onClick={send}>{tr("Send photo")}</button>}
           <label className="block">
             <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="peer sr-only"
               onChange={(event) => {
@@ -84,7 +85,7 @@ export function PhotoUpload({ orderId }: { orderId: string }) {
                 event.target.value = "";
               }} />
             <span className="btn btn-primary btn-lg w-full cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-action">
-              <Camera className="size-5" aria-hidden /> {file ? "Retake photo" : "Take delivery photo"}
+              <Camera className="size-5" aria-hidden /> {file ? tr("Retake photo") : tr("Take delivery photo")}
             </span>
           </label>
         </div>

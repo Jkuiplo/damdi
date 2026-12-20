@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -28,12 +29,13 @@ export function AdminDashboard() {
 
   return (
     <div className="space-y-12">
-      <PageHeader title="Platform overview" subtitle="Live operations and performance" />
+      <PageHeader title={tr("Platform overview")} subtitle={tr("Live operations and performance")} />
 
       <section>
         <h2 className="eyebrow num -mt-6 mb-4 flex items-center gap-2">
           <span className="online-dot" aria-hidden />
-          Live now · {openTotal} open order{openTotal === 1 ? "" : "s"} · {online.length} courier{online.length === 1 ? "" : "s"} online
+          {tr("Live now ·")} {openTotal === 1 ? tr("1 open order") : tr("{{v0}} open orders", { v0: openTotal })} · {" "}
+          {online.length === 1 ? tr("1 courier online") : tr("{{v0}} couriers online", { v0: online.length })}
         </h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-6 lg:grid-cols-5">
           {PIPELINE.map((s, i) => (
@@ -67,22 +69,22 @@ export function AdminDashboard() {
           ))}
         </BaseMap>
         <Card className="card-pad">
-          <h3 className="h3 mb-4">Couriers</h3>
+          <h3 className="h3 mb-4">{tr("Couriers")}</h3>
           <ul className="divide-y divide-line-soft text-sm">
             {couriers.data?.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-2 py-2">
-                <span className="min-w-0 truncate">{c.name} <span className="text-muted">· {c.vehicle.toLowerCase()}</span></span>
-                {!c.active ? <Pill tone="danger">Deactivated</Pill> : c.available ? <Pill tone="online">Online</Pill> : <Pill>Offline</Pill>}
+                <span className="min-w-0 truncate">{c.name} <span className="text-muted">· {tr(c.vehicle.toLowerCase())}</span></span>
+                {!c.active ? <Pill tone="danger">{tr("Deactivated")}</Pill> : c.available ? <Pill tone="online">{tr("Online")}</Pill> : <Pill>{tr("Offline")}</Pill>}
               </li>
             ))}
           </ul>
-          <Link to="/admin/couriers" className="link mt-2 inline-flex min-h-11 items-center text-sm">Manage couriers</Link>
+          <Link to="/admin/couriers" className="link mt-2 inline-flex min-h-11 items-center text-sm">{tr("Manage couriers")}</Link>
         </Card>
       </section>
 
       <section>
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <h2 className="h2">Performance</h2>
+          <h2 className="h2">{tr("Performance")}</h2>
           <RangePicker days={days} onChange={setDays} />
         </div>
         {stats.data ? <AnalyticsView data={stats.data} platform /> : <Spinner />}

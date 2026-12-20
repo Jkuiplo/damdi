@@ -110,6 +110,10 @@
     transition: background-color var(--dur-color) var(--ease-out), border-color var(--dur-color) var(--ease-out),
       color var(--dur-color) var(--ease-out), transform var(--dur-press) var(--ease-out), box-shadow var(--dur-color);
   }
+  @media (max-width: 639px) {
+    .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+    .btn-label { min-width: 0; }
+  }
   .btn:active:not(:disabled) { transform: scale(.96); }
   .btn:disabled { opacity: .45; cursor: not-allowed; }
   .btn-sm { min-height: 40px; padding: 0 16px; font-size: 14px; }

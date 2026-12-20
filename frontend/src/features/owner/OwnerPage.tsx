@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getMenu, restaurantAnalytics } from "../../api/endpoints";
@@ -13,7 +14,7 @@ export function OwnerPage() {
   const restaurantId = user!.restaurantId!;
   const [days, setDays] = useState(30);
   const [from, to] = rangeFor(days);
-  const restaurant = useQuery({ queryKey: ["menu", restaurantId], queryFn: () => getMenu(restaurantId) });
+  const restaurant = useQuery({ queryKey: ["menu", restaurantId], queryFn: () => getMenu(restaurantId, true) });
   const stats = useQuery({
     queryKey: ["analytics", restaurantId, from, to],
     queryFn: () => restaurantAnalytics(restaurantId, from, to),
@@ -22,7 +23,7 @@ export function OwnerPage() {
 
   return (
     <div>
-      <PageHeader title={restaurant.data?.restaurant.name ?? "Analytics"} subtitle="Performance of your restaurant"
+      <PageHeader title={restaurant.data?.restaurant.name ?? tr("Analytics")} subtitle={tr("Performance of your restaurant")}
         actions={<RangePicker days={days} onChange={setDays} />} />
       {stats.isLoading && <Spinner />}
       {stats.error && <ErrorBox>{errorMessage(stats.error)}</ErrorBox>}

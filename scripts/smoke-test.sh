@@ -68,6 +68,12 @@ expect 401 POST /api/auth/login "" '{"email":"customer@damdi.kz","password":"wro
 
 step "3. Customer places an order"
 MENU=$(expect 200 GET "/api/restaurants/$RESTAURANT_ID/menu" "")
+check "unqualified menu still serves source" '.restaurant.name != "" and (.restaurant | has("language") | not)' "$MENU"
+LOCALIZED=$(expect 200 GET "/api/restaurants/$RESTAURANT_ID/menu?lang=kk" "")
+check "localized menu has names and language metadata" '.restaurant.language and ([.categories[], .categories[].items[]] | all(.language and (.name|length)>0))' "$LOCALIZED"
+FALLBACK=$(expect 200 GET "/api/restaurants/$RESTAURANT_ID?lang=zz" "")
+[[ $(jq -r .name <<<"$FALLBACK") == $(jq -r .restaurant.name <<<"$MENU") ]] || fail "unsupported language changed source"
+ok "unsupported language falls back to source"
 ITEMS=$(jq -c '[.categories[].items[] | select(.available)][:2] | map({menuItemId: .id, quantity: 2})' <<<"$MENU")
 EXPECTED_FOOD=$(jq '[.categories[].items[] | select(.available)][:2] | map(.priceMinor * 2) | add' <<<"$MENU")
 ORDER=$(expect 201 POST /api/orders "$CUSTOMER" "{\"restaurantId\":\"$RESTAURANT_ID\",\"items\":$ITEMS,

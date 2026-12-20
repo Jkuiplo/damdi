@@ -1,3 +1,4 @@
+import { tr, language } from "../i18n";
 // One function per backend endpoint. The comment says which service answers.
 import { api } from "./client";
 import type {
@@ -14,8 +15,8 @@ export const register = (body: { email: string; password: string; fullName: stri
 
 // ---- restaurants (restaurant-service) ----
 export const listRestaurants = (q = "", includeInactive = false) =>
-  api<Restaurant[]>(`/api/restaurants?q=${encodeURIComponent(q)}&includeInactive=${includeInactive}`);
-export const getMenu = (id: string) => api<Menu>(`/api/restaurants/${id}/menu`);
+  api<Restaurant[]>(`/api/restaurants?lang=${includeInactive ? "source" : language()}&q=${encodeURIComponent(q)}&includeInactive=${includeInactive}`);
+export const getMenu = (id: string, source = false) => api<Menu>(`/api/restaurants/${id}/menu?lang=${source ? "source" : language()}`);
 export type RestaurantDetails = {
   name: string; cuisine: string; address: string; lat: number; lng: number;
   description?: string; phone?: string; avgPrepMinutes?: number;
@@ -137,7 +138,7 @@ export const listRestaurantAudit = (q: AuditQuery) =>
   api<Page<RestaurantAuditEntry>>(`/api/admin/restaurant-audit?${auditParams(q)}`);
 
 // ---- own account (order-service) ----
-export const updateMe = (body: { fullName?: string; phone?: string }) =>
+export const updateMe = (body: { language?: string; fullName?: string; phone?: string }) =>
   api<User>("/api/auth/me", { method: "PATCH", json: body });
 /** Returns a new token: the other sessions of this user end. */
 export const changePassword = (body: { currentPassword?: string; newPassword: string }) =>
@@ -174,7 +175,7 @@ export const route = (from: { lat: number; lng: number }, to: { lat: number; lng
 /** Uploads a file straight to object storage with a presigned URL (no service in between). */
 export async function uploadToStorage(target: Pick<UploadUrl, "url" | "method" | "headers">, file: Blob): Promise<void> {
   const res = await fetch(target.url, { method: target.method, headers: target.headers, body: file, signal: AbortSignal.timeout(60_000) });
-  if (!res.ok) throw new Error(`Upload failed (${res.status})`);
+  if (!res.ok) throw new Error(tr("Upload failed ({{v0}})", { v0: res.status }));
 }
 
 // ---- partner requests (order-service) ----

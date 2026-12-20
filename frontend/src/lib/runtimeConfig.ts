@@ -3,6 +3,8 @@
 // image works everywhere: nothing environment-specific is baked into the build.
 
 export interface RuntimeConfig {
+  supportedLanguages: string;
+  defaultLanguage: string;
   mapProvider: string;
   mapTileUrl: string;
   mapAttribution: string;
@@ -16,6 +18,8 @@ export interface RuntimeConfig {
 }
 
 const defaults: RuntimeConfig = {
+  supportedLanguages: "ru,kk,en",
+  defaultLanguage: "ru",
   mapProvider: "osm",
   mapTileUrl: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
   mapAttribution: "© OpenStreetMap contributors",

@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { Minus, Plus } from "lucide-react";
 import type { MenuItem, Restaurant } from "../../api/types";
 import { useCart } from "../../cart/CartContext";
@@ -14,26 +15,26 @@ export const DISH_GRID = "grid grid-cols-2 gap-3 sm:gap-6 sm:[grid-template-colu
 function QuantityControl({ restaurant, item, big = false }: { restaurant: Restaurant; item: MenuItem; big?: boolean }) {
   const cart = useCart();
   const qty = cart.restaurant?.id === restaurant.id ? cart.lines.find((l) => l.item.id === item.id)?.quantity ?? 0 : 0;
-  if (!item.available) return <span className="text-[13px] font-semibold text-muted">Sold out</span>;
-  if (!restaurant.openNow) return <span className="text-[13px] font-semibold text-muted">Closed</span>;
+  if (!item.available) return <span className="text-[13px] font-semibold text-muted">{tr("Sold out")}</span>;
+  if (!restaurant.openNow) return <span className="text-[13px] font-semibold text-muted">{tr("Closed")}</span>;
   if (qty === 0) {
     return big ? (
       <Button size="lg" className="w-full" onClick={() => cart.add(restaurant, item)}>
-        <Plus className="size-5" aria-hidden /> Add to cart · <span className="num">{money(item.priceMinor)}</span>
+        <Plus className="size-5" aria-hidden /> {tr("Add to cart ·")} <span className="num">{money(item.priceMinor)}</span>
       </Button>
     ) : (
-      <Button size="sm" className="px-4" onClick={() => cart.add(restaurant, item)} aria-label={`Add ${item.name}`}>
-        <Plus className="size-4" aria-hidden /> Add
+      <Button size="sm" className="px-4" onClick={() => cart.add(restaurant, item)} aria-label={tr("Add {{v0}}", { v0: item.name })}>
+        <Plus className="size-4" aria-hidden /> {tr("Add")}
       </Button>
     );
   }
   return (
     <div className={`stepper ${big ? "w-full justify-between p-1" : ""}`}>
-      <button type="button" aria-label="Remove one" onClick={() => cart.setQuantity(item.id, qty - 1)}>
+      <button type="button" aria-label={tr("Remove one")} onClick={() => cart.setQuantity(item.id, qty - 1)}>
         <Minus className="size-4" aria-hidden />
       </button>
-      <span className="stepper-value">{big ? `${qty} in cart` : qty}</span>
-      <button type="button" aria-label="Add one" onClick={() => cart.add(restaurant, item)}>
+      <span className="stepper-value">{big ? tr("{{v0}} in cart", { v0: qty }) : qty}</span>
+      <button type="button" aria-label={tr("Add one")} onClick={() => cart.add(restaurant, item)}>
         <Plus className="size-4" aria-hidden />
       </button>
     </div>
@@ -48,7 +49,7 @@ export function DishCard({ restaurant, item, category, onOpen, index = 0 }: {
     <article aria-label={item.name} style={{ "--i": index } as React.CSSProperties}
       className={`enter card card-link group flex flex-col p-2 ${item.available ? "" : "bg-surface-2"}`}>
       {/* picture and text open the details; the add control below stays a separate button */}
-      <button type="button" onClick={onOpen} className="flex flex-1 flex-col rounded-[var(--radius-media)] text-left" aria-label={`About ${item.name}`}>
+      <button type="button" onClick={onOpen} className="flex flex-1 flex-col rounded-[var(--radius-media)] text-left" aria-label={tr("About {{v0}}", { v0: item.name })}>
         <div className="overflow-hidden rounded-[16px]">
           <Picture src={item.imageUrl} text={item.name} kind="dish" category={category}
             className={`media-zoom aspect-[4/3] w-full ${item.available ? "" : "opacity-55 grayscale"}`} />
@@ -68,7 +69,7 @@ export function DishCard({ restaurant, item, category, onOpen, index = 0 }: {
 }
 
 const NUTRIENTS = [
-  ["kcal", "kcal", ""], ["proteinG", "protein", " g"], ["fatG", "fat", " g"], ["carbsG", "carbs", " g"],
+  ["kcal", tr("kcal"), ""], ["proteinG", tr("protein"), " " + tr("g")], ["fatG", tr("fat"), " " + tr("g")], ["carbsG", tr("carbs"), " " + tr("g")],
 ] as const;
 
 /** Everything about one dish: big picture, description, rating, nutrition and adding to the cart. */
@@ -92,13 +93,13 @@ export function DishSheet({ restaurant, item, category, onClose }: {
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-4 text-sm text-muted">
             <RatingBadge rating={item.rating} className="text-sm" />
-            {n?.weightGrams != null && <span className="num">{n.weightGrams} g</span>}
+            {n?.weightGrams != null && <span className="num">{n.weightGrams} {tr("g")}</span>}
           </div>
         </div>
         {item.description && <p className="text-[15px] leading-relaxed">{item.description}</p>}
         {values.length > 0 && (
           <div>
-            <p className="eyebrow mb-3">Per portion (approximate)</p>
+            <p className="eyebrow mb-3">{tr("Per portion (approximate)")}</p>
             <dl className="grid grid-cols-4 gap-2 text-center">
               {values.map(([key, label, unit]) => (
                 <div key={key} className="flex flex-col-reverse rounded-[var(--radius-field)] bg-surface-2 px-2 py-3 ring-1 ring-inset ring-line-soft">

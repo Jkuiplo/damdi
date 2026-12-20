@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useEffect, useRef, useState } from "react";
 import { sendLocation } from "../../api/endpoints";
 import { POLL } from "../../config";
@@ -32,7 +33,7 @@ export function useLocationReporter(enabled: boolean): { state: ReporterState; p
     const watch = navigator.geolocation.watchPosition(
       (pos) => {
         if (pos.coords.accuracy > 250) {
-          if (!latest.current) setProblem("Waiting for a more accurate GPS fix");
+          if (!latest.current) setProblem(tr("Waiting for a more accurate GPS fix"));
           return;
         }
         latest.current = pos;

@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -30,22 +31,22 @@ export function AdminRestaurantsPage() {
 
   return (
     <div>
-      <PageHeader title="Restaurants" actions={<Button variant={adding ? "secondary" : "primary"} onClick={() => setAdding((a) => !a)}>{adding ? "Close" : "Add restaurant"}</Button>} />
+      <PageHeader title={tr("Restaurants")} actions={<Button variant={adding ? "secondary" : "primary"} onClick={() => setAdding((a) => !a)}>{adding ? tr("Close") : tr("Add restaurant")}</Button>} />
       {linkProblem && (
         <div className="mb-6"><ErrorBox>
-          The restaurant was created, but the request could not be marked as done ({linkProblem.error}).{" "}
-          <Link className="underline" to={`/admin/requests?status=&id=${fromRequest}`}>Open the request</Link> ·{" "}
-          <Link className="underline" to={`/admin/restaurants/${linkProblem.restaurantId}`}>Open the restaurant</Link>
+          {tr("The restaurant was created, but the request could not be marked as done (")}{linkProblem.error}).{" "}
+          <Link className="underline" to={`/admin/requests?status=&id=${fromRequest}`}>{tr("Open the request")}</Link> ·{" "}
+          <Link className="underline" to={`/admin/restaurants/${linkProblem.restaurantId}`}>{tr("Open the restaurant")}</Link>
         </ErrorBox></div>
       )}
       {adding && !linkProblem && (!fromRequest || request.data || request.error) && (
-        <Card label="New restaurant" className="enter card-pad mb-8">
+        <Card label={tr("New restaurant")} className="enter card-pad mb-8">
           {request.data && (
             <Notice className="mb-6">
-              From the request of <b>{request.data.name}</b> ({request.data.contact}). Check the details, then create it.
+              {tr("From the request of")} <b>{request.data.name}</b> ({request.data.contact}{tr("). Check the details, then create it.")}
             </Notice>
           )}
-          <RestaurantForm submitLabel="Create restaurant" prefill={prefill || undefined}
+          <RestaurantForm submitLabel={tr("Create restaurant")} prefill={prefill || undefined}
             onSave={async (d) => {
               const r = await createRestaurant(d);
               await queryClient.invalidateQueries({ queryKey: ["restaurants-all"] });
@@ -76,10 +77,10 @@ export function AdminRestaurantsPage() {
               <div className="mt-2"><StatusLine r={r} /></div>
             </div>
             <div className="flex w-full gap-2 px-2 pb-2 sm:w-auto sm:p-0">
-              <Link to={`/admin/restaurants/${r.id}`} className="btn btn-secondary btn-sm max-sm:flex-1">Edit</Link>
+              <Link to={`/admin/restaurants/${r.id}`} className="btn btn-secondary btn-sm max-sm:flex-1">{tr("Edit")}</Link>
               <Button variant={r.active ? "danger" : "secondary"} size="sm" className="max-sm:flex-1"
                 onClick={() => toggle.mutate({ id: r.id, active: !r.active })}>
-                {r.active ? "Deactivate" : "Activate"}
+                {r.active ? tr("Deactivate") : tr("Activate")}
               </Button>
             </div>
           </Card>
@@ -90,6 +91,6 @@ export function AdminRestaurantsPage() {
 }
 
 function StatusLine({ r }: { r: Restaurant }) {
-  if (!r.active) return <Pill tone="danger">Hidden from customers</Pill>;
+  if (!r.active) return <Pill tone="danger">{tr("Hidden from customers")}</Pill>;
   return r.openNow ? <Pill tone="online">{openLabel(r)}</Pill> : <Pill>{openLabel(r)}</Pill>;
 }

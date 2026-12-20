@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { register } from "../../api/endpoints";
@@ -34,19 +35,19 @@ export function RegisterPage() {
       <div className="w-full max-w-md space-y-6">
         <div className="flex justify-center"><Link to="/" className="logo-link"><Logo /></Link></div>
         <Card className="p-6 sm:p-8">
-          <h1 className="mb-4 text-lg font-bold">Create your account</h1>
+          <h1 className="mb-4 text-lg font-bold">{tr("Create your account")}</h1>
           <form className="space-y-4" onSubmit={submit}>
-            <Field label="Full name"><Input value={form.fullName} onChange={set("fullName")} required autoComplete="name" /></Field>
-            <Field label="Email"><Input type="email" value={form.email} onChange={set("email")} required autoComplete="email" /></Field>
-            <Field label="Phone (optional)"><Input type="tel" value={form.phone} onChange={set("phone")} autoComplete="tel" /></Field>
-            <Field label="Password" hint="At least 8 characters">
+            <Field label={tr("Full name")}><Input value={form.fullName} onChange={set("fullName")} required autoComplete="name" /></Field>
+            <Field label={tr("Email")}><Input type="email" value={form.email} onChange={set("email")} required autoComplete="email" /></Field>
+            <Field label={tr("Phone (optional)")}><Input type="tel" value={form.phone} onChange={set("phone")} autoComplete="tel" /></Field>
+            <Field label={tr("Password")} hint={tr("At least 8 characters")}>
               <Input type="password" value={form.password} onChange={set("password")} required minLength={8} autoComplete="new-password" />
             </Field>
             {error && <ErrorBox>{error}</ErrorBox>}
-            <Button type="submit" loading={busy} className="w-full">Sign up</Button>
+            <Button type="submit" loading={busy} className="w-full">{tr("Sign up")}</Button>
           </form>
           <p className="mt-6 text-center text-sm text-muted">
-            Have an account? <Link to="/login" state={{ from }} className="link">Log in</Link>
+            {tr("Have an account?")} <Link to="/login" state={{ from }} className="link">{tr("Log in")}</Link>
           </p>
         </Card>
       </div>

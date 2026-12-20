@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { Check, X } from "lucide-react";
 import type { Order, OrderStatus } from "../api/types";
 import { shortTime } from "../lib/format";
@@ -43,7 +44,7 @@ export function StatusTimeline({ order }: { order: Order }) {
             <X className="size-3.5" strokeWidth={3} aria-hidden />
           </span>
           <div className="-mt-0.5">
-            <p className="text-sm font-semibold text-danger">Cancelled</p>
+            <p className="text-sm font-semibold text-danger">{tr("Cancelled")}</p>
             <p className="text-xs text-muted">
               {shortTime(cancel.at)}
               {cancel.reason ? ` · ${cancel.reason}` : ""}

@@ -1,3 +1,5 @@
+import { TranslationEditor } from "./TranslationEditor";
+import { tr } from "../../i18n";
 import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { reverseGeocode, type RestaurantDetails } from "../../api/endpoints";
@@ -46,31 +48,33 @@ export function RestaurantForm({ initial, prefill, submitLabel, onSave, onSaved 
   const submit = (e: FormEvent) => { e.preventDefault(); save.mutate(); };
 
   return (
-    <form onSubmit={submit} className="grid gap-6 md:grid-cols-2">
-      <div className="space-y-4">
-        <Field label="Name"><Input required maxLength={120} value={form.name} onChange={(e) => set({ name: e.target.value })} /></Field>
-        <Field label="Cuisine"><Input required maxLength={60} value={form.cuisine} onChange={(e) => set({ cuisine: e.target.value })} /></Field>
-        <Field label="Description">
-          <Input maxLength={1000} value={form.description} onChange={(e) => set({ description: e.target.value })} />
-        </Field>
-        <Field label="Phone" hint="Shown to customers and couriers">
-          <Input type="tel" value={form.phone} placeholder="+7 7172 00 00 00" onChange={(e) => set({ phone: e.target.value })} />
-        </Field>
-        <Field label="Average preparation time (min)">
-          <Input type="number" min={1} max={180} required value={form.avgPrepMinutes}
-            onChange={(e) => set({ avgPrepMinutes: Number(e.target.value) })} />
-        </Field>
-        <Field label="Address"><Input required maxLength={300} value={form.address} onChange={(e) => set({ address: e.target.value })} /></Field>
-      </div>
-      <div>
-        <p className="mb-2 text-[13px] font-semibold">Location (click the map or drag the pin)</p>
-        <LocationPicker value={pos} onChange={movePin} className="h-72 md:h-[calc(100%-28px)] md:min-h-72" />
-      </div>
-      {save.error && <div className="md:col-span-2"><ErrorBox>{errorMessage(save.error)}</ErrorBox></div>}
-      <div className="flex items-center gap-4 md:col-span-2">
-        <Button type="submit" loading={save.isPending}>{submitLabel}</Button>
-        {saved && <span role="status" className="text-sm font-semibold text-ink">Saved.</span>}
-      </div>
-    </form>
+    <TranslationEditor entityType="RESTAURANT" entityId={initial?.id} rid={initial?.id ?? ""} onSaved={onSaved}>
+      <form onSubmit={submit} className="grid gap-6 md:grid-cols-2">
+        <div className="space-y-4">
+          <Field label={tr("Name")}><Input required maxLength={120} value={form.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+          <Field label={tr("Cuisine")}><Input required maxLength={60} value={form.cuisine} onChange={(e) => set({ cuisine: e.target.value })} /></Field>
+          <Field label={tr("Description")}>
+            <Input maxLength={1000} value={form.description} onChange={(e) => set({ description: e.target.value })} />
+          </Field>
+          <Field label={tr("Phone")} hint={tr("Shown to customers and couriers")}>
+            <Input type="tel" value={form.phone} placeholder="+7 7172 00 00 00" onChange={(e) => set({ phone: e.target.value })} />
+          </Field>
+          <Field label={tr("Average preparation time (min)")}>
+            <Input type="number" min={1} max={180} required value={form.avgPrepMinutes}
+              onChange={(e) => set({ avgPrepMinutes: Number(e.target.value) })} />
+          </Field>
+          <Field label={tr("Address")}><Input required maxLength={300} value={form.address} onChange={(e) => set({ address: e.target.value })} /></Field>
+        </div>
+        <div>
+          <p className="mb-2 text-[13px] font-semibold">{tr("Location (click the map or drag the pin)")}</p>
+          <LocationPicker value={pos} onChange={movePin} className="h-72 md:h-[calc(100%-28px)] md:min-h-72" />
+        </div>
+        {save.error && <div className="md:col-span-2"><ErrorBox>{errorMessage(save.error)}</ErrorBox></div>}
+        <div className="flex items-center gap-4 md:col-span-2">
+          <Button type="submit" loading={save.isPending}>{submitLabel}</Button>
+          {saved && <span role="status" className="text-sm font-semibold text-ink">{tr("Saved.")}</span>}
+        </div>
+      </form>
+    </TranslationEditor>
   );
 }

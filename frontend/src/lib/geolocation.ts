@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import type { LatLng } from "./geo";
 
 /**
@@ -6,9 +7,9 @@ import type { LatLng } from "./geo";
  * scripts/dev-https.sh turns on HTTPS for the local gateway (docs/README.md).
  */
 export function geolocationProblem(): string | null {
-  if (!("geolocation" in navigator)) return "This browser cannot share its location.";
+  if (!("geolocation" in navigator)) return tr("This browser cannot share its location.");
   if (!window.isSecureContext) {
-    return "Location sharing needs a secure (https://) page. Open the app over HTTPS to use it.";
+    return tr("Location sharing needs a secure (https://) page. Open the app over HTTPS to use it.");
   }
   return null;
 }
@@ -17,11 +18,11 @@ export function geolocationProblem(): string | null {
 export function geolocationErrorText(err: GeolocationPositionError): string {
   switch (err.code) {
     case err.PERMISSION_DENIED:
-      return "Location access was blocked. Allow it for this site in the browser settings, or tap the map.";
+      return tr("Location access was blocked. Allow it for this site in the browser settings, or tap the map.");
     case err.TIMEOUT:
-      return "Finding your location took too long. Try again, or tap the map.";
+      return tr("Finding your location took too long. Try again, or tap the map.");
     default:
-      return "Your location is not available right now (is location turned on?). Tap the map instead.";
+      return tr("Your location is not available right now (is location turned on?). Tap the map instead.");
   }
 }
 
@@ -32,7 +33,7 @@ export function currentPosition(): Promise<LatLng> {
   return new Promise((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        if (pos.coords.accuracy > 250) reject(new Error("Location is too imprecise. Try again or choose the address on the map."));
+        if (pos.coords.accuracy > 250) reject(new Error(tr("Location is too imprecise. Try again or choose the address on the map.")));
         else resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude });
       },
       (err) => reject(new Error(geolocationErrorText(err))),

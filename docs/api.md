@@ -80,13 +80,45 @@ In Swagger UI, call `POST /api/auth/login` on order-service, then paste the toke
 | PUT, DELETE `/api/restaurants/{rid}/items/{itemId}/image` | admin, owner (own) | the same for a dish |
 | GET `/api/admin/restaurant-audit?actorId=&action=&targetType=&targetId=&restaurantId=&from=&to=&page=&size=` | admin | restaurant and menu audit log (the gateway routes this one admin path here) |
 
+#### Catalogue languages
+
+The public list, single restaurant and menu GETs accept `?lang=kk` or a weighted
+`Accept-Language` header (including regional tags). An explicit query wins. With neither
+or an unsupported query (including the SPA's `?lang=source`), the original DTO is returned.
+For a supported language the response keeps `name` and `description` and adds `language`
+(the name's language), `nameLanguage` and, where applicable, `descriptionLanguage`.
+Each field independently falls back to source and then another available value.
+Original POST and PUT bodies still edit source only.
+
+| Route | Access | Result |
+|---|---|---|
+| GET `/api/restaurants/{rid}/translations` | admin, own restaurant owner | `{automatic,fields:[{entityType,entityId,field,sourceLanguage,sourceText,lang,value,origin,status,review}]}` |
+| PUT `/api/restaurants/{rid}/translations` | admin, own restaurant owner | 204, one field per request |
+
+Example manual edit (replace the ID with the item's ID):
+
+```json
+{"entityType":"MENU_ITEM","entityId":"33333333-0000-4000-8000-000000000101","field":"name","lang":"kk","value":"Самса"}
+```
+
+Use `"reset":true` instead of `value` to request automatic translation, retry a failure or
+discard a manual override. Repeating a pending or successful AUTO request is a no-op.
+Fields are `name` for CATEGORY and `name` or `description` for RESTAURANT and MENU_ITEM.
+Missing rows have nullable language, value, origin and status. A language absent for a field
+has no translation. Origins are AUTO or MANUAL, statuses OK, PENDING or FAILED.
+Review flags indicate a manual translation made against older source text.
+Invalid fields, empty or oversized values (>2,000 characters), unsupported or source target
+languages and disabled reset return 400. Unauthenticated requests return 401, forbidden roles
+and owners of another restaurant 403, missing entities or entities outside the specified
+restaurant 404. Translation edits produce TRANSLATION_UPDATED in restaurant audit.
+
 ### order-service
 | Method & path | Who | What |
 |---|---|---|
 | POST `/api/auth/login` | public | email + password → `{token, user}`; 401 wrong, 403 blocked, 429 locked (5 wrong in a row → 15 min) |
 | POST `/api/auth/register` | public | new customer account (+ token) |
-| GET `/api/auth/me` | any (also with a temporary password) | own profile; `mustChangePassword`, `lockedUntil` |
-| PATCH `/api/auth/me` `{fullName?, phone?}` | any | edit own name / phone (`""` removes the phone) |
+| GET `/api/auth/me` | any (also with a temporary password) | own profile including nullable `language`; `mustChangePassword`, `lockedUntil` |
+| PATCH `/api/auth/me` `{fullName?, phone?, language?}` | any | edit own supported language, name / phone (`""` removes the phone) |
 | POST `/api/auth/password` `{currentPassword?, newPassword}` | any (also with a temporary password) | new password → new `{token, user}`; other sessions end. `currentPassword` is not needed right after an admin reset |
 | POST `/api/orders/quote` `{restaurantId, items, dropoffLat, dropoffLng}` | customer | `{itemsTotalMinor, deliveryFeeMinor, totalMinor, distanceKm}`: what the order would cost now, same checks as placing it; saves nothing |
 | POST `/api/orders` | customer | place order; prices from restaurant-service; 400 if the restaurant is closed or paused, or the drop-off is over `MAX_DELIVERY_KM` from it. Optional (phase 4): `address`, `contactPhone`, `paymentMethod`, `expectedTotalMinor` (see below) |

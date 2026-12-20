@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { restaurantOrders } from "../../api/endpoints";
@@ -61,7 +62,7 @@ export function useKitchenAlerts(restaurantId: string) {
     let flip = false;
     const t = setInterval(() => {
       flip = !flip;
-      document.title = flip ? `(${count}) New order${count > 1 ? "s" : ""}!` : original;
+      document.title = flip ? tr("({{v0}}) New order{{v1}}!", { v0: count, v1: count > 1 ? "s" : "" }) : original;
     }, 1_500);
     return () => { clearInterval(t); document.title = original; };
   }, [count]);

@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Undo2 } from "lucide-react";
 import { useRef, useState } from "react";
@@ -24,14 +25,14 @@ export function GiveBack({ orderId }: { orderId: string }) {
   return (
     <>
       <Button variant="ghost" className="w-full" onClick={() => setAsking(true)}>
-        <Undo2 className="size-4" aria-hidden /> Can't deliver this order
+        <Undo2 className="size-4" aria-hidden /> {tr("Can't deliver this order")}
       </Button>
       {asking && (
-        <Overlay kind="modal" title="Give this order back?" onClose={() => setAsking(false)} busy={giveBack.isPending}
-          closeRef={closeRef} subtitle="It will be offered to another courier. You will not get it again.">
+        <Overlay kind="modal" title={tr("Give this order back?")} onClose={() => setAsking(false)} busy={giveBack.isPending}
+          closeRef={closeRef} subtitle={tr("It will be offered to another courier. You will not get it again.")}>
           <div className="px-4 pb-6 sm:px-6">
-            <Field label="Reason (optional)">
-              <Input value={reason} maxLength={300} placeholder="e.g. flat tyre" onChange={(e) => setReason(e.target.value)} />
+            <Field label={tr("Reason (optional)")}>
+              <Input value={reason} maxLength={300} placeholder={tr("e.g. flat tyre")} onChange={(e) => setReason(e.target.value)} />
             </Field>
             {giveBack.error && <div className="mt-4"><ErrorBox>{errorMessage(giveBack.error)}</ErrorBox></div>}
             <GiveBackActions busy={giveBack.isPending} onConfirm={() => giveBack.mutate()} />
@@ -46,8 +47,8 @@ function GiveBackActions({ busy, onConfirm }: { busy: boolean; onConfirm: () => 
   const close = useOverlayClose();
   return (
     <div className="mt-6 flex gap-2">
-      <Button variant="secondary" className="flex-1" disabled={busy} onClick={close}>Keep it</Button>
-      <Button variant="danger" className="flex-1 bg-danger-tint text-danger-hover" loading={busy} onClick={onConfirm}>Give it back</Button>
+      <Button variant="secondary" className="flex-1" disabled={busy} onClick={close}>{tr("Keep it")}</Button>
+      <Button variant="danger" className="flex-1 bg-danger-tint text-danger-hover" loading={busy} onClick={onConfirm}>{tr("Give it back")}</Button>
     </div>
   );
 }

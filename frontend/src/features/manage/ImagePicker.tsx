@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useMutation } from "@tanstack/react-query";
 import { useId, useRef, useState, type ChangeEvent } from "react";
 import { removePicture, uploadPicture, type PictureTarget } from "../../api/endpoints";
@@ -45,19 +46,19 @@ export function ImagePicker({ restaurantId, target, targetId, name, imageUrl, on
         className={`size-24 shrink-0 rounded-[var(--radius-field)] text-2xl transition-opacity ${busy ? "opacity-60" : ""}`} />
       <div className="min-w-0 flex-1 space-y-2">
         <input ref={input} id={inputId} type="file" accept={PICTURE_TYPES.join(",")} className="sr-only"
-          aria-label={`Picture of ${name}`} onChange={choose} disabled={busy} />
+          aria-label={tr("Picture of {{v0}}", { v0: name })} onChange={choose} disabled={busy} />
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="secondary" size="sm" loading={upload.isPending} disabled={busy}
             onClick={() => input.current?.click()}>
-            {imageUrl ? "Change picture" : "Add picture"}
+            {imageUrl ? tr("Change picture") : tr("Add picture")}
           </Button>
           {imageUrl && (
             <Button type="button" variant="danger" size="sm" loading={remove.isPending} disabled={busy}
-              onClick={() => remove.mutate()}>Remove picture</Button>
+              onClick={() => remove.mutate()}>{tr("Remove picture")}</Button>
           )}
         </div>
-        <p className="text-[13px] text-muted">JPEG, PNG or WebP. Large photos are made smaller before upload.</p>
-        {upload.isSuccess && !busy && <p role="status" className="text-[13px] font-semibold text-ink">Picture saved.</p>}
+        <p className="text-[13px] text-muted">{tr("JPEG, PNG or WebP. Large photos are made smaller before upload.")}</p>
+        {upload.isSuccess && !busy && <p role="status" className="text-[13px] font-semibold text-ink">{tr("Picture saved.")}</p>}
         {error && <ErrorBox>{error}</ErrorBox>}
       </div>
     </div>

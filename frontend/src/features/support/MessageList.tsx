@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useEffect, useRef } from "react";
 import { Bot, Headset } from "lucide-react";
 import type { SupportMessage } from "../../api/types";
@@ -16,7 +17,7 @@ export function MessageList({ messages, mine, typing = false }: {
   useEffect(() => { end.current?.scrollIntoView?.({ block: "end" }); }, [messages.length, typing]);
 
   return (
-    <ol className="space-y-3" aria-label="Messages" aria-live="polite">
+    <ol className="space-y-3" aria-label={tr("Messages")} aria-live="polite">
       {messages.map((m, i) => {
         const right = m.author === mine;
         return (
@@ -30,7 +31,7 @@ export function MessageList({ messages, mine, typing = false }: {
                   {m.author === "BOT" ? <Bot className="size-3.5" aria-hidden /> : <Headset className="size-3.5" aria-hidden />} {m.authorName}
                 </p>
               )}
-              {!right && m.author === "CUSTOMER" && <p className="mb-1 text-xs font-semibold text-muted">Customer</p>}
+              {!right && m.author === "CUSTOMER" && <p className="mb-1 text-xs font-semibold text-muted">{tr("Customer")}</p>}
               <p className="whitespace-pre-wrap break-words">{m.text}</p>
               <p className={`num mt-1 text-right text-[11px] ${right ? "text-on-dark/70" : "text-muted"}`}>{shortTime(m.createdAt)}</p>
             </div>
@@ -41,7 +42,7 @@ export function MessageList({ messages, mine, typing = false }: {
         <li className="msg-in flex justify-start">
           <span className="inline-flex items-center rounded-[20px_20px_20px_6px] border border-line bg-surface px-4 py-3">
             <span className="typing" aria-hidden><span /><span /><span /></span>
-            <span className="sr-only">Assistant is typing…</span>
+            <span className="sr-only">{tr("Assistant is typing…")}</span>
           </span>
         </li>
       )}

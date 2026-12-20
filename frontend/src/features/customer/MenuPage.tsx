@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useCallback, useEffect } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -26,7 +27,7 @@ export function MenuPage() {
   }, [location.state, navigate, setParams]);
 
   if (isLoading) return <Spinner />;
-  if (error || !data) return <ErrorBox>Restaurant not found.</ErrorBox>;
+  if (error || !data) return <ErrorBox>{tr("Restaurant not found.")}</ErrorBox>;
   const { restaurant, categories } = data;
   const openItem = categories.flatMap((c) => c.items).find((i) => i.id === params.get("dish"));
   const otherCart = cart.restaurant && cart.restaurant.id !== restaurant.id && cart.count > 0;
@@ -36,7 +37,7 @@ export function MenuPage() {
   return (
     <div>
       <Link to="/restaurants" className="link-quiet -mt-4 mb-4">
-        <ArrowLeft className="size-4" aria-hidden /> All restaurants
+        <ArrowLeft className="size-4" aria-hidden /> {tr("All restaurants")}
       </Link>
       <Card className="mb-8 grid gap-2 p-2 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-6">
         <Picture src={restaurant.imageUrl} text={restaurant.name}
@@ -54,7 +55,7 @@ export function MenuPage() {
               <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
               {summary ?? (
                 <details className="group/hours">
-                  <summary className="cursor-pointer rounded-md font-medium text-ink underline-offset-4 hover:underline">Opening hours</summary>
+                  <summary className="cursor-pointer rounded-md font-medium text-ink underline-offset-4 hover:underline">{tr("Opening hours")}</summary>
                   <ul className="num mt-2 space-y-1">{weekRows(restaurant.openingHours).map((r) => <li key={r.day}>{r.day} {r.text}</li>)}</ul>
                 </details>
               )}
@@ -64,15 +65,15 @@ export function MenuPage() {
       </Card>
       {closed && (
         <Notice role="status" tone="ink" icon={<Clock />} className="mb-4 font-semibold">
-          {openLabel(restaurant)}. You can look at the menu, but ordering is possible only while it is open.
+          {openLabel(restaurant)}{tr(". You can look at the menu, but ordering is possible only while it is open.")}
         </Notice>
       )}
       {otherCart && (
         <Notice icon={<ShoppingBag />} className="mb-4">
-          Your cart has items from <b>{cart.restaurant!.name}</b>. Adding from here starts a new cart.
+          {tr("Your cart has items from")} <b>{cart.restaurant!.name}</b>{tr(". Adding from here starts a new cart.")}
         </Notice>
       )}
-      <nav aria-label="Menu categories"
+      <nav aria-label={tr("Menu categories")}
         className="glass-bar sticky top-[var(--header-h,64px)] z-20 -mx-4 mb-8 flex gap-2 overflow-x-auto border-b-0 px-4 py-3 [scrollbar-width:none] md:-mx-8 md:px-8">
         {categories.map((c) => (
           <a key={c.id} href={`#cat-${c.id}`} className="chip">{c.name}</a>
@@ -95,7 +96,7 @@ export function MenuPage() {
       {cart.count > 0 && cart.restaurant?.id === restaurant.id && (
         <div className="slide-up fixed bottom-4 left-4 right-[88px] z-20 pb-[env(safe-area-inset-bottom)] md:left-1/2 md:right-auto md:w-[460px] md:-translate-x-1/2">
           <Link to="/cart" className="btn btn-primary btn-lg w-full justify-between px-4 shadow-[var(--shadow-hover)] max-sm:text-[15px] sm:px-6">
-            <span className="min-w-0 truncate">{cart.count} item{cart.count > 1 ? "s" : ""} · View cart</span>
+            <span className="min-w-0 truncate">{cart.count === 1 ? tr("1 item") : tr("{{v0}} items", { v0: cart.count })} {tr("· View cart")}</span>
             <span className="num">{money(cart.subtotalMinor)}</span>
           </Link>
         </div>

@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useQuery } from "@tanstack/react-query";
 import { partnerRequests } from "../../api/endpoints";
 
@@ -10,5 +11,5 @@ export function NewRequestsBadge() {
   });
   const n = data?.counts.NEW ?? 0;
   if (n === 0) return null;
-  return <span className="count-badge" aria-label={`${n} new`}>{n}</span>;
+  return <span className="count-badge" aria-label={tr("{{v0}} new", { v0: n })}>{n}</span>;
 }

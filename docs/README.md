@@ -164,6 +164,7 @@ Health and metrics stay on each container's management port 8081 (`/actuator/hea
 by the gateway.
 
 ## Configuration
+See [Localization](../README.md#localization) for languages, translation providers, limits and the editor walkthrough.
 Everything is an environment variable; `deploy/compose/.env.example` lists them all with comments.
 The ones you are most likely to change:
 
@@ -199,3 +200,28 @@ The ones you are most likely to change:
   and reset once: `docker compose up -d --build && ./scripts/reset-demo.sh`.
 - **Photo stays "checking"**: `docker compose logs photo-verifier minio`. MinIO queues events
   on disk (`minio-queue` volume) and retries when the verifier is back.
+
+### Localization checks
+
+The regular Playwright suite covers language selection, profile persistence, owner and admin
+editor geometry, a manual dish translation, cart, kitchen tickets and tracking. Use the default
+demo languages and a disposable local stack. Check the provider modes separately after the initial
+demo queue has drained. Each command recreates only restaurant-service. Run from the repository
+root with Playwright's Chromium installed (or set `CHROMIUM_PATH`).
+
+```bash
+export TRANSLATION_PROVIDER=demo TRANSLATION_DEMO_FAIL=true
+docker compose -f deploy/compose/docker-compose.yml up -d --no-deps --wait restaurant-service
+(cd e2e && npx playwright test localization -g 'owner, admin')
+
+export TRANSLATION_PROVIDER=none TRANSLATION_DEMO_FAIL=false
+docker compose -f deploy/compose/docker-compose.yml up -d --no-deps --wait restaurant-service
+(cd e2e && npx playwright test localization -g 'owner, admin')
+
+unset TRANSLATION_PROVIDER TRANSLATION_DEMO_FAIL
+docker compose -f deploy/compose/docker-compose.yml up -d --no-deps --wait restaurant-service
+```
+
+The failure case verifies a successful source save, a failed provider status with retry, and
+customer fallback. Manual mode checks that automatic actions are hidden. For a low-memory
+machine, run one spec file at a time to release Chromium contexts between suites.

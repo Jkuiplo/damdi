@@ -1,3 +1,4 @@
+import { roleName, tr } from "../../i18n";
 import type { ReactNode } from "react";
 import { Link, isRouteErrorResponse, useRouteError } from "react-router";
 import { Compass, ShieldX, TriangleAlert } from "lucide-react";
@@ -5,7 +6,6 @@ import type { Role } from "../../api/types";
 import { homeFor, useAuth } from "../../auth/AuthContext";
 import { CONTAINER, Logo } from "../../components/AppShell";
 
-const roleName = (r: Role) => r.replace("_", " ").toLowerCase();
 
 function StatusPage({ icon, code, title, children }: { icon: ReactNode; code: string; title: string; children: ReactNode }) {
   const { user } = useAuth();
@@ -16,7 +16,7 @@ function StatusPage({ icon, code, title, children }: { icon: ReactNode; code: st
       <h1 className="h2 mt-2">{title}</h1>
       <div className="mt-2 max-w-md text-muted">{children}</div>
       <Link to={user ? homeFor(user.role) : "/"} className="btn btn-primary mt-8">
-        {user ? "Go to my page" : "Go to the start page"}
+        {user ? tr("Go to my page") : tr("Go to the start page")}
       </Link>
     </div>
   );
@@ -26,8 +26,8 @@ function StatusPage({ icon, code, title, children }: { icon: ReactNode; code: st
 export function ForbiddenPage({ roles }: { roles: Role[] }) {
   const { user } = useAuth();
   return (
-    <StatusPage icon={<ShieldX />} code="403" title="This page isn't for your account">
-      It is for {roles.map(roleName).join(" / ")} accounts. You are signed in as{" "}
+    <StatusPage icon={<ShieldX />} code="403" title={tr("This page isn't for your account")}>
+      {tr("It is for")} {roles.map(roleName).join(" / ")} {tr("accounts. You are signed in as")}{" "}
       <b className="text-ink">{user?.fullName}</b> ({user && roleName(user.role)}).
     </StatusPage>
   );
@@ -37,8 +37,8 @@ export function ForbiddenPage({ roles }: { roles: Role[] }) {
 export function NotFoundPage() {
   return (
     <Standalone>
-      <StatusPage icon={<Compass />} code="404" title="Page not found">
-        The link may be old or mistyped.
+      <StatusPage icon={<Compass />} code="404" title={tr("Page not found")}>
+        {tr("The link may be old or mistyped.")}
       </StatusPage>
     </Standalone>
   );
@@ -51,8 +51,8 @@ export function RouteErrorPage() {
   console.error(error);
   return (
     <Standalone>
-      <StatusPage icon={<TriangleAlert />} code="Error" title="Something went wrong">
-        Please reload the page. If it keeps happening, tell support what you were doing.
+      <StatusPage icon={<TriangleAlert />} code="Error" title={tr("Something went wrong")}>
+        {tr("Please reload the page. If it keeps happening, tell support what you were doing.")}
       </StatusPage>
     </Standalone>
   );

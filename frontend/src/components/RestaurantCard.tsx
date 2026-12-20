@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { Link } from "react-router";
 import { ArrowUpRight, Clock } from "lucide-react";
 import type { Restaurant } from "../api/types";
@@ -25,7 +26,7 @@ export function RestaurantCard({ r, index = 0 }: { r: Restaurant; index?: number
         {open ? (
           <>
             <span className="glass-chip absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full px-3 py-1 text-[13px] font-semibold">
-              <Clock className="size-3.5" aria-hidden /> <span className="num">{r.avgPrepMinutes + 15}–{r.avgPrepMinutes + 30} min</span>
+              <Clock className="size-3.5" aria-hidden /> <span className="num">{r.avgPrepMinutes + 15}–{r.avgPrepMinutes + 30} {tr("min")}</span>
             </span>
             <span aria-hidden className="absolute right-3 top-3 flex size-10 items-center justify-center rounded-full bg-ink text-on-dark opacity-0 transition duration-300 ease-[var(--ease-out)] group-hover:opacity-100 group-focus-visible:opacity-100 [transform:translateY(-4px)] group-hover:[transform:none]">
               <ArrowUpRight className="size-5" />

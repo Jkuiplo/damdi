@@ -1,3 +1,4 @@
+import { changeLanguage } from "../i18n";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { setToken, setUnauthorizedHandler } from "../api/client";
 import type { AuthResponse, Role, User } from "../api/types";
@@ -48,6 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(a.token);
     setSignedOutReason(null);
     setAuth(a);
+    if (a.user.language) setTimeout(() => changeLanguage(a.user.language!), 0);
   }, []);
 
   const signOut = useCallback((reason: "manual" | "expired" = "manual") => {

@@ -11,11 +11,11 @@ import kz.damdi.order.domain.User;
  */
 public record UserDto(UUID id, String email, String fullName, String phone, String role,
                       UUID restaurantId, UUID courierId, boolean enabled, Instant createdAt,
-                      boolean mustChangePassword, Instant lockedUntil) {
+                      boolean mustChangePassword, Instant lockedUntil, String language) {
 
     public static UserDto from(User u) {
         return new UserDto(u.getId(), u.getEmail(), u.getFullName(), u.getPhone(), u.getRole(),
             u.getRestaurantId(), u.getCourierId(), u.isEnabled(), u.getCreatedAt(),
-            u.isMustChangePassword(), u.getLockedUntil());
+            u.isMustChangePassword(), u.getLockedUntil(), u.getLanguage());
     }
 }

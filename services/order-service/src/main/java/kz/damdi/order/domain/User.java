@@ -20,6 +20,9 @@ public class User {
     @Column(name = "full_name")
     private String fullName;
     private String phone;
+    private String language;
+    public String getLanguage() { return language; }
+    public void setLanguage(String language) { this.language = language; }
     private String role;
     @Column(name = "restaurant_id")
     private UUID restaurantId;

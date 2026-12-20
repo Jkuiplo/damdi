@@ -1,3 +1,5 @@
+import { TranslationEditor } from "./TranslationEditor";
+import { tr } from "../../i18n";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, BookOpen, Pencil, Plus, Trash2 } from "lucide-react";
@@ -32,7 +34,7 @@ type Editing =
  */
 export function MenuEditor({ restaurantId }: { restaurantId: string }) {
   const queryClient = useQueryClient();
-  const menu = useQuery({ queryKey: ["menu", restaurantId], queryFn: () => getMenu(restaurantId) });
+  const menu = useQuery({ queryKey: ["menu", restaurantId], queryFn: () => getMenu(restaurantId, true) });
   const [editing, setEditing] = useState<Editing | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["menu", restaurantId] });
 
@@ -55,30 +57,30 @@ export function MenuEditor({ restaurantId }: { restaurantId: string }) {
   return (
     <div>
       <div className="mb-6 flex flex-wrap gap-2">
-        <Button onClick={() => setEditing({ kind: "category" })}><Plus className="size-4" aria-hidden /> Add category</Button>
+        <Button onClick={() => setEditing({ kind: "category" })}><Plus className="size-4" aria-hidden /> {tr("Add category")}</Button>
       </div>
       {(move.error || toggle.error) && <div className="mb-4"><ErrorBox>{errorMessage(move.error ?? toggle.error)}</ErrorBox></div>}
       {categories.length === 0 && (
-        <EmptyState icon={<BookOpen />} title="The menu is empty">Add a category first, then its dishes.</EmptyState>
+        <EmptyState icon={<BookOpen />} title={tr("The menu is empty")}>{tr("Add a category first, then its dishes.")}</EmptyState>
       )}
       <div className="space-y-6">
         {categories.map((c, i) => (
-          <Card key={c.id} label={`Category ${c.name}`} className="p-2">
+          <Card key={c.id} label={tr("Category {{v0}}", { v0: c.name })} className="p-2">
             <div className="flex flex-wrap items-center gap-2 px-2 pb-2 pt-2 sm:px-4 sm:pt-4">
               <h2 className="h3 mr-auto min-w-0 truncate text-xl!">{c.name}</h2>
               <div className="flex flex-wrap items-center gap-1">
-                <IconButton label={`Move ${c.name} up`} disabled={i === 0 || move.isPending}
+                <IconButton label={tr("Move {{v0}} up", { v0: c.name })} disabled={i === 0 || move.isPending}
                   onClick={() => move.mutate({ order: categories, from: i, to: i - 1 })}><ArrowUp className="size-4" aria-hidden /></IconButton>
-                <IconButton label={`Move ${c.name} down`} disabled={i === categories.length - 1 || move.isPending}
+                <IconButton label={tr("Move {{v0}} down", { v0: c.name })} disabled={i === categories.length - 1 || move.isPending}
                   onClick={() => move.mutate({ order: categories, from: i, to: i + 1 })}><ArrowDown className="size-4" aria-hidden /></IconButton>
-                <Button variant="secondary" size="sm" onClick={() => setEditing({ kind: "category", category: c })}>Rename</Button>
-                <Button variant="danger" size="sm" onClick={() => setEditing({ kind: "delete-category", category: c })}>Delete</Button>
+                <Button variant="secondary" size="sm" onClick={() => setEditing({ kind: "category", category: c })}>{tr("Rename")}</Button>
+                <Button variant="danger" size="sm" onClick={() => setEditing({ kind: "delete-category", category: c })}>{tr("Delete")}</Button>
                 <Button size="sm" onClick={() => setEditing({ kind: "item", categoryId: c.id })}>
-                  <Plus className="size-4" aria-hidden /> Add dish
+                  <Plus className="size-4" aria-hidden /> {tr("Add dish")}
                 </Button>
               </div>
             </div>
-            {c.items.length === 0 && <p className="px-2 pb-4 pt-2 text-sm text-muted sm:px-4">No dishes yet.</p>}
+            {c.items.length === 0 && <p className="px-2 pb-4 pt-2 text-sm text-muted sm:px-4">{tr("No dishes yet.")}</p>}
             <ul>
               {c.items.map((item) => (
                 <li key={item.id} aria-label={item.name}
@@ -92,13 +94,13 @@ export function MenuEditor({ restaurantId }: { restaurantId: string }) {
                   <div className="col-span-2 flex flex-wrap items-center justify-end gap-x-4 gap-y-1 md:col-auto md:flex-nowrap">
                     <RatingBadge rating={item.rating} className="mr-auto md:mr-0" />
                     <span className="num w-20 text-right font-semibold">{money(item.priceMinor)}</span>
-                    <Switch checked={!item.available} onChange={() => toggle.mutate(item)} label={`${item.name} sold out`}>
-                      Sold out
+                    <Switch checked={!item.available} onChange={() => toggle.mutate(item)} label={tr("{{v0}} sold out", { v0: item.name })}>
+                      {tr("Sold out")}
                     </Switch>
                     <span className="row-actions flex items-center">
-                      <IconButton label={`Edit ${item.name}`}
+                      <IconButton label={tr("Edit {{v0}}", { v0: item.name })}
                         onClick={() => setEditing({ kind: "item", item, categoryId: item.categoryId })}><Pencil className="size-4" aria-hidden /></IconButton>
-                      <IconButton tone="danger" label={`Delete ${item.name}`}
+                      <IconButton tone="danger" label={tr("Delete {{v0}}", { v0: item.name })}
                         onClick={() => setEditing({ kind: "delete-item", item })}><Trash2 className="size-4" aria-hidden /></IconButton>
                     </span>
                   </div>
@@ -121,13 +123,13 @@ export function MenuEditor({ restaurantId }: { restaurantId: string }) {
           onClose={() => setEditing(null)} onSaved={refresh} />
       )}
       {editing?.kind === "delete-item" && (
-        <ConfirmDelete title={`Delete ${editing.item.name}?`}
-          text="It disappears from the menu. Orders that already contain it keep their name and price."
+        <ConfirmDelete title={tr("Delete {{v0}}?", { v0: editing.item.name })}
+          text={tr("It disappears from the menu. Orders that already contain it keep their name and price.")}
           action={() => deleteItem(restaurantId, editing.item.id)} onClose={() => setEditing(null)} onDone={refresh} />
       )}
       {editing?.kind === "delete-category" && (
-        <ConfirmDelete title={`Delete the category ${editing.category.name}?`}
-          text="Only an empty category can be deleted: move or delete its dishes first."
+        <ConfirmDelete title={tr("Delete the category {{v0}}?", { v0: editing.category.name })}
+          text={tr("Only an empty category can be deleted: move or delete its dishes first.")}
           action={() => deleteCategory(restaurantId, editing.category.id)} onClose={() => setEditing(null)} onDone={refresh} />
       )}
     </div>
@@ -139,8 +141,8 @@ function FormFooter({ formId, busy }: { formId: string; busy: boolean }) {
   const close = useOverlayClose();
   return (
     <div className="flex justify-end gap-2">
-      <Button type="button" variant="ghost" onClick={close} disabled={busy}>Cancel</Button>
-      <Button type="submit" form={formId} loading={busy} className="min-w-28">Save</Button>
+      <Button type="button" variant="ghost" onClick={close} disabled={busy}>{tr("Cancel")}</Button>
+      <Button type="submit" form={formId} loading={busy} className="min-w-28">{tr("Save")}</Button>
     </div>
   );
 }
@@ -159,12 +161,14 @@ function CategoryDialog({ restaurantId, category, nextPosition, onClose, onSaved
   });
   const submit = (e: FormEvent) => { e.preventDefault(); save.mutate(); };
   return (
-    <Overlay title={category ? `Rename ${category.name}` : "New category"} onClose={onClose} busy={save.isPending}
+    <Overlay title={category ? tr("Rename {{v0}}", { v0: category.name }) : tr("New category")} onClose={onClose} busy={save.isPending}
       closeRef={closeRef} footer={<FormFooter formId={formId} busy={save.isPending} />}>
-      <form id={formId} onSubmit={submit} className="space-y-4 px-4 pb-6 sm:px-6">
-        <Field label="Category name"><Input required maxLength={80} autoFocus value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        {save.error && <ErrorBox>{errorMessage(save.error)}</ErrorBox>}
-      </form>
+      <TranslationEditor entityType="CATEGORY" entityId={category?.id} rid={restaurantId} formId={formId} onSaved={() => { onSaved(); closeRef.current?.(true); }}>
+        <form id={formId} onSubmit={submit} className="space-y-4 px-4 pb-6 sm:px-6">
+          <Field label={tr("Category name")}><Input required maxLength={80} autoFocus value={name} onChange={(e) => setName(e.target.value)} /></Field>
+          {save.error && <ErrorBox>{errorMessage(save.error)}</ErrorBox>}
+        </form>
+      </TranslationEditor>
     </Overlay>
   );
 }
@@ -172,8 +176,8 @@ function CategoryDialog({ restaurantId, category, nextPosition, onClose, onSaved
 type NutritionKey = keyof Nutrition;
 /** [field, label, max]: the same limits as the server. */
 const NUTRITION_FIELDS: [NutritionKey, string, number][] = [
-  ["weightGrams", "Weight (g)", 5000], ["kcal", "kcal", 5000], ["proteinG", "Protein (g)", 1000],
-  ["fatG", "Fat (g)", 1000], ["carbsG", "Carbs (g)", 1000],
+  ["weightGrams", tr("Weight (g)"), 5000], ["kcal", tr("kcal"), 5000], ["proteinG", tr("Protein (g)"), 1000],
+  ["fatG", tr("Fat (g)"), 1000], ["carbsG", tr("Carbs (g)"), 1000],
 ];
 
 /** A titled group of fields inside the edit drawer. */
@@ -217,52 +221,54 @@ function ItemDialog({ restaurantId, item, categoryId, categories, currentImageUr
   const submit = (e: FormEvent) => { e.preventDefault(); save.mutate(); };
   const category = categories.find((c) => c.id === form.categoryId)?.name;
   return (
-    <Overlay title={item ? `Edit ${item.name}` : "New dish"} onClose={onClose} busy={save.isPending} closeRef={closeRef}
+    <Overlay title={item ? tr("Edit {{v0}}", { v0: item.name }) : tr("New dish")} onClose={onClose} busy={save.isPending} closeRef={closeRef}
       footer={<FormFooter formId={formId} busy={save.isPending} />}>
-      <form id={formId} onSubmit={submit} className="space-y-6 px-4 pb-6 sm:px-6">
-        <FormSection title="Basics">
-          <Field label="Name"><Input required maxLength={120} autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-          <Field label="Description">
-            <Textarea maxLength={1000} rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-          </Field>
-        </FormSection>
-        <FormSection title="Price & category">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Price (₸)" hint="New orders use the new price; placed orders keep theirs">
-              <Input required type="number" min={0} step="1" inputMode="numeric" value={form.price}
-                onChange={(e) => setForm({ ...form, price: e.target.value })} />
+      <TranslationEditor entityType="MENU_ITEM" entityId={item?.id} rid={restaurantId} formId={formId} onSaved={() => { onSaved(); closeRef.current?.(true); }}>
+        <form id={formId} onSubmit={submit} className="space-y-6 px-4 pb-6 sm:px-6">
+          <FormSection title={tr("Basics")}>
+            <Field label={tr("Name")}><Input required maxLength={120} autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+            <Field label={tr("Description")}>
+              <Textarea maxLength={1000} rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
             </Field>
-            <Field label="Category">
-              <Select value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>
-                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </Select>
-            </Field>
-          </div>
-          <Switch checked={!form.available} onChange={(e) => setForm({ ...form, available: !e.target.checked })}>
-            Sold out
-          </Switch>
-        </FormSection>
-        <FormSection title="Nutrition per portion" aside={<span className="font-medium normal-case tracking-normal">(optional)</span>}>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-            {NUTRITION_FIELDS.map(([key, label, max]) => (
-              <Field key={key} label={label}>
-                <Input type="number" min={key === "weightGrams" ? 1 : 0} max={max} step="1" inputMode="numeric"
-                  value={form.nutrition[key]}
-                  onChange={(e) => setForm({ ...form, nutrition: { ...form.nutrition, [key]: e.target.value } })} />
+          </FormSection>
+          <FormSection title={tr("Price & category")}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={tr("Price (₸)")} hint={tr("New orders use the new price; placed orders keep theirs")}>
+                <Input required type="number" min={0} step="1" inputMode="numeric" value={form.price}
+                  onChange={(e) => setForm({ ...form, price: e.target.value })} />
               </Field>
-            ))}
-          </div>
-        </FormSection>
-        <FormSection title="Picture">
-          {item ? (
-            <ImagePicker restaurantId={restaurantId} target="MENU_ITEM" targetId={item.id} name={item.name}
-              imageUrl={currentImageUrl ?? null} onChanged={onSaved} category={category} />
-          ) : (
-            <p className="text-sm text-muted">Save the dish first, then add a picture.</p>
-          )}
-        </FormSection>
-        {save.error && <ErrorBox>{errorMessage(save.error)}</ErrorBox>}
-      </form>
+              <Field label={tr("Category")}>
+                <Select value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>
+                  {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </Select>
+              </Field>
+            </div>
+            <Switch checked={!form.available} onChange={(e) => setForm({ ...form, available: !e.target.checked })}>
+              {tr("Sold out")}
+            </Switch>
+          </FormSection>
+          <FormSection title={tr("Nutrition per portion")} aside={<span className="font-medium normal-case tracking-normal">{tr("(optional)")}</span>}>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              {NUTRITION_FIELDS.map(([key, label, max]) => (
+                <Field key={key} label={label}>
+                  <Input type="number" min={key === "weightGrams" ? 1 : 0} max={max} step="1" inputMode="numeric"
+                    value={form.nutrition[key]}
+                    onChange={(e) => setForm({ ...form, nutrition: { ...form.nutrition, [key]: e.target.value } })} />
+                </Field>
+              ))}
+            </div>
+          </FormSection>
+          <FormSection title={tr("Picture")}>
+            {item ? (
+              <ImagePicker restaurantId={restaurantId} target="MENU_ITEM" targetId={item.id} name={item.name}
+                imageUrl={currentImageUrl ?? null} onChanged={onSaved} category={category} />
+            ) : (
+              <p className="text-sm text-muted">{tr("Save the dish first, then add a picture.")}</p>
+            )}
+          </FormSection>
+          {save.error && <ErrorBox>{errorMessage(save.error)}</ErrorBox>}
+        </form>
+      </TranslationEditor>
     </Overlay>
   );
 }
@@ -287,8 +293,8 @@ function ConfirmActions({ busy, onConfirm }: { busy: boolean; onConfirm: () => v
   const close = useOverlayClose();
   return (
     <div className="mt-6 flex justify-end gap-2">
-      <Button variant="ghost" onClick={close} disabled={busy}>Cancel</Button>
-      <Button variant="danger" className="bg-danger-tint text-danger-hover" loading={busy} onClick={onConfirm}>Delete</Button>
+      <Button variant="ghost" onClick={close} disabled={busy}>{tr("Cancel")}</Button>
+      <Button variant="danger" className="bg-danger-tint text-danger-hover" loading={busy} onClick={onConfirm}>{tr("Delete")}</Button>
     </div>
   );
 }

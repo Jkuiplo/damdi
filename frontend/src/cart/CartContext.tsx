@@ -52,7 +52,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (item.priceMinor === line.item.priceMinor && item.available === line.item.available && item.name === line.item.name) return line;
       return { ...line, item, previousPrice: item.priceMinor !== line.item.priceMinor ? line.item.priceMinor : line.previousPrice };
     });
-    return lines.every((line, index) => current.lines[index] === line) ? current : { ...current, lines };
+    return current.restaurant.name === menu.restaurant.name && lines.every((line, index) => current.lines[index] === line) ? current : { ...current, restaurant: menu.restaurant, lines };
   }), []);
 
   const value = useMemo<CartState>(() => {

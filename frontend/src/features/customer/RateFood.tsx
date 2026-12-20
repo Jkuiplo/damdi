@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { rateDishes } from "../../api/endpoints";
@@ -27,16 +28,16 @@ export function RateFood({ ratings, onNotNow }: { ratings: DishRatings; onNotNow
   const allDone = ratings.dishes.every((d) => d.stars != null);
 
   return (
-    <Card label="How was the food?" className="card-pad">
-      <h2 className="h3">{allDone ? "Thank you for rating!" : "How was the food?"}</h2>
+    <Card label={tr("How was the food?")} className="card-pad">
+      <h2 className="h3">{allDone ? tr("Thank you for rating!") : tr("How was the food?")}</h2>
       <p className="mb-4 mt-1 text-sm text-muted">
-        {allDone ? "Your stars help other customers choose." : `Your order from ${ratings.restaurantName}. Ratings are anonymous.`}
+        {allDone ? tr("Your stars help other customers choose.") : tr("Your order from {{v0}}. Ratings are anonymous.", { v0: ratings.restaurantName })}
       </p>
       <ul className="divide-y divide-line-soft">
         {ratings.dishes.map((d) => (
           <li key={d.menuItemId} className="flex flex-wrap items-center justify-between gap-2 py-1">
             <span className="text-[15px] font-medium">{d.name}</span>
-            <StarInput label={`Rating for ${d.name}`} value={d.stars ?? stars[d.menuItemId] ?? null}
+            <StarInput label={tr("Rating for {{v0}}", { v0: d.name })} value={d.stars ?? stars[d.menuItemId] ?? null}
               disabled={d.stars != null || send.isPending || !ratings.canRate}
               onChange={(s) => setStars({ ...stars, [d.menuItemId]: s })} />
           </li>
@@ -46,9 +47,9 @@ export function RateFood({ ratings, onNotNow }: { ratings: DishRatings; onNotNow
       {!allDone && ratings.canRate && (
         <div className="mt-6 flex flex-wrap gap-2">
           <Button loading={send.isPending} disabled={Object.keys(stars).length === 0} onClick={() => send.mutate()}>
-            Send rating
+            {tr("Send rating")}
           </Button>
-          {onNotNow && <Button variant="ghost" onClick={onNotNow} disabled={send.isPending}>Not now</Button>}
+          {onNotNow && <Button variant="ghost" onClick={onNotNow} disabled={send.isPending}>{tr("Not now")}</Button>}
         </div>
       )}
     </Card>

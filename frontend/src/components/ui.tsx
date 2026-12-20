@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 // Small design-system building blocks. Everything else is composed from these.
 // Styles live in index.css (.btn, .chip, .field...) and read the tokens in styles/tokens.css.
 import {
@@ -107,9 +108,9 @@ function NumberInput({ className = "", ...props }: InputHTMLAttributes<HTMLInput
     <span className={`relative block ${className}`}>
       <input ref={ref} {...props} className="field pr-20" />
       <span className="absolute inset-y-0 right-1 flex items-center">
-        <button type="button" tabIndex={-1} className="field-step" aria-label="Decrease value" disabled={props.disabled}
+        <button type="button" tabIndex={-1} className="field-step" aria-label={tr("Decrease value")} disabled={props.disabled}
           onClick={() => step(false)}><Minus className="size-4" aria-hidden /></button>
-        <button type="button" tabIndex={-1} className="field-step" aria-label="Increase value" disabled={props.disabled}
+        <button type="button" tabIndex={-1} className="field-step" aria-label={tr("Increase value")} disabled={props.disabled}
           onClick={() => step(true)}><Plus className="size-4" aria-hidden /></button>
       </span>
     </span>
@@ -157,7 +158,7 @@ export function Segmented({ label, children, className = "" }: { label: string; 
   return <div role="group" aria-label={label} className={`segmented ${className}`}>{children}</div>;
 }
 
-export function Spinner({ label = "Loading" }: { label?: string }) {
+export function Spinner({ label = tr("Loading") }: { label?: string }) {
   return (
     <div className="flex items-center justify-center gap-2 py-12 text-muted" role="status">
       <LoaderCircle className="size-5 animate-spin" aria-hidden /> {label}…

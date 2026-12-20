@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useQuery } from "@tanstack/react-query";
 import { BellRing } from "lucide-react";
 import { adminOrders, dispatchAlerts } from "../../api/endpoints";
@@ -24,13 +25,13 @@ function useCourierProblems() {
 
   const problems: Problem[] = (alerts.data ?? []).map((a) => ({
     orderId: a.orderId,
-    text: `${a.restaurantName} → ${a.dropoffAddress}: nobody accepted (${a.offersMade} offer${a.offersMade === 1 ? "" : "s"})`,
+    text: tr("{{v0}} → {{v1}}: nobody accepted ({{v2}} offer{{v3}})", { v0: a.restaurantName, v1: a.dropoffAddress, v2: a.offersMade, v3: a.offersMade === 1 ? "" : "s" }),
   }));
   const now = Date.now();
   for (const o of ready.data?.content ?? []) {
     if (!o.courierId && now - Date.parse(o.updatedAt) > READY_TOO_LONG_MS && !problems.some((p) => p.orderId === o.id)) {
       const mins = Math.floor((now - Date.parse(o.updatedAt)) / 60_000);
-      problems.push({ orderId: o.id, text: `${o.restaurantName} → ${o.dropoffAddress}: ready for ${mins} min, no courier` });
+      problems.push({ orderId: o.id, text: tr("{{v0}} → {{v1}}: ready for {{v2}} min, no courier", { v0: o.restaurantName, v1: o.dropoffAddress, v2: mins }) });
     }
   }
   return problems;
@@ -38,7 +39,7 @@ function useCourierProblems() {
 
 export function CourierAlertBadge() {
   const count = useCourierProblems().length;
-  return count ? <span className="count-badge" aria-label={`${count} awaiting courier`}>{count}</span> : null;
+  return count ? <span className="count-badge" aria-label={tr("{{v0}} awaiting courier", { v0: count })}>{count}</span> : null;
 }
 
 export function CourierAlerts({ onOpen }: { onOpen: (orderId: string) => void }) {
@@ -48,7 +49,7 @@ export function CourierAlerts({ onOpen }: { onOpen: (orderId: string) => void })
   return (
     <div role="alert" className="enter mb-6 rounded-[var(--radius-sheet)] bg-ink p-2 text-sm text-on-dark">
       <p className="flex items-center gap-2 px-4 pb-2 pt-3 font-semibold">
-        <BellRing className="size-4" aria-hidden /> {problems.length} order{problems.length === 1 ? "" : "s"} need{problems.length === 1 ? "s" : ""} a courier
+        <BellRing className="size-4" aria-hidden /> {problems.length === 1 ? tr("1 order needs a courier") : tr("{{v0}} orders need a courier", { v0: problems.length })}
       </p>
       <ul>
         {problems.map((p) => (

@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useQuery } from "@tanstack/react-query";
 import { supportWaiting } from "../../api/endpoints";
 
@@ -6,5 +7,5 @@ export function SupportWaitingBadge() {
   const { data } = useQuery({ queryKey: ["support", "waiting"], queryFn: supportWaiting, refetchInterval: 20_000 });
   const n = data?.waiting ?? 0;
   if (n === 0) return null;
-  return <span className="count-badge" aria-label={`${n} waiting`}>{n}</span>;
+  return <span className="count-badge" aria-label={tr("{{v0}} waiting", { v0: n })}>{n}</span>;
 }

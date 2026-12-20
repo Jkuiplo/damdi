@@ -1,3 +1,5 @@
+import { runtimeConfig } from "../lib/runtimeConfig";
+import { tr } from "../i18n";
 // Dashboard building blocks. Rules followed (see the dataviz notes in docs/architecture.md):
 // - one measure per chart, never two y-axes (revenue and order count are separate charts)
 // - single series in the action color; no legend needed (the title names the series)
@@ -40,9 +42,9 @@ export function ChartCard<T>({ title, subtitle, rows, columns, children }: {
           <h3 className="h3">{title}</h3>
           {subtitle && <p className="mt-1 text-[13px] text-muted">{subtitle}</p>}
         </div>
-        <Segmented label={`${title} view`}>
-          {["Chart", "Table"].map((v) => (
-            <button key={v} type="button" onClick={() => setAsTable(v === "Table")} aria-pressed={asTable === (v === "Table")}>
+        <Segmented label={tr("{{v0}} view", { v0: title })}>
+          {[tr("Chart"), tr("Table")].map((v) => (
+            <button key={v} type="button" onClick={() => setAsTable(v === tr("Table"))} aria-pressed={asTable === (v === tr("Table"))}>
               {v}
             </button>
           ))}
@@ -134,10 +136,10 @@ export function RankedBars({ rows }: { rows: { label: string; value: number; dis
 /** Date-range presets, in one row above the charts. Returns ISO dates [from, to]. */
 export function RangePicker({ days, onChange }: { days: number; onChange: (d: number) => void }) {
   return (
-    <Segmented label="Date range">
+    <Segmented label={tr("Date range")}>
       {[7, 30, 90].map((d) => (
         <button key={d} type="button" onClick={() => onChange(d)} aria-pressed={days === d}>
-          {d} days
+          {d} {tr("days")}
         </button>
       ))}
     </Segmented>
@@ -145,9 +147,10 @@ export function RangePicker({ days, onChange }: { days: number; onChange: (d: nu
 }
 
 export function rangeFor(days: number): [string, string] {
-  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const to = new Date();
-  const from = new Date();
-  from.setDate(to.getDate() - (days - 1));
-  return [iso(from), iso(to)];
+  const today = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: runtimeConfig().timezone, year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date());
+  const from = new Date(today);
+  from.setUTCDate(from.getUTCDate() - days + 1);
+  return [from.toISOString().slice(0, 10), today];
 }

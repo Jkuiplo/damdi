@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import type { ReactNode } from "react";
 import { Marker } from "react-map-gl/maplibre";
 import type { LatLng } from "../lib/geo";
@@ -19,7 +20,7 @@ export function LocationPicker({ value, onChange, className, children, alsoShow 
       <DropoffPin at={value} />
       <Marker longitude={value.lng} latitude={value.lat} draggable anchor="bottom"
         onDragEnd={(e) => onChange({ lat: e.lngLat.lat, lng: e.lngLat.lng })}>
-        <div className="size-9 cursor-grab opacity-0" aria-label="Drag to move the delivery pin" />
+        <div className="size-9 cursor-grab opacity-0" aria-label={tr("Drag to move the delivery pin")} />
       </Marker>
     </BaseMap>
   );

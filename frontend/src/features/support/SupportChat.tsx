@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUp, Headset, MessageCircle, X } from "lucide-react";
@@ -13,9 +14,9 @@ import { MessageList } from "./MessageList";
 const SEEN_KEY = "damdi.supportSeen";
 const MAX = 1000;
 /** one tap sends the text as a message */
-const QUICK_REPLIES = ["Where is my order?", "When will it arrive?", "Payment question"];
+const QUICK_REPLIES = [tr("Where is my order?"), tr("When will it arrive?"), tr("Payment question")];
 /** the assistant hands over when a message asks for an operator */
-const ASK_OPERATOR = "I'd like to talk to an operator";
+const ASK_OPERATOR = tr("I'd like to talk to an operator");
 
 /**
  * The customer's support chat: a round button (bottom right, on every customer page) that opens
@@ -43,7 +44,7 @@ export function SupportChat() {
   return (
     <>
       <button onClick={() => (open ? closeRef.current?.() : setOpen(true))} aria-expanded={open}
-        aria-label={unread ? "Support chat, new reply" : "Support chat"} title="Support"
+        aria-label={unread ? tr("Support chat, new reply") : tr("Support chat")} title={tr("Support")}
         className={`fixed bottom-5 right-5 z-[60] flex size-15 items-center justify-center rounded-full bg-ink text-on-dark shadow-[var(--shadow-hover)] transition-[transform,background-color] duration-200 hover:bg-action-hover active:scale-[.96] mb-[env(safe-area-inset-bottom)] ${
           open ? "max-md:hidden" : ""}`}>
         <span className="relative size-6">
@@ -83,33 +84,33 @@ function ChatPanel({ conversation, onClose, closeRef }: {
   const hasText = !!text.trim();
 
   return (
-    <Overlay kind="chat" title="Support" onClose={onClose} closeRef={closeRef}
+    <Overlay kind="chat" title={tr("Support")} onClose={onClose} closeRef={closeRef}
       header={<ChatHeader status={status} onOperator={() => quick(ASK_OPERATOR)} busy={send.isPending} />}
       footer={
         <form onSubmit={submit} className="space-y-3">
           {send.error && <ErrorBox>{errorMessage(send.error)}</ErrorBox>}
           {status === "BOT" && !send.isPending && (
-            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-6 sm:px-6" role="group" aria-label="Quick replies">
+            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-6 sm:px-6" role="group" aria-label={tr("Quick replies")}>
               {QUICK_REPLIES.map((q) => <Chip key={q} className="text-[13px]" onClick={() => quick(q)}>{q}</Chip>)}
             </div>
           )}
           <div className="flex items-end gap-2">
-            <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX} rows={1} aria-label="Your message"
-              placeholder="Write a message…" disabled={send.isPending} data-autofocus={wide || undefined}
+            <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX} rows={1} aria-label={tr("Your message")}
+              placeholder={tr("Write a message…")} disabled={send.isPending} data-autofocus={wide || undefined}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) submit(e); }}
               className="field max-h-32 min-h-12 flex-1 resize-none rounded-[24px] px-4 py-3 [field-sizing:content]" />
-            <button type="submit" disabled={!hasText || send.isPending} aria-label="Send"
+            <button type="submit" disabled={!hasText || send.isPending} aria-label={tr("Send")}
               className={`flex size-12 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-200 active:scale-[.96] disabled:cursor-not-allowed ${
                 hasText ? "bg-action text-on-dark hover:bg-action-hover" : "bg-line-soft text-muted"}`}>
               <ArrowUp className="size-5" aria-hidden />
             </button>
           </div>
-          <p className="text-xs text-muted">Don't share card details. Messages may be answered by an AI assistant.</p>
+          <p className="text-xs text-muted">{tr("Don't share card details. Messages may be answered by an AI assistant.")}</p>
         </form>
       }>
       <div className="px-4 py-4 sm:px-6">
         {!conversation ? <Spinner /> : messages.length === 0
-          ? <p className="py-8 text-center text-sm text-muted">Ask about an order, delivery or payment.<br />Example: “Where is my order?”</p>
+          ? <p className="py-8 text-center text-sm text-muted">{tr("Ask about an order, delivery or payment.")}<br />{tr("Example: “Where is my order?”")}</p>
           : <MessageList messages={messages} mine="CUSTOMER" typing={send.isPending && status === "BOT"} />}
       </div>
     </Overlay>
@@ -128,19 +129,19 @@ function ChatHeader({ status, onOperator, busy }: { status: SupportConversation[
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold leading-tight">
-          {status === "BOT" ? "Assistant · replies instantly" : "Support"}
+          {status === "BOT" ? tr("Assistant · replies instantly") : tr("Support")}
         </p>
         <p className="mt-1 line-clamp-2 text-xs leading-snug text-muted">
-          {status === "BOT" ? "Our assistant answers right away; ask for an operator any time."
-            : status === "NEEDS_HUMAN" ? "An operator will reply here soon." : "You're talking to an operator."}
+          {status === "BOT" ? tr("Our assistant answers right away; ask for an operator any time.")
+            : status === "NEEDS_HUMAN" ? tr("An operator will reply here soon.") : tr("You're talking to an operator.")}
         </p>
       </div>
       {status === "BOT" && (
         <Button variant="secondary" size="sm" className="px-3" disabled={busy} onClick={onOperator}>
-          <Headset className="size-4" aria-hidden /> Operator
+          <Headset className="size-4" aria-hidden /> {tr("Operator")}
         </Button>
       )}
-      <IconButton label="Close" onClick={close} tooltipSide="bottom" className="-mr-2"><X className="size-5" aria-hidden /></IconButton>
+      <IconButton label={tr("Close")} onClick={close} tooltipSide="bottom" className="-mr-2"><X className="size-5" aria-hidden /></IconButton>
     </div>
   );
 }

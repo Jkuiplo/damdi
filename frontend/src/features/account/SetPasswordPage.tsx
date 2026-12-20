@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { KeyRound } from "lucide-react";
@@ -27,7 +28,7 @@ export function SetPasswordPage() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (password !== repeat) {
-      setError("The two passwords are not the same.");
+      setError(tr("The two passwords are not the same."));
       return;
     }
     setBusy(true);
@@ -51,26 +52,26 @@ export function SetPasswordPage() {
           <div className="mb-4 flex items-start gap-3">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-action-tint text-action"><KeyRound className="size-5" aria-hidden /></span>
             <div>
-              <h1 className="text-xl font-bold">Set a new password</h1>
+              <h1 className="text-xl font-bold">{tr("Set a new password")}</h1>
               <p className="text-sm text-muted">
-                Hi {user.fullName.split(" ")[0]}, you logged in with a temporary password. Choose your own to continue.
+                {tr("Hi")} {user.fullName.split(" ")[0]}{tr(", you logged in with a temporary password. Choose your own to continue.")}
               </p>
             </div>
           </div>
           <form className="space-y-4" onSubmit={submit}>
-            <Field label="New password" hint="At least 8 characters">
+            <Field label={tr("New password")} hint={tr("At least 8 characters")}>
               <Input type="password" autoComplete="new-password" minLength={8} required autoFocus
                 value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
-            <Field label="Repeat the new password">
+            <Field label={tr("Repeat the new password")}>
               <Input type="password" autoComplete="new-password" minLength={8} required
                 value={repeat} onChange={(e) => setRepeat(e.target.value)} />
             </Field>
             {error && <ErrorBox>{error}</ErrorBox>}
-            <Button type="submit" loading={busy} className="w-full">Save and continue</Button>
+            <Button type="submit" loading={busy} className="w-full">{tr("Save and continue")}</Button>
           </form>
           <button onClick={() => signOut("manual")} className="btn btn-ghost mt-4 w-full">
-            Log out
+            {tr("Log out")}
           </button>
         </Card>
       </div>

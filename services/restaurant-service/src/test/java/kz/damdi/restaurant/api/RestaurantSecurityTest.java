@@ -38,6 +38,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
     "damdi.jwt.secret=test-secret-test-secret-test-secret-1234",
     "damdi.jwt.issuer=damdi"})
 class RestaurantSecurityTest {
+    @MockitoBean kz.damdi.restaurant.translation.CatalogueLanguage catalogueLanguage;
 
     private static final UUID RESTAURANT = UUID.randomUUID();
     private static final String VALID_BODY = """

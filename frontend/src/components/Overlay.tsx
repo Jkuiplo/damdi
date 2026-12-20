@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import {
   createContext, useCallback, useContext, useEffect, useId, useRef, useState,
   type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode,
@@ -227,7 +228,7 @@ export function Overlay({
   }[mode];
 
   const closeButton = (
-    <IconButton label="Close" onClick={requestClose} tooltipSide="bottom"
+    <IconButton label={tr("Close")} onClick={requestClose} tooltipSide="bottom"
       className={hideTitle ? `float-close glass-chip ${mode === "sheet" ? "top-8!" : ""}` : "-mr-2"}>
       <X className="size-5" aria-hidden />
     </IconButton>

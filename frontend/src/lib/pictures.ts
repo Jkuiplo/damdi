@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 /** Turning a phone photo into a small JPEG before upload: plain canvas, no library. */
 
 export const PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -12,8 +13,8 @@ export function fitWithin(width: number, height: number, maxSide = MAX_SIDE) {
 
 /** An error message for a file the user picked, or null when it can be used. */
 export function checkPictureFile(file: { type: string; size: number }): string | null {
-  if (!PICTURE_TYPES.includes(file.type)) return "Please choose a JPEG, PNG or WebP picture.";
-  if (file.size > MAX_INPUT_BYTES) return "This file is too large.";
+  if (!PICTURE_TYPES.includes(file.type)) return tr("Please choose a JPEG, PNG or WebP picture.");
+  if (file.size > MAX_INPUT_BYTES) return tr("This file is too large.");
   return null;
 }
 
@@ -28,11 +29,11 @@ export async function shrinkPicture(file: File): Promise<Blob> {
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("This browser cannot prepare the picture.");
+  if (!ctx) throw new Error(tr("This browser cannot prepare the picture."));
   ctx.fillStyle = "white";               // transparent PNG areas become white, not black
   ctx.fillRect(0, 0, width, height);
   ctx.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
   return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not prepare the picture."))), "image/jpeg", 0.85));
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(tr("Could not prepare the picture.")))), "image/jpeg", 0.85));
 }

@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useCart } from "../../cart/CartContext";
 import { Link, useNavigate, useParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,7 +25,7 @@ export function OrderTrackingPage() {
     refetchInterval: (q) => (q.state.data && ["DELIVERED", "CANCELLED"].includes(q.state.data.status) ? false : POLL.orders),
   });
   if (isLoading) return <Spinner />;
-  if (error || !order) return <ErrorBox>Order not found.</ErrorBox>;
+  if (error || !order) return <ErrorBox>{tr("Order not found.")}</ErrorBox>;
   return <Tracking order={order} />;
 }
 
@@ -41,18 +42,18 @@ function Tracking({ order }: { order: Order }) {
         const item = items.find(item => item.id === line.menuItemId && item.available);
         return item ? [{ item, quantity: line.quantity }] : [];
       });
-      if (!lines.length) throw new Error("These dishes are no longer available.");
+      if (!lines.length) throw new Error(tr("These dishes are no longer available."));
       const changes = [
-        lines.length !== order.items.length && "Unavailable items will be skipped.",
-        cart.count > 0 && "This will replace your current cart.",
+        lines.length !== order.items.length && tr("Unavailable items will be skipped."),
+        cart.count > 0 && tr("This will replace your current cart."),
       ].filter(Boolean);
-      if (changes.length && !window.confirm(changes.join(" ") + " Continue?")) return;
+      if (changes.length && !window.confirm(changes.join(" ") + tr(" Continue?"))) return;
       cart.replace(menu.restaurant, lines);
       navigate("/cart");
     },
   });
   const cancel = useMutation({
-    mutationFn: () => transition(order.id, "CANCELLED", "Cancelled by customer"),
+    mutationFn: () => transition(order.id, "CANCELLED", tr("Cancelled by customer")),
     onSuccess: (o) => queryClient.setQueryData(["order", o.id], o),
   });
   const ratings = useQuery({
@@ -68,16 +69,16 @@ function Tracking({ order }: { order: Order }) {
   const verified = proof.data?.find((p) => p.status === "VERIFIED");
 
   const headline = {
-    preparing: order.status === "CREATED" ? "Waiting for the restaurant to accept" : "The kitchen is preparing your food",
-    "to-restaurant": `${live.courierName ?? "Your courier"} is heading to the restaurant`,
-    "to-customer": `${live.courierName ?? "Your courier"} is on the way`,
-    done: order.status === "DELIVERED" ? "Delivered. Enjoy your meal!" : "This order was cancelled",
+    preparing: order.status === "CREATED" ? tr("Waiting for the restaurant to accept") : tr("The kitchen is preparing your food"),
+    "to-restaurant": tr("{{v0}} is heading to the restaurant", { v0: live.courierName ?? tr("Your courier") }),
+    "to-customer": tr("{{v0}} is on the way", { v0: live.courierName ?? tr("Your courier") }),
+    done: order.status === "DELIVERED" ? tr("Delivered. Enjoy your meal!") : tr("This order was cancelled"),
   }[live.phase];
 
   return (
     <div>
       <Link to="/orders" className="link-quiet -mt-4 mb-4">
-        <ArrowLeft className="size-4" aria-hidden /> My orders
+        <ArrowLeft className="size-4" aria-hidden /> {tr("My orders")}
       </Link>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-6">
@@ -86,7 +87,7 @@ function Tracking({ order }: { order: Order }) {
           )}
           <Card className="card-pad">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="eyebrow num">Order #{shortId(order.id)}</p>
+              <p className="eyebrow num">{tr("Order #")}{shortId(order.id)}</p>
               <StatusBadge status={order.status} />
             </div>
             <h1 className="h2 mt-3 md:text-[28px]">{headline}</h1>
@@ -94,16 +95,16 @@ function Tracking({ order }: { order: Order }) {
               <div className="mt-4 flex flex-wrap items-center gap-4 text-sm">
                 <span className="num flex items-center gap-2 font-semibold">
                   <Clock className="size-4 text-action" aria-hidden />
-                  Arrives in ~{minutes(live.etaSeconds)}
+                  {tr("Arrives in ~")}{minutes(live.etaSeconds)}
                   <span className="font-normal text-muted">
-                    (around {shortTime(new Date(Date.now() + live.etaSeconds * 1000).toISOString())})
+                    {tr("(around")} {shortTime(new Date(Date.now() + live.etaSeconds * 1000).toISOString())})
                   </span>
                 </span>
                 {live.distanceMeters != null && (
                   <span className="num flex items-center gap-2 text-muted"><MapPin className="size-4" aria-hidden /> {km(live.distanceMeters)}</span>
                 )}
                 {live.routes.some((r) => r.approximate) && (
-                  <span className="text-xs text-muted">ETA approximate (routing unavailable)</span>
+                  <span className="text-xs text-muted">{tr("ETA approximate (routing unavailable)")}</span>
                 )}
               </div>
             )}
@@ -116,28 +117,28 @@ function Tracking({ order }: { order: Order }) {
                 {live.courier && <span className="online-dot absolute -right-0.5 -top-0.5 ring-2 ring-surface" aria-hidden />}
               </div>
               <div className="min-w-0">
-                <p className="font-semibold">{live.courierName ?? "Courier assigned"}</p>
-                <p className="text-sm text-muted">{live.courier ? "Live location, updated every few seconds" : "Waiting for the courier's location"}</p>
+                <p className="font-semibold">{live.courierName ?? tr("Courier assigned")}</p>
+                <p className="text-sm text-muted">{live.courier ? tr("Live location, updated every few seconds") : tr("Waiting for the courier's location")}</p>
               </div>
             </Card>
           )}
           {verified?.downloadUrl && (
             <Card className="p-2">
               <p className="flex items-center gap-2 px-2 pb-3 pt-2 text-sm font-semibold">
-                <CircleCheck className="size-4 text-action" aria-hidden /> Delivery photo (verified)
+                <CircleCheck className="size-4 text-action" aria-hidden /> {tr("Delivery photo (verified)")}
               </p>
-              <img src={verified.downloadUrl} alt="Delivery proof" className="max-h-80 w-full rounded-[var(--radius-media)] object-cover" />
+              <img src={verified.downloadUrl} alt={tr("Delivery proof")} className="max-h-80 w-full rounded-[var(--radius-media)] object-cover" />
             </Card>
           )}
         </div>
         <div className="space-y-6 lg:sticky lg:top-[calc(var(--header-h,64px)+24px)]">
           <Card className="card-pad">
-            <h2 className="h3 mb-6">Status</h2>
+            <h2 className="h3 mb-6">{tr("Status")}</h2>
             <StatusTimeline order={order} />
           </Card>
           <Card className="card-pad">
             <h2 className="h3 mb-2">{order.restaurantName}</h2>
-            <p className="text-sm text-muted">To: {order.dropoffAddress}</p>
+            <p className="text-sm text-muted">{tr("To:")} {order.dropoffAddress}</p>
             {addressDetails(order.address) && <p className="text-sm text-muted">{addressDetails(order.address)}</p>}
             <p className="mb-4 text-sm text-muted">{paymentText(order.paymentMethod, order.paymentStatus)}</p>
             <ul className="num space-y-2 text-sm">
@@ -149,16 +150,16 @@ function Tracking({ order }: { order: Order }) {
               ))}
             </ul>
             <div className="num mt-4 space-y-2 border-t border-line-soft pt-4 text-sm">
-              <div className="flex justify-between text-muted"><span>Delivery</span><span>{money(order.deliveryFeeMinor)}</span></div>
-              <div className="flex justify-between text-lg font-bold"><span>Total</span><span>{money(order.totalMinor)}</span></div>
+              <div className="flex justify-between text-muted"><span>{tr("Delivery")}</span><span>{money(order.deliveryFeeMinor)}</span></div>
+              <div className="flex justify-between text-lg font-bold"><span>{tr("Total")}</span><span>{money(order.totalMinor)}</span></div>
             </div>
-            {live.phase === "done" && <Button className="mt-4 w-full" loading={repeat.isPending} onClick={() => repeat.mutate()}>Order again</Button>}
+            {live.phase === "done" && <Button className="mt-4 w-full" loading={repeat.isPending} onClick={() => repeat.mutate()}>{tr("Order again")}</Button>}
             {repeat.error && <ErrorBox>{repeat.error.message}</ErrorBox>}
             {order.status === "CREATED" && (
               <>
                 {cancel.error && <div className="mt-4"><ErrorBox>{errorMessage(cancel.error)}</ErrorBox></div>}
                 <Button variant="danger" className="mt-4 w-full" loading={cancel.isPending} onClick={() => cancel.mutate()}>
-                  Cancel order
+                  {tr("Cancel order")}
                 </Button>
               </>
             )}

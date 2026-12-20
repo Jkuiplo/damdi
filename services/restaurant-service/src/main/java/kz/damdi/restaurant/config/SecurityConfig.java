@@ -65,6 +65,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/**").permitAll()   // management port only, not routed by the gateway
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                .requestMatchers("/api/restaurants/*/translations").access(AuthorizationManagers.allOf(USER,
+                    AuthorityAuthorizationManager.hasAnyRole("ADMIN", "RESTAURANT_OWNER")))
                 .requestMatchers(HttpMethod.GET, "/api/restaurants/**").permitAll() // browsing needs no login
                 .requestMatchers("/internal/**").hasRole(Roles.SERVICE)
                 .anyRequest().access(USER))

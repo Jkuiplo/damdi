@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useDeferredValue, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Search, UtensilsCrossed } from "lucide-react";
@@ -27,7 +28,7 @@ export function RestaurantsPage() {
 
   return (
     <div>
-      <PageHeader title="What would you like to eat?" subtitle={`Restaurants delivering in ${runtimeConfig().city} right now`} />
+      <PageHeader title={tr("What would you like to eat?")} subtitle={tr("Restaurants delivering in {{v0}} right now", { v0: runtimeConfig().city })} />
       {ask && (
         <div className="mb-8">
           <RateFood key={ask.orderId} ratings={ask}
@@ -36,13 +37,13 @@ export function RestaurantsPage() {
       )}
       <div className="relative mb-4 max-w-xl">
         <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted" aria-hidden />
-        <input type="search" placeholder="Search restaurants or cuisines" value={q} onChange={(e) => setQ(e.target.value)}
-          className="field rounded-full! pl-12 shadow-[var(--shadow-sm)]" aria-label="Search restaurants" />
+        <input type="search" placeholder={tr("Search restaurants or cuisines")} value={q} onChange={(e) => setQ(e.target.value)}
+          className="field rounded-full! pl-12 shadow-[var(--shadow-sm)]" aria-label={tr("Search restaurants")} />
       </div>
       <div className="mb-8 flex items-center gap-4">
         {cuisines.length > 1 ? (
-          <div className="-mx-4 flex min-w-0 flex-1 gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] md:mx-0 md:px-0" role="group" aria-label="Cuisines">
-            <Chip selected={active === ""} aria-pressed={active === ""} onClick={() => setQ("")}>All</Chip>
+          <div className="-mx-4 flex min-w-0 flex-1 gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] md:mx-0 md:px-0" role="group" aria-label={tr("Cuisines")}>
+            <Chip selected={active === ""} aria-pressed={active === ""} onClick={() => setQ("")}>{tr("All")}</Chip>
             {cuisines.map((c) => (
               <Chip key={c} selected={active === c.toLowerCase()} aria-pressed={active === c.toLowerCase()} onClick={() => setQ(c)}>
                 {c}
@@ -52,14 +53,14 @@ export function RestaurantsPage() {
         ) : <div className="flex-1" />}
         {data && (
           <p className="num hidden shrink-0 text-sm text-muted sm:block" aria-live="polite">
-            {data.length} {data.length === 1 ? "place" : "places"}
+            {data.length} {data.length === 1 ? tr("place") : tr("places")}
           </p>
         )}
       </div>
       {isLoading && <Spinner />}
-      {error && <ErrorBox>Could not load restaurants.</ErrorBox>}
+      {error && <ErrorBox>{tr("Could not load restaurants.")}</ErrorBox>}
       {data && data.length === 0 && (
-        <EmptyState icon={<UtensilsCrossed />} title="Nothing found">Try another search.</EmptyState>
+        <EmptyState icon={<UtensilsCrossed />} title={tr("Nothing found")}>{tr("Try another search.")}</EmptyState>
       )}
       <div className={RESTAURANT_GRID}>
         {/* open ones first; sort is stable, so the server's order stays within each group */}

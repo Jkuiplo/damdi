@@ -672,3 +672,56 @@ Nothing is built for this yet (no Terraform/Kubernetes/CI, as agreed); this is t
 - The public OSRM server can be slow or rate-limited (see above).
 - Pictures are not resized on the server: a client that skips the app's downscaling can upload
   up to 5 MB, which is then shown as is.
+
+## Localization
+
+### Interface
+
+The SPA loads the language list and default from nginx's public `/config.json` before importing
+the router. i18next handles interpolation and fallback for static labels, including module-level
+navigation and status maps. Readable English phrases are the lookup keys. Missing values use the
+configured default, Russian, then English. Vite discovers the JSON catalogs at build time.
+React escapes rendered text. The app stores the choice locally, sets the document language and
+reloads the current URL to rebuild static labels and clear localized query results. Unsaved drafts
+can be lost on a language switch. Browser preferences are used for guests without a saved choice.
+For signed-in users, order-service stores a validated nullable language via the existing profile
+API and returns it on login. Times use the platform time zone and display formatting uses Intl.
+API status constants, free-form support messages, partner requests and order comments stay unchanged.
+
+### Catalogue
+
+Restaurant-service V5 records the configured source language on each restaurant, category and
+item. A repeatable migration updates insert defaults when configuration changes. Source columns
+remain authoritative. The translation_sources view exposes only name and description (name only
+for categories) to the worker. It never selects address, phone, contact, order or profile fields.
+One content_translations row per entity type, ID, field and target language stores the value,
+origin, source SHA-256, status, attempt count and scheduling metadata. An owner's manual save
+sets MANUAL and OK. A source change invalidates AUTO values in the same database transaction,
+while a MANUAL hash mismatch means review required. Deletion removes associated rows.
+Explicit reset gives the field back to AUTO. The audit event stores field names and language only.
+
+Public reads batch the translations for the returned objects. Each field uses a usable requested
+value, then source, then another nonempty usable value in language-code order. No provider call
+or provider diagnostic is part of a read. Search still matches source names and cuisines.
+Management and kitchen stop-list reads explicitly use the source. Internal item lookup remains
+source-only. Orders keep restaurant and item names and prices as placed, even after a language
+switch or a menu edit. All prices remain integer tiyn.
+
+### Failure handling and limits
+
+A scheduled scan adds missing targets in batches of 500 every five seconds, including existing
+menus and new languages. This trades a short discovery delay and recurring database scans for
+simple backfill without a broker. Each worker locks one due row using FOR UPDATE SKIP LOCKED,
+reserves a database-backed restaurant quota slot for the current minute and commits a 45-second
+lease. The provider runs without a transaction or checked-out connection. Only a matching lease,
+origin and source hash can commit the result. Interrupted jobs can be reclaimed. A crash after a
+remote call may cost a duplicate call, but cannot overwrite a newer edit.
+
+Yandex has a five-second try limit, at most three HTTP tries within twelve seconds and short
+backoff for timeout, network failure, 429 and 5xx. One field reservation covers those HTTP tries.
+Transient failures get up to five job attempts with 15, 30, 60 and 120 second delays.
+An auth error or three consecutive failures pause that replica for a minute. Other 4xx responses,
+malformed output and empty answers require explicit retry. Only a failure kind is retained.
+Translations are limited to 2,000 characters. Existing source limits are stricter.
+Manual mode stops discovery and delivery. Previously successful translations remain readable.
+Enabling the worker resumes queued work. No provider credentials appear in runtime web config.

@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { login } from "../../api/endpoints";
@@ -9,11 +10,11 @@ import { Logo } from "../../components/AppShell";
 
 // Seeded accounts (dev profile only), so a demo needs no typing.
 const DEMO = [
-  { label: "Customer", email: "customer@damdi.kz" },
-  { label: "Restaurant staff", email: "staff@damdi.kz" },
-  { label: "Restaurant owner", email: "owner@damdi.kz" },
-  { label: "Courier", email: "courier@damdi.kz" },
-  { label: "Admin", email: "admin@damdi.kz" },
+  { label: tr("Customer"), email: "customer@damdi.kz" },
+  { label: tr("Restaurant staff"), email: "staff@damdi.kz" },
+  { label: tr("Restaurant owner"), email: "owner@damdi.kz" },
+  { label: tr("Courier"), email: "courier@damdi.kz" },
+  { label: tr("Admin"), email: "admin@damdi.kz" },
 ];
 
 export function LoginPage() {
@@ -50,29 +51,29 @@ export function LoginPage() {
       <div className="enter w-full max-w-md space-y-6">
         <div className="flex flex-col items-center gap-4 text-center">
           <Link to="/" className="logo-link"><Logo /></Link>
-          <p className="text-sm text-muted">Food from the city's best kitchens, delivered.</p>
+          <p className="text-sm text-muted">{tr("Food from the city's best kitchens, delivered.")}</p>
         </div>
         <Card className="p-6 sm:p-8">
           {state?.expired && (
-            <Notice tone="ink" className="mb-6">Your session has ended. Please log in again.</Notice>
+            <Notice tone="ink" className="mb-6">{tr("Your session has ended. Please log in again.")}</Notice>
           )}
           <form className="space-y-4" onSubmit={submit}>
-            <Field label="Email">
+            <Field label={tr("Email")}>
               <Input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </Field>
-            <Field label="Password">
+            <Field label={tr("Password")}>
               <Input type="password" autoComplete="current-password" value={password}
                 onChange={(e) => setPassword(e.target.value)} required />
             </Field>
             {error && <ErrorBox>{error}</ErrorBox>}
-            <Button type="submit" size="lg" loading={busy} className="w-full">Log in</Button>
+            <Button type="submit" size="lg" loading={busy} className="w-full">{tr("Log in")}</Button>
           </form>
           <p className="mt-6 text-center text-sm text-muted">
-            New here? <Link to="/register" state={{ from }} className="link">Create an account</Link>
+            {tr("New here?")} <Link to="/register" state={{ from }} className="link">{tr("Create an account")}</Link>
           </p>
         </Card>
         <Card className="p-4 sm:p-6">
-          <p className="eyebrow mb-4">Demo accounts · password demo1234</p>
+          <p className="eyebrow mb-4">{tr("Demo accounts · password demo1234")}</p>
           <div className="flex flex-wrap gap-2">
             {DEMO.map((d) => (
               <Button key={d.email} variant="secondary" size="sm" disabled={busy}

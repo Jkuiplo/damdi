@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import type { OrderStatus } from "../api/types";
 
 // Status is never color-alone: the label is always printed. Waiting = neutral, in the kitchen =
@@ -13,13 +14,13 @@ const styles: Record<OrderStatus, string> = {
 };
 
 export const statusLabel: Record<OrderStatus, string> = {
-  CREATED: "New",
-  ACCEPTED: "Accepted",
-  PREPARING: "Preparing",
-  READY: "Ready for pickup",
-  PICKED_UP: "On the way",
-  DELIVERED: "Delivered",
-  CANCELLED: "Cancelled",
+  CREATED: tr("New"),
+  ACCEPTED: tr("Accepted"),
+  PREPARING: tr("Preparing"),
+  READY: tr("Ready for pickup"),
+  PICKED_UP: tr("On the way"),
+  DELIVERED: tr("Delivered"),
+  CANCELLED: tr("Cancelled"),
 };
 
 export function StatusBadge({ status }: { status: OrderStatus }) {

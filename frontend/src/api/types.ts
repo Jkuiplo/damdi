@@ -5,6 +5,7 @@ export type Role = "CUSTOMER" | "RESTAURANT_STAFF" | "RESTAURANT_OWNER" | "COURI
 export type OrderStatus = "CREATED" | "ACCEPTED" | "PREPARING" | "READY" | "PICKED_UP" | "DELIVERED" | "CANCELLED";
 
 export interface User {
+  language?: string | null;
   id: string;
   email: string;
   fullName: string;
@@ -254,6 +255,7 @@ export type AuditAction =
 
 /** restaurant-service's audit log (restaurants and menus) */
 export type RestaurantAuditAction =
+  | "TRANSLATION_UPDATED"
   | "RESTAURANT_CREATED" | "RESTAURANT_UPDATED" | "RESTAURANT_ACTIVATED" | "RESTAURANT_DEACTIVATED"
   | "RESTAURANT_PAUSED" | "RESTAURANT_RESUMED" | "OPENING_HOURS_CHANGED"
   | "CATEGORY_CREATED" | "CATEGORY_UPDATED" | "CATEGORY_DELETED"

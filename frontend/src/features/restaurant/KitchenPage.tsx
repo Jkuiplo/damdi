@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChefHat, Clock, Inbox } from "lucide-react";
@@ -13,16 +14,16 @@ import { TodayTiles } from "./TodayTiles";
 
 // Columns of the live queue. Staff never see prices or totals (the API omits them).
 const COLUMNS: { status: OrderStatus; title: string }[] = [
-  { status: "CREATED", title: "New" },
-  { status: "ACCEPTED", title: "Accepted" },
-  { status: "PREPARING", title: "Preparing" },
-  { status: "READY", title: "Ready / waiting for courier" },
+  { status: "CREATED", title: tr("New") },
+  { status: "ACCEPTED", title: tr("Accepted") },
+  { status: "PREPARING", title: tr("Preparing") },
+  { status: "READY", title: tr("Ready / waiting for courier") },
 ];
 
 const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: string }>> = {
-  CREATED: { to: "ACCEPTED", label: "Accept" },
-  ACCEPTED: { to: "PREPARING", label: "Start cooking" },
-  PREPARING: { to: "READY", label: "Mark ready" },
+  CREATED: { to: "ACCEPTED", label: tr("Accept") },
+  ACCEPTED: { to: "PREPARING", label: tr("Start cooking") },
+  PREPARING: { to: "READY", label: tr("Mark ready") },
 };
 
 export function KitchenPage() {
@@ -59,10 +60,10 @@ export function KitchenPage() {
 
   return (
     <div>
-      <PageHeader title="Order queue" subtitle="Updates automatically" />
+      <PageHeader title={tr("Order queue")} subtitle={tr("Updates automatically")} />
       <TodayTiles restaurantId={restaurantId} />
       {move.error && <div className="mb-4"><ErrorBox>{errorMessage(move.error)}</ErrorBox></div>}
-      {data?.length === 0 && <EmptyState icon={<ChefHat />} title="No open orders">New orders appear here automatically.</EmptyState>}
+      {data?.length === 0 && <EmptyState icon={<ChefHat />} title={tr("No open orders")}>{tr("New orders appear here automatically.")}</EmptyState>}
       <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
         {COLUMNS.map((col) => {
           const orders = data?.filter((o) => o.status === col.status) ?? [];
@@ -90,7 +91,7 @@ export function KitchenPage() {
       </div>
       {onTheWay.length > 0 && (
         <p className="num mt-6 text-sm text-muted">
-          On the way to customers: {onTheWay.map((o) => `#${shortId(o.id)}`).join(", ")}
+          {tr("On the way to customers:")} {onTheWay.map((o) => `#${shortId(o.id)}`).join(", ")}
         </p>
       )}
       {cancelling && (
@@ -108,28 +109,28 @@ function TicketCard({ order, busy, onNext, onCancel, fresh = false }: {
   const readyBy = new Date(new Date(order.createdAt).getTime() + order.prepMinutes * 60_000);
   const late = order.status !== "READY" && readyBy < new Date();
   return (
-    <Card label={`Order #${shortId(order.id)}`} className={`enter p-4 ${fresh ? "fresh" : ""} ${late ? "border-danger/40" : ""}`}>
+    <Card label={tr("Order #{{v0}}", { v0: shortId(order.id) })} className={`enter p-4 ${fresh ? "fresh" : ""} ${late ? "border-danger/40" : ""}`}>
       <p className="num flex items-center justify-between gap-2 text-[15px] font-bold tracking-tight">
         #{shortId(order.id)}
         {order.status === "CREATED" && (
-          <span className="rounded-full bg-ink px-2 py-1 text-[11px] font-bold tracking-[0.08em] text-on-dark">NEW</span>
+          <span className="rounded-full bg-ink px-2 py-1 text-[11px] font-bold tracking-[0.08em] text-on-dark">{tr("NEW")}</span>
         )}
       </p>
       <p className={`num mt-1 flex items-center gap-1 text-[13px] ${late ? "font-semibold text-danger" : "text-muted"}`}>
-        <Clock className="size-3.5 shrink-0" aria-hidden /> {shortTime(order.createdAt)} · ready by {shortTime(readyBy.toISOString())}{late && " (late)"}
+        <Clock className="size-3.5 shrink-0" aria-hidden /> {shortTime(order.createdAt)} {tr("· ready by")} {shortTime(readyBy.toISOString())}{late && tr(" (late)")}
       </p>
       <ul className="my-3 space-y-1 text-[15px]">
         {order.items.map((i) => <li key={i.menuItemId}><b className="num">{i.quantity}×</b> {i.name}</li>)}
       </ul>
-      {order.contactPhone && <a className="link mb-2 inline-block" href={`tel:${order.contactPhone.replace(/[^+0-9]/g, "")}`}>Call customer · {order.contactPhone}</a>}
-      {order.comment && <p className="mb-3 rounded-[12px] bg-surface-2 px-3 py-2 text-[13px] ring-1 ring-inset ring-line">Note: {order.comment}</p>}
+      {order.contactPhone && <a className="link mb-2 inline-block" href={`tel:${order.contactPhone.replace(/[^+0-9]/g, "")}`}>{tr("Call customer ·")} {order.contactPhone}</a>}
+      {order.comment && <p className="mb-3 rounded-[12px] bg-surface-2 px-3 py-2 text-[13px] ring-1 ring-inset ring-line">{tr("Note:")} {order.comment}</p>}
       {order.status === "READY" && (
-        <p className="mb-3 text-[13px] text-muted">{order.courierId ? "Courier assigned, on the way" : "Waiting for a courier"}</p>
+        <p className="mb-3 text-[13px] text-muted">{order.courierId ? tr("Courier assigned, on the way") : tr("Waiting for a courier")}</p>
       )}
       <div className="flex flex-wrap gap-2">
         {next && <Button size="sm" className="flex-1" loading={busy} onClick={onNext}>{next.label}</Button>}
         <Button variant="danger" size="sm" disabled={busy} onClick={onCancel}>
-          {order.status === "CREATED" ? "Reject" : "Cancel"}
+          {order.status === "CREATED" ? tr("Reject") : tr("Cancel")}
         </Button>
       </div>
     </Card>
@@ -142,11 +143,11 @@ function CancelDialog({ order, busy, onClose, onConfirm, closeRef }: {
 }) {
   const [reason, setReason] = useState("");
   return (
-    <Overlay kind="modal" title={`${order.status === "CREATED" ? "Reject" : "Cancel"} order #${shortId(order.id)}?`}
-      subtitle="The customer will see this reason." onClose={onClose} busy={busy} closeRef={closeRef}>
+    <Overlay kind="modal" title={tr("{{v0}} order #{{v1}}?", { v0: order.status === "CREATED" ? tr("Reject") : tr("Cancel"), v1: shortId(order.id) })}
+      subtitle={tr("The customer will see this reason.")} onClose={onClose} busy={busy} closeRef={closeRef}>
       <form className="px-4 pb-6 sm:px-6" onSubmit={(e) => { e.preventDefault(); if (reason.trim()) onConfirm(reason.trim()); }}>
-        <Field label="Reason">
-          <Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Out of an ingredient" />
+        <Field label={tr("Reason")}>
+          <Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder={tr("e.g. Out of an ingredient")} />
         </Field>
         <CancelActions busy={busy} disabled={!reason.trim()} />
       </form>
@@ -158,8 +159,8 @@ function CancelActions({ busy, disabled }: { busy: boolean; disabled: boolean })
   const close = useOverlayClose();
   return (
     <div className="mt-6 flex justify-end gap-2">
-      <Button type="button" variant="ghost" onClick={close} disabled={busy}>Back</Button>
-      <Button type="submit" variant="danger" loading={busy} disabled={disabled}>Confirm</Button>
+      <Button type="button" variant="ghost" onClick={close} disabled={busy}>{tr("Back")}</Button>
+      <Button type="submit" variant="danger" loading={busy} disabled={disabled}>{tr("Confirm")}</Button>
     </div>
   );
 }

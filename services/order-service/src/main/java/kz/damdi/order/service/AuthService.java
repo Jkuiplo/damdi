@@ -34,6 +34,8 @@ import org.springframework.transaction.annotation.Transactional;
 /** Login, registration and the user's own account (profile, password). */
 @Service
 public class AuthService {
+    @org.springframework.beans.factory.annotation.Value("${SUPPORTED_LANGUAGES:ru,kk,en}")
+    private List<String> supportedLanguages;
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
@@ -125,9 +127,14 @@ public class AuthService {
             user.setPhone(phone.isEmpty() ? null : phone);
             changed.add("phone");
         }
+        if (req.language() != null && !req.language().equals(user.getLanguage())) {
+            if (!supportedLanguages.contains(req.language())) throw ApiException.badRequest("Unsupported language");
+            user.setLanguage(req.language());
+            changed.add("language");
+        }
         if (!changed.isEmpty()) {
             user.touch(clock.instant());
-            if (user.getCourierId() != null) {
+            if (user.getCourierId() != null && (changed.contains("phone") || changed.contains("fullName"))) {
                 courierClient.sync(user.getId(), user.getFullName(), user.getPhone() == null ? "" : user.getPhone(), null);
             }
             audit.record(me, AuditAction.PROFILE_UPDATED, AuditService.USER, user.getId(), Map.of("fields", changed));

@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import type { DeliveryAddress, PaymentMethod, PaymentStatus } from "../api/types";
 
 /**
@@ -13,24 +14,24 @@ export function splitStreetLabel(label: string): { street: string; building: str
 export function addressDetails(a: DeliveryAddress | null | undefined): string {
   if (!a) return "";
   return [
-    a.apartment && `apt ${a.apartment}`,
-    a.entrance && `entrance ${a.entrance}`,
-    a.floor && `floor ${a.floor}`,
-    a.intercom && `intercom ${a.intercom}`,
+    a.apartment && tr("apt {{v0}}", { v0: a.apartment }),
+    a.entrance && tr("entrance {{v0}}", { v0: a.entrance }),
+    a.floor && tr("floor {{v0}}", { v0: a.floor }),
+    a.intercom && tr("intercom {{v0}}", { v0: a.intercom }),
   ].filter(Boolean).join(" · ");
 }
 
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
-  CASH: "Cash to the courier",
-  CARD: "Card (demo)",
+  CASH: tr("Cash to the courier"),
+  CARD: tr("Card (demo)"),
 };
 
 /** What the customer, courier and admin read about the money. */
 export function paymentText(method: PaymentMethod, status: PaymentStatus): string {
   switch (status) {
-    case "PAY_ON_DELIVERY": return "Cash on delivery";
-    case "PAID": return method === "CARD" ? "Paid by card (demo)" : "Paid in cash";
-    case "REFUNDED": return "Refunded to card (demo)";
-    case "NOT_PAID": return "Not paid (cancelled)";
+    case "PAY_ON_DELIVERY": return tr("Cash on delivery");
+    case "PAID": return method === "CARD" ? tr("Paid by card (demo)") : tr("Paid in cash");
+    case "REFUNDED": return tr("Refunded to card (demo)");
+    case "NOT_PAID": return tr("Not paid (cancelled)");
   }
 }

@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { Marker } from "react-map-gl/maplibre";
 import { Bike, Home, Store } from "lucide-react";
 import type { LatLng } from "../lib/geo";
@@ -16,18 +17,18 @@ function Pin({ at, color, label, children }: { at: LatLng; color: string; label:
 }
 
 export const PickupPin = ({ at }: { at: LatLng }) => (
-  <Pin at={at} color="bg-ink text-on-dark" label="Restaurant (pickup)"><Store className="size-4" aria-hidden /></Pin>
+  <Pin at={at} color="bg-ink text-on-dark" label={tr("Restaurant (pickup)")}><Store className="size-4" aria-hidden /></Pin>
 );
 
 export const DropoffPin = ({ at }: { at: LatLng }) => (
-  <Pin at={at} color="bg-action text-on-dark" label="Delivery address"><Home className="size-4" aria-hidden /></Pin>
+  <Pin at={at} color="bg-action text-on-dark" label={tr("Delivery address")}><Home className="size-4" aria-hidden /></Pin>
 );
 
 /** The courier, drawn at an already-animated position (see useAnimatedPosition). */
 export function CourierMarker({ at, heading }: { at: LatLng; heading?: number | null }) {
   return (
     <Marker longitude={at.lng} latitude={at.lat} anchor="center">
-      <div className="relative" aria-label="Courier" title="Courier">
+      <div className="relative" aria-label={tr("Courier")} title={tr("Courier")}>
         <span className="absolute inset-0 -m-2 rounded-full bg-action/30 motion-safe:animate-ping" />
         <div
           className={`relative flex size-10 items-center justify-center rounded-full border-[3px] border-surface bg-ink text-on-dark ${

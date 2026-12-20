@@ -2,6 +2,7 @@ package kz.damdi.restaurant.audit;
 
 /** What can show up in restaurant-service's audit log. */
 public enum AuditAction {
+    TRANSLATION_UPDATED,
     RESTAURANT_CREATED,
     RESTAURANT_UPDATED,        // details.fields = names of the changed fields
     RESTAURANT_ACTIVATED,
