@@ -1,6 +1,8 @@
 # Demo images
 
-All photos are from Wikimedia Commons and dedicated to the public domain (**CC0**): no
+## Original demo catalogue
+
+The 12 photos listed below are from Wikimedia Commons and dedicated to the public domain (**CC0**): no
 attribution is required, the sources are listed anyway. They were cropped to 800×600 and
 re-encoded as JPEG (metadata removed). Only used by the dev seed (`minio-init.sh` uploads them,
 `R__demo_data.sql` points at them).
@@ -19,3 +21,9 @@ re-encoded as JPEG (metadata removed). Only used by the dev seed (`minio-init.sh
 | `chicken-ramen.jpg` | Chicken ramen | [Soymilk ramen - Goemon Ramen Bar.jpg](https://commons.wikimedia.org/wiki/File:Soymilk_ramen_-_Goemon_Ramen_Bar.jpg) | Andy Li | CC0 |
 | `classic-smash.jpg` | Classic smash | [Hamburger (9).jpg](https://commons.wikimedia.org/wiki/File:Hamburger_(9).jpg) | Miansari66 | CC0 |
 | `fries.jpg` | Fries | [French fries 🍟.jpg](https://commons.wikimedia.org/wiki/File:French_fries_%F0%9F%8D%9F.jpg) | Fumikas Sagisavas | CC0 |
+
+## Дополнительный каталог (V6)
+
+Изображения блюд получены из сохранённых меню ресторанов сервиса Яндекс Еда (`eda.yandex`, относительные `/images/...` URI) и используются только в учебной демонстрации Dämdi. Файлы в `seed-images/` оптимизированы для демонстрационного каталога; это не означает передачу прав на изображения или официальную аффилиацию брендов с Dämdi.
+
+Обложки ресторанов (`*-preview.jpg`) предоставлены пользователем. Обозначение CC0 из первого раздела на дополнительные изображения не распространяется. Перед публикацией проверьте права на их использование.
