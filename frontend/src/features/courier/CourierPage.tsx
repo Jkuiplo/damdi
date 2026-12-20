@@ -1,6 +1,8 @@
 import { tr } from "../../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Banknote, Bike, ChefHat, CreditCard, MapPin, Navigation, PackageCheck, Phone, Power, Store } from "lucide-react";
+import { useState } from "react";
+import { CourierStats } from "./CourierStats";
+import { BarChart3, Banknote, Bike, ChefHat, CreditCard, MapPin, Navigation, PackageCheck, Phone, Power, Store } from "lucide-react";
 import { availableOrders, claimOrder, courierMe, courierOrders, setAvailability, transition } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import type { Order } from "../../api/types";
@@ -17,6 +19,7 @@ import { PhotoUpload } from "./PhotoUpload";
 import { useLocationReporter, type ReporterState } from "./useLocationReporter";
 
 export function CourierPage() {
+  const [showStats, setShowStats] = useState(false);
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: ["courier-me"], queryFn: courierMe, refetchInterval: 15_000 });
   const online = !!me.data?.available;
@@ -42,14 +45,18 @@ export function CourierPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title={tr("Hi, {{v0}}", { v0: me.data!.name.split(" ")[0] })} subtitle={<LocationStatus state={gps.state} problem={gps.problem} />}
-        actions={
-          <Button variant={online ? "secondary" : "primary"} size="lg" loading={toggle.isPending} onClick={() => toggle.mutate()}>
+        actions={<>
+          <Button variant={showStats ? "ink" : "secondary"} aria-expanded={showStats} onClick={() => setShowStats(v => !v)}>
+            <BarChart3 className="size-4" aria-hidden /> {tr("My statistics")}
+          </Button>
+          <Button variant={online ? "secondary" : "primary"} loading={toggle.isPending} onClick={() => toggle.mutate()}>
             <Power className="size-4" aria-hidden /> {online ? tr("Go offline") : tr("Go online")}
           </Button>
-        } />
+        </>} />
       {toggle.error && <div className="mb-6"><ErrorBox>{errorMessage(toggle.error)}</ErrorBox></div>}
 
       <OfferCards online={online} />
+      {showStats && <CourierStats courierId={me.data!.id} />}
 
       <h2 className="eyebrow mb-4">{tr("My deliveries")}</h2>
       <div className="mb-12 space-y-6">

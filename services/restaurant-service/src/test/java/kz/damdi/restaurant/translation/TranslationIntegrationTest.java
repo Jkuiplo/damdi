@@ -20,6 +20,28 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class TranslationIntegrationTest {
     @Container static PostgreSQLContainer pg = new PostgreSQLContainer("postgres:17-alpine");
 
+    @Test void devCatalogueHasCompleteOfflineTranslations() {
+        var ds = new DriverManagerDataSource(pg.getJdbcUrl(),
+            pg.getUsername(), pg.getPassword());
+        ds.setSchema("dev_catalog");
+        var flyway = Flyway.configure().dataSource(ds).schemas("dev_catalog")
+            .locations("classpath:db/migration", "classpath:db/seed")
+            .placeholders(Map.of("sourceLanguage", "ru")).load();
+        flyway.migrate();
+        assertThat(flyway.migrate().migrationsExecuted).isZero();
+        var db = JdbcClient.create(ds);
+        assertThat(db.sql("SELECT count(*) FROM restaurants WHERE cuisine='Японская кухня'")
+            .query(Integer.class).single()).isEqualTo(2);
+        assertThat(db.sql("""
+            SELECT count(*) FROM translation_sources s
+            CROSS JOIN (VALUES ('kk'), ('en')) v(lang)
+            LEFT JOIN content_translations t ON t.entity_type=s.entity_type AND t.entity_id=s.entity_id
+              AND t.field=s.field AND t.lang=v.lang AND t.status='OK' AND t.due IS NULL
+              AND t.source_hash=s.hash AND trim(t.value)<>'' AND t.value<>s.source_text||' ['||v.lang||']'
+            WHERE trim(s.source_text)<>'' AND (s.source_language<>'ru' OR t.id IS NULL)
+            """).query(Integer.class).single()).isZero();
+    }
+
     @Test void locksRacesAndRetry() throws Exception {
         var ds = new DriverManagerDataSource(pg.getJdbcUrl(), pg.getUsername(), pg.getPassword());
         Flyway.configure().dataSource(ds).placeholders(Map.of("sourceLanguage","ru")).load().migrate();

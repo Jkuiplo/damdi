@@ -32,11 +32,11 @@ export function StopListPage() {
             <h2 className="h3 px-4 pb-2 pt-4">{c.name}</h2>
             <ul>
               {c.items.map((item) => (
-                <li key={item.id} className="row-hover flex items-center gap-4 rounded-[var(--radius-field)] px-4 py-1">
-                  <span className={`min-w-0 flex-1 ${item.available ? "" : "text-muted line-through"}`}>{item.name}</span>
-                  <span className="num text-sm text-muted">{money(item.priceMinor)}</span>
-                  <Switch checked={!item.available} onChange={() => toggle.mutate(item)} label={tr("{{v0}} sold out", { v0: item.name })}>
-                    <span className="w-16">{tr("Sold out")}</span>
+                <li key={item.id} className="row-hover grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] rounded-[var(--radius-field)] px-4 py-1">
+                  <span className={`min-w-0 [overflow-wrap:anywhere] ${item.available ? "" : "text-muted line-through"}`}>{item.name}</span>
+                  <span className="num whitespace-nowrap text-sm text-muted">{money(item.priceMinor)}</span>
+                  <Switch className="max-sm:col-span-2 max-sm:justify-self-end" checked={!item.available} onChange={() => toggle.mutate(item)} label={tr("{{v0}} sold out", { v0: item.name })}>
+                    <span>{tr("Sold out")}</span>
                   </Switch>
                 </li>
               ))}

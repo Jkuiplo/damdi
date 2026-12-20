@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.UUID;
 import kz.damdi.order.api.ApiException;
 import kz.damdi.order.api.dto.AnalyticsDto;
+import kz.damdi.order.api.dto.CourierAnalyticsDto;
 import kz.damdi.order.config.DamdiProperties;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -31,6 +32,39 @@ public class AnalyticsService {
     public AnalyticsService(JdbcClient jdbc, DamdiProperties props) {
         this.jdbc = jdbc;
         this.zone = ZoneId.of(props.analytics().timezone());
+    }
+
+    @Transactional(readOnly = true)
+    public CourierAnalyticsDto courier(UUID courierId, int days) {
+        if (courierId == null) throw ApiException.forbidden("Courier profile required");
+        if (days < 1 || days > MAX_RANGE_DAYS) throw ApiException.badRequest("Invalid date range");
+        LocalDate today = LocalDate.now(zone);
+        LocalDate start = today.minusDays(days - 1L);
+        // Count each completed delivery once, in the local day of its final delivery event.
+        var byDay = new HashMap<LocalDate, CourierAnalyticsDto.Day>();
+        jdbc.sql("""
+                SELECT (h.finished AT TIME ZONE :tz)::date AS day, count(*) AS delivered,
+                       sum(o.delivery_fee_minor) AS earnings
+                FROM orders o
+                CROSS JOIN LATERAL (
+                    SELECT max(changed_at) AS finished FROM order_status_history
+                    WHERE order_id=o.id AND to_status='DELIVERED'
+                ) h
+                WHERE o.courier_id=:id AND o.status='DELIVERED'
+                  AND h.finished >= :start AND h.finished < :end
+                GROUP BY 1
+                """)
+            .param("id", courierId).param("tz", zone.getId())
+            .param("start", Timestamp.from(start.atStartOfDay(zone).toInstant()))
+            .param("end", Timestamp.from(today.plusDays(1).atStartOfDay(zone).toInstant()))
+            .query((rs, n) -> new CourierAnalyticsDto.Day(rs.getObject("day", LocalDate.class),
+                rs.getLong("delivered"), rs.getLong("earnings")))
+            .list().forEach(d -> byDay.put(d.day(), d));
+        var daily = start.datesUntil(today.plusDays(1))
+            .map(d -> byDay.getOrDefault(d, new CourierAnalyticsDto.Day(d, 0, 0))).toList();
+        long count = daily.stream().mapToLong(CourierAnalyticsDto.Day::delivered).sum();
+        long fees = daily.stream().mapToLong(CourierAnalyticsDto.Day::earningsMinor).sum();
+        return new CourierAnalyticsDto(start, today, count, fees, count == 0 ? 0 : Math.round((double) fees / count), daily);
     }
 
     /** restaurantId == null means the whole platform. */

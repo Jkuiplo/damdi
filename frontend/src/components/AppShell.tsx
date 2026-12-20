@@ -54,7 +54,7 @@ const NAV: Record<Role, NavItem[]> = {
 export function Logo({ compact = false }: { compact?: boolean }) {
   // compact: just the mark on phones, the full wordmark from sm up
   return (
-    <span className="flex items-center">
+    <span className="brand-logo flex items-center">
       <img src="/logo.png" alt={APP_NAME} width={154} height={36} className={`h-9 w-auto ${compact ? "max-sm:hidden" : ""}`} />
       {compact && <img src="/logo-mark.png" alt={APP_NAME} width={37} height={36} className="h-9 w-auto sm:hidden" />}
     </span>
@@ -76,7 +76,7 @@ function ConnectionBanner() {
       window.removeEventListener("offline", update);
     };
   }, []);
-  return online ? null : <div role="alert" className="bg-danger p-2 text-center text-white">{tr("Offline · waiting for connection")}</div>;
+  return online ? null : <div role="alert" className="bg-danger p-2 text-center text-on-dark">{tr("Offline · waiting for connection")}</div>;
 }
 
 function OrderUpdates() {

@@ -1,4 +1,16 @@
 {
+  "Deliveries by day": "Доставки по дням",
+  "Earnings": "Заработок",
+  "Earnings by day": "Заработок по дням",
+  "Average per delivery": "В среднем за доставку",
+  "Period total": "За период",
+  "Based on delivery fees for completed orders.": "Сумма рассчитана по стоимости доставки завершённых заказов.",
+  "Estimated earnings": "Расчётный заработок",
+  "My statistics": "Моя статистика",
+  "Dark": "Тёмная",
+  "Light": "Светлая",
+  "Theme": "Тема",
+  "Language and theme": "Язык и тема",
   "Accept": "Принять",
   "Request failed": "Ошибка запроса",
   "Request timed out. Check your connection and try again.": "Время ожидания истекло. Проверьте соединение и повторите попытку.",
@@ -519,7 +531,7 @@
   "The kitchen starts when you order.": "Кухня начинает готовить после заказа.",
   "Live tracking": "На карте в пути",
   "See the courier move on the real route, with ETA.": "Следите за маршрутом курьера и временем прибытия.",
-  "Photo proof": "Фотоподтверждение",
+  "Photo proof": "Фото доставки",
   "Every delivery is confirmed with a checked photo.": "Каждую доставку подтверждает проверенное фото.",
   "Restaurants in": "Рестораны ·",
   "You'll be asked to log in or create an account before you order.": "Перед заказом нужно войти или создать аккаунт.",
@@ -710,5 +722,5 @@
   "1 open order": "Один активный заказ",
   "{{v0}} couriers online": "Курьеров на линии: {{v0}}",
   "1 courier online": "Один курьер на линии",
-  "Food from {{city}}'s best kitchens,": "Лучшие рестораны · {{city}} —"
+  "Food from {{city}}'s best kitchens,": "{{city}} — лучшие рестораны"
 }

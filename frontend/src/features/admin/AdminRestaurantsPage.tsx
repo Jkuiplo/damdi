@@ -1,3 +1,4 @@
+import { cuisineLabel } from "../../lib/cuisine";
 import { tr } from "../../i18n";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -72,7 +73,7 @@ export function AdminRestaurantsPage() {
           <Card key={r.id} label={r.name} index={i} className="enter flex flex-wrap items-center gap-4 p-2 pr-4">
             <Picture src={r.imageUrl} text={r.name} className={`size-20 shrink-0 rounded-[var(--radius-media)] text-lg ${r.active ? "" : "opacity-55 grayscale"}`} />
             <div className="min-w-0 flex-1 py-2">
-              <p className="h3 truncate">{r.name} <span className="text-sm font-normal tracking-normal text-muted">· {r.cuisine}</span></p>
+              <p className="h3 truncate">{r.name} <span className="text-sm font-normal tracking-normal text-muted">· {cuisineLabel(r.cuisine)}</span></p>
               <p className="mt-1 truncate text-sm text-muted">{r.address}</p>
               <div className="mt-2"><StatusLine r={r} /></div>
             </div>

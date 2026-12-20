@@ -93,6 +93,7 @@ class OrderRoleMatrixTest {
             row("GET", "/api/orders/courier?active=true",                                 "U    F    F     F   A    F     F  F"),
 
             row("GET", "/api/analytics/restaurants/" + R,                                 "U    F    F     A   F    A     F  F"),
+            row("GET", "/api/analytics/courier",                                          "U    F    F     F   A    F     F  F"),
             row("GET", "/api/analytics/platform",                                         "U    F    F     F   F    A     F  F"),
 
             row("GET", "/api/admin/orders",                                               "U    F    F     F   F    A     F  F"),

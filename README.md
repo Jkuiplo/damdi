@@ -32,7 +32,7 @@ Compose reads these settings from `deploy/compose/.env`. Recreate the affected c
 |---|---|---|
 | `SUPPORTED_LANGUAGES` | `ru,kk,en` | Comma-separated lowercase language codes shared by the web app, order-service and restaurant-service |
 | `DEFAULT_LANGUAGE` | `ru` | UI fallback and source language for existing rows at migration and new rows on insert |
-| `TRANSLATION_PROVIDER` | `demo` | Offline suffix such as `[kk]`. Use `none` for manual edits only or `yandex` for paid translation |
+| `TRANSLATION_PROVIDER` | `none` | Serve saved translations. Use `demo` for simulated suffixes or `yandex` for paid translation |
 | `TRANSLATION_FIELDS_PER_MINUTE` | `60` | Per-restaurant limit across replicas, including later job attempts |
 | `TRANSLATION_DEMO_FAIL` | `false` | Simulate a provider outage in demo mode |
 | `YANDEX_TRANSLATE_API_KEY` | empty | Yandex Cloud service account API key with the `ai.translate.user` role |
@@ -47,7 +47,7 @@ YANDEX_TRANSLATE_API_KEY=<service account API key>
 YANDEX_FOLDER_ID=<folder ID>
 ```
 
-Choose the correct source language **before migration**. The development seed is in English.
+Choose the correct source language **before migration**. The dev catalogue uses Russian sources and V7 supplies Kazakh and English from `deploy/catalog-data/translations.json`. New content falls back to its source until translated manually or by an enabled provider.
 Existing text stays untouched. A real provider may bill for the entire missing catalogue on startup.
 Use separate development and production databases. Demo translations already marked OK are retained
 if you change providers. See [Yandex Translate](https://yandex.cloud/en/docs/translate/api-ref/Translation/translate).

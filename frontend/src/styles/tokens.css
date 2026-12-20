@@ -86,3 +86,36 @@
   --radius-drawer: 26px;
   --radius-sheet: 28px;     /* sheets, modals, banners */
 }
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0d1516;
+  --surface: #162122;
+  --surface-2: #1c2b2c;
+  --line: #394b4b;
+  --line-soft: #29393a;
+  --ink: #eff7f4;
+  --muted: #afc2bf;
+  --action: #57ddbc;
+  --action-hover: #89efd4;
+  --action-tint: #153e37;
+  --spark: #ffb071;
+  --danger: #ff927f;
+  --danger-hover: #ffb3a5;
+  --danger-tint: #462724;
+  --success: #62dc98;
+  --placeholder: #263637;
+  --grabber: #526767;
+  --on-dark: #09201c;
+  --glass-bar: rgba(13, 21, 22, .88);
+  --glass-bar-solid: var(--bg);
+  --glass-chip: rgba(22, 33, 34, .9);
+  --glass-chip-solid: var(--surface);
+  --glass-highlight: rgba(255, 255, 255, .07);
+  --glass-hairline: rgba(255, 255, 255, .12);
+  --scrim: rgba(0, 5, 7, .68);
+  --field-ring: rgba(87, 221, 188, .18);
+  --shadow-sm: 0 2px 5px rgba(0, 0, 0, .14);
+  --shadow-hover: 0 14px 34px -12px rgba(0, 0, 0, .55);
+  --shadow-overlay: 0 24px 80px rgba(0, 0, 0, .52);
+}

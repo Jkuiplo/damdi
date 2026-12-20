@@ -21,7 +21,7 @@ interface TranslationProvider {
 class TranslationConfig {
     @Bean
     TranslationProvider provider(Environment env) {
-        return switch (env.getProperty("TRANSLATION_PROVIDER", "demo")) {
+        return switch (env.getProperty("TRANSLATION_PROVIDER", "none")) {
             case "none" -> TranslationProvider.NONE;
             case "demo" -> (text, from, to) -> env.getProperty("TRANSLATION_DEMO_FAIL", Boolean.class, false)
                 ? TranslationProvider.Result.failed("HTTP_503", true)

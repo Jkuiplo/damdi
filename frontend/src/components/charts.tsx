@@ -9,11 +9,11 @@ import { useState, type ReactNode } from "react";
 import {
   Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
-import { token } from "../lib/tokens";
+
 import { Card, Segmented } from "./ui";
 
-// chart libraries need real color strings: read them from the tokens once per render
-const colors = () => ({ series: token("action"), grid: token("line-soft"), axis: token("muted"), cursor: token("action-tint") });
+// SVG variables follow live theme changes without remounting the chart.
+const colors = () => ({ series: "var(--action)", grid: "var(--line-soft)", axis: "var(--muted)", cursor: "var(--action-tint)" });
 
 /** A big number with an uppercase label above it. tone "danger" when the number is bad news. */
 export function KpiTile({ label, value, hint, tone }: { label: string; value: string; hint?: ReactNode; tone?: "danger" }) {

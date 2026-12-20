@@ -108,6 +108,10 @@ export const restaurantAnalytics = (id: string, from: string, to: string) =>
   api<Analytics>(`/api/analytics/restaurants/${id}?from=${from}&to=${to}`);
 export const platformAnalytics = (from: string, to: string) =>
   api<Analytics>(`/api/analytics/platform?from=${from}&to=${to}`);
+export const courierAnalytics = (days: number) => api<{
+  from: string; to: string; delivered: number; earningsMinor: number; averageMinor: number;
+  daily: { day: string; delivered: number; earningsMinor: number }[];
+}>(`/api/analytics/courier?days=${days}`);
 export const adminOrders = (params: { status?: string; restaurantId?: string; page: number; size: number }) => {
   const q = new URLSearchParams({ page: String(params.page), size: String(params.size) });
   if (params.status) q.set("status", params.status);

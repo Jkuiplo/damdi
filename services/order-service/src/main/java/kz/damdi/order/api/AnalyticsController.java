@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.LocalDate;
 import java.util.UUID;
 import kz.damdi.order.api.dto.AnalyticsDto;
+import kz.damdi.order.api.dto.CourierAnalyticsDto;
 import kz.damdi.order.config.CurrentUser;
 import kz.damdi.order.domain.Roles;
 import kz.damdi.order.service.AnalyticsService;
@@ -41,6 +42,14 @@ public class AnalyticsController {
             throw ApiException.forbidden("You can only see your own restaurant's analytics");
         }
         return analytics.compute(restaurantId, from, to);
+    }
+
+    @GetMapping("/courier")
+    @PreAuthorize("hasRole('COURIER')")
+    @Operation(summary = "My delivered orders and estimated earnings from delivery fees, including today")
+    public CourierAnalyticsDto courier(@AuthenticationPrincipal Jwt jwt,
+                                       @RequestParam(defaultValue = "7") int days) {
+        return analytics.courier(CurrentUser.from(jwt).courierId(), days);
     }
 
     @GetMapping("/platform")

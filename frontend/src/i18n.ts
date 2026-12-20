@@ -52,3 +52,8 @@ export function roleName(role: string) {
 export const decimal = (value: number) => value.toLocaleString(language(), {
   minimumFractionDigits: 1, maximumFractionDigits: 1,
 });
+
+export function cityName() {
+  const city = runtimeConfig().city;
+  return city === "Astana" && ["ru", "kk"].includes(language()) ? "Астана" : city;
+}

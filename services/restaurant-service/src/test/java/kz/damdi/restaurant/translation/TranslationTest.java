@@ -15,6 +15,8 @@ class TranslationTest {
     @Test void disabledAndMissingCredentialsNeverCallTheNetwork() {
         var config = new TranslationConfig();
         var env = new MockEnvironment();
+        assertThat(config.provider(env)).isSameAs(TranslationProvider.NONE);
+        env.setProperty("TRANSLATION_PROVIDER", "demo");
         assertThat(config.provider(env).translate("Soup", "ru", "kk").text()).isEqualTo("Soup [kk]");
         env.setProperty("TRANSLATION_PROVIDER", "none");
         assertThat(config.provider(env)).isSameAs(TranslationProvider.NONE);

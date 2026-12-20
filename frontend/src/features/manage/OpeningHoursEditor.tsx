@@ -1,4 +1,4 @@
-import { tr } from "../../i18n";
+import { cityName, tr } from "../../i18n";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { setOpeningHours } from "../../api/endpoints";
@@ -6,7 +6,6 @@ import { errorMessage } from "../../api/client";
 import type { OpeningHours, Restaurant } from "../../api/types";
 import { Button, ErrorBox, Input, Segmented } from "../../components/ui";
 import { DAY_NAMES } from "../../lib/openingHours";
-import { runtimeConfig } from "../../lib/runtimeConfig";
 
 type Row = { open: boolean; opens: string; closes: string };
 
@@ -77,7 +76,7 @@ export function OpeningHoursEditor({ restaurant, onSaved }: { restaurant: Restau
           ))}
         </ul>
       )}
-      <p className="mb-4 text-[13px] text-muted">{tr("Times are")} {runtimeConfig().city} {tr("local time.")}</p>
+      <p className="mb-4 text-[13px] text-muted">{tr("Times are")} {cityName()} {tr("local time.")}</p>
       {problem && <div className="mb-4"><ErrorBox>{problem}</ErrorBox></div>}
       {save.error && <div className="mb-4"><ErrorBox>{errorMessage(save.error)}</ErrorBox></div>}
       <div className="flex items-center gap-4">

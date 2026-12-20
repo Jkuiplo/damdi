@@ -1,5 +1,5 @@
 import { Language } from "../../components/Language";
-import { tr } from "../../i18n";
+import { cityName, tr } from "../../i18n";
 import { useCallback, useState } from "react";
 import { Link, Navigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -10,7 +10,6 @@ import { CONTAINER, Logo } from "../../components/AppShell";
 import { RESTAURANT_GRID, RestaurantCard } from "../../components/RestaurantCard";
 import { Spinner } from "../../components/ui";
 import { APP_NAME } from "../../config";
-import { runtimeConfig } from "../../lib/runtimeConfig";
 import { PartnerForm } from "./PartnerForm";
 
 /** Public start page. Signed-in users go straight to their own area. */
@@ -20,7 +19,7 @@ export function LandingPage() {
   const [partnerForm, setPartnerForm] = useState(false);
   const closePartnerForm = useCallback(() => setPartnerForm(false), []);   // stable: the sheet's effect depends on it
   if (user) return <Navigate to={homeFor(user.role)} replace />;
-  const city = runtimeConfig().city;
+  const city = cityName();
 
   return (
     <div className="min-h-full">
@@ -41,15 +40,15 @@ export function LandingPage() {
             <Link to="/login" className="btn btn-secondary btn-lg">{tr("I have an account")}</Link>
           </div>
         </div>
-        <ul className="grid gap-4 sm:grid-cols-3 md:grid-cols-1 lg:grid-cols-3">
+        <ul className="grid gap-4 sm:grid-cols-3 md:grid-cols-1 xl:grid-cols-3">
           {[
             { icon: <ChefHat />, title: tr("Cooked fresh"), text: tr("The kitchen starts when you order.") },
             { icon: <Bike />, title: tr("Live tracking"), text: tr("See the courier move on the real route, with ETA.") },
             { icon: <Camera />, title: tr("Photo proof"), text: tr("Every delivery is confirmed with a checked photo.") },
           ].map((f, i) => (
-            <li key={f.title} style={{ "--i": i + 1 } as React.CSSProperties} className="enter card p-6">
+            <li key={f.title} style={{ "--i": i + 1 } as React.CSSProperties} className="enter card min-w-0 p-4 [overflow-wrap:anywhere] xl:p-5">
               <span className="mb-4 flex size-11 items-center justify-center rounded-full bg-surface-2 text-ink ring-1 ring-inset ring-line [&>svg]:size-5 [&>svg]:stroke-[1.75]">{f.icon}</span>
-              <p className="h3">{f.title}</p>
+              <p className="h3 [text-wrap:balance]">{f.title}</p>
               <p className="mt-1 text-sm text-muted">{f.text}</p>
             </li>
           ))}

@@ -482,3 +482,8 @@
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .maplibregl-ctrl-top-right .maplibregl-ctrl-group { background: var(--glass-chip-solid); }
 }
+
+:root[data-theme="dark"] .switch:not(:checked)::before { background: var(--muted); }
+:root[data-theme="dark"] .switch:checked { background: var(--action); }
+:root[data-theme="dark"] .count-badge { color: var(--on-dark); }
+:root[data-theme="dark"] .brand-logo { filter: invert(1) hue-rotate(180deg); }

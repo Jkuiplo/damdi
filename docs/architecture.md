@@ -579,7 +579,7 @@ One React app for every role (`frontend/src/router.tsx`):
 | `/restaurants`, `/cart`, `/orders/...` | customer | |
 | `/kitchen`, `/kitchen/stop-list` | staff | order queue; sold out / back in stock |
 | `/owner`, `/owner/restaurant`, `/owner/menu` | owner | analytics; pause, details, hours; menu editor |
-| `/courier` · `/admin/...` | courier · admin | `/admin/restaurants/:id` = the owner's editors for any restaurant |
+| `/courier` · `/admin/...` | courier · admin | Courier statistics use `GET /api/analytics/courier?days=7` (1–366 days, JWT courier only). Estimated earnings sum delivery fees by the final DELIVERED event in the analytics time zone.  `/admin/restaurants/:id` = the owner's editors for any restaurant |
 | a protected URL while logged out | | → login, then back to that URL |
 | a URL of another role | | **403 page** naming the role it is for, with a link home |
 | unknown URL | | **404 page** |

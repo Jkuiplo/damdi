@@ -1,3 +1,4 @@
+import { initTheme } from "./lib/theme";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router";
@@ -15,6 +16,7 @@ const queryClient = new QueryClient({
   },
 });
 
+initTheme();
 document.title = APP_NAME;
 
 // Load /config.json (map provider etc.) before the first render.

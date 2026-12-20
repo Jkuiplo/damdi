@@ -1,3 +1,4 @@
+import { cuisineLabel } from "../lib/cuisine";
 import { tr } from "../i18n";
 import { Link } from "react-router";
 import { ArrowUpRight, Clock } from "lucide-react";
@@ -41,7 +42,7 @@ export function RestaurantCard({ r, index = 0 }: { r: Restaurant; index?: number
       <div className="px-2 pb-2 pt-4">
         <h2 className="h3 truncate">{r.name}</h2>
         <p className="mt-1 line-clamp-1 text-sm">
-          <span className="font-medium text-ink">{r.cuisine}</span>
+          <span className="font-medium text-ink">{cuisineLabel(r.cuisine)}</span>
           {r.description && <span className="text-muted"> · {r.description}</span>}
         </p>
       </div>

@@ -17,6 +17,8 @@ export function dateTime(iso: string): string {
 }
 
 export function shortDate(isoDate: string): string {
+  // Chromium builds with reduced locale data can render Kazakh months as "M11".
+  if (language() === "kk") return isoDate.slice(8, 10) + "." + isoDate.slice(5, 7);
   return new Date(isoDate + "T12:00:00Z").toLocaleDateString(language(), { timeZone: runtimeConfig().timezone, day: "numeric", month: "short" });
 }
 

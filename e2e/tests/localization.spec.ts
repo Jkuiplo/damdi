@@ -96,7 +96,8 @@ test("owner, admin and customer share a localized menu with independent source f
     await customer.setViewportSize({ width: 360, height: 800 });
     await customer.goto(`/restaurants/${id}`);
     await expect(customer.getByRole("article", { name: /Broth/ })).toBeVisible();
-    await customer.getByRole("combobox", { name: "Language" }).selectOption("kk");
+    await customer.getByRole("button", { name: "Language", exact: true }).click();
+    await customer.getByRole("button", { name: "Қазақша" }).click();
     await expect(customer.locator("html")).toHaveAttribute("lang", "kk");
     await expect(customer.getByRole("article", { name: "Сорпа" })).toBeVisible();
     await fits(customer);

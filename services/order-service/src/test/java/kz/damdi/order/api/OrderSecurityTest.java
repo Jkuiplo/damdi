@@ -1,6 +1,7 @@
 package kz.damdi.order.api;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -65,6 +66,14 @@ class OrderSecurityTest {
     private static RequestPostProcessor as(String role) {
         return jwt().jwt(j -> j.subject(UUID.randomUUID().toString()).claim("role", role))
             .authorities(new SimpleGrantedAuthority("ROLE_" + role));
+    }
+
+    @Test
+    void courierAnalyticsUsesOnlyTheAuthenticatedCourier() throws Exception {
+        mvc.perform(get("/api/analytics/courier").param("courierId", UUID.randomUUID().toString())
+                .with(RoleMatrix.as("COURIER")))
+            .andExpect(status().isOk());
+        verify(analyticsService).courier(RoleMatrix.COURIER, 7);
     }
 
     @Test

@@ -1,3 +1,4 @@
+import { cuisineLabel } from "../../lib/cuisine";
 import { tr } from "../../i18n";
 import { useCallback, useEffect } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
@@ -43,7 +44,7 @@ export function MenuPage() {
         <Picture src={restaurant.imageUrl} text={restaurant.name}
           className={`h-47 w-full rounded-[var(--radius-media)] text-5xl md:h-72 ${closed ? "opacity-55 grayscale" : ""}`} />
         <div className="flex flex-col justify-center px-2 pb-4 pt-2 md:py-6 md:pr-6">
-          <p className="eyebrow mb-2">{restaurant.cuisine}</p>
+          <p className="eyebrow mb-2">{cuisineLabel(restaurant.cuisine)}</p>
           <h1 className="h1">{restaurant.name}</h1>
           {restaurant.description && <p className="mt-3 text-[15px] text-muted">{restaurant.description}</p>}
           <ul className="mt-6 space-y-2 text-sm text-muted">
