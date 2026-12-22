@@ -69,7 +69,13 @@ jobs:
       - name: Is the cluster running?
         id: cluster
         run: |
-          status=$(aws eks describe-cluster --name "$CLUSTER" --query cluster.status --output text 2>/dev/null || echo NONE)
+          if ! status=$(aws eks describe-cluster --name "$CLUSTER" --query cluster.status --output text 2>&1); then
+            if [[ "$status" != *ResourceNotFoundException* ]]; then
+              echo "$status" >&2
+              exit 1
+            fi
+            status=NONE
+          fi
           echo "Cluster $CLUSTER: $status"
           if [[ $status == ACTIVE ]]; then
             echo "up=true" >> "$GITHUB_OUTPUT"

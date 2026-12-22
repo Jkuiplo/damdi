@@ -72,6 +72,8 @@ else
 fi
 
 echo "== Cluster controllers in kube-system (install or update)"
+# Reuse the admission CA on upgrades. A new CA can reach the API server before
+# the controller reloads its serving certificate from the mounted Secret.
 helm upgrade --install aws-load-balancer-controller aws-load-balancer-controller \
   --repo https://aws.github.io/eks-charts --version "$LBC_CHART_VERSION" \
   --namespace kube-system \
@@ -79,7 +81,7 @@ helm upgrade --install aws-load-balancer-controller aws-load-balancer-controller
   --set region="$region" \
   --set vpcId="$vpc_id" \
   --set serviceAccount.name=aws-load-balancer-controller \
-  --set replicaCount=1 \
+  --set keepTLSSecret=true --set replicaCount=1 \
   --set enableServiceMutatorWebhook=false \
   --wait --timeout 5m
 # The app hostname is the zone apex. Keep ownership TXT records under it
@@ -112,23 +114,43 @@ helm upgrade --install aws-for-fluent-bit aws-for-fluent-bit \
   --set "cloudWatchLogs.logStreamTemplate=\$kubernetes['pod_name'].\$kubernetes['container_name']" \
   --wait --timeout 5m
 
+app_values=(
+  --values "$chart/values-aws.yaml"
+  --set image.registry="$registry"
+  --set-string image.tag="$tag"
+  --set database.host="$db_host"
+  --set storage.buckets.raw="$bucket_raw"
+  --set storage.buckets.processed="$bucket_processed"
+  --set storage.buckets.images="$bucket_images"
+  --set gateway.trustedProxies="$vpc_cidr"
+  --set services.courier-service.env.PHOTO_RESULTS_QUEUE_URL="$photo_results_queue"
+  "${gemini_args[@]}"
+  --set ingress.host="$hostname"
+  --set ingress.certificateArn="$certificate_arn"
+  --set-file gateway.defaultConf=deploy/compose/gateway/default.conf.template
+  --set-file gateway.routes=deploy/compose/gateway/routes.inc.template
+)
+
+# Exercise the actual admission webhook before Helm changes the Deployments.
+# Local rendering needs an explicit resolver because lookup is disabled.
+echo "== Checking Ingress admission"
+ingress=$(helm template damdi "$chart" -n "$ns" "${app_values[@]}" \
+  --set gateway.resolver=127.0.0.1 --show-only templates/ingress.yaml)
+for attempt in {1..12}; do
+  if kubectl -n "$ns" apply --server-side --dry-run=server --force-conflicts -f - <<<"$ingress"; then
+    break
+  fi
+  if (( attempt == 12 )); then
+    echo "Ingress admission failed before app upgrade" >&2
+    exit 1
+  fi
+  sleep 5
+done
+
 echo "== helm upgrade --install (db-init Job first, then the app; waits until all pods are ready)"
 helm upgrade --install damdi "$chart" \
   --namespace "$ns" \
-  --values "$chart/values-aws.yaml" \
-  --set image.registry="$registry" \
-  --set image.tag="$tag" \
-  --set database.host="$db_host" \
-  --set storage.buckets.raw="$bucket_raw" \
-  --set storage.buckets.processed="$bucket_processed" \
-  --set storage.buckets.images="$bucket_images" \
-  --set gateway.trustedProxies="$vpc_cidr" \
-  --set services.courier-service.env.PHOTO_RESULTS_QUEUE_URL="$photo_results_queue" \
-  "${gemini_args[@]}" \
-  --set ingress.host="$hostname" \
-  --set ingress.certificateArn="$certificate_arn" \
-  --set-file gateway.defaultConf=deploy/compose/gateway/default.conf.template \
-  --set-file gateway.routes=deploy/compose/gateway/routes.inc.template \
+  "${app_values[@]}" \
   --force-conflicts \
   --wait --timeout 15m
 # --force-conflicts: the chart is the source of truth. Helm 4 tracks which tool owns each field;
@@ -143,8 +165,23 @@ for _ in $(seq 60); do
   [[ -n "$alb" ]] && break
   sleep 5
 done
-echo "Load balancer: ${alb:-not ready yet (kubectl -n $ns describe ingress damdi)}"
-echo
-echo "App:  https://$hostname"
-echo "      (DNS and the ALB's first health checks can take a few more minutes on a new load balancer)"
-echo "Debug without the load balancer:  kubectl -n $ns port-forward svc/gateway 8080:8080"
+if [[ -z "$alb" ]]; then
+  kubectl -n "$ns" describe ingress damdi >&2
+  exit 1
+fi
+echo "Load balancer: $alb"
+echo "== Checking public HTTPS, frontend configuration and catalogue"
+deadline=$((SECONDS + 300))
+while true; do
+  if curl -fsS --max-time 10 "https://$hostname/" -o /dev/null &&
+     curl -fsS --max-time 10 "https://$hostname/config.json" | jq -e '.defaultLanguage and .supportedLanguages' >/dev/null &&
+     curl -fsS --max-time 10 "https://$hostname/api/restaurants?lang=ru" | jq -e 'type == "array"' >/dev/null; then
+    echo "App: https://$hostname"
+    break
+  fi
+  if (( SECONDS >= deadline )); then
+    echo "Public checks failed. Check DNS, ALB health and gateway logs." >&2
+    exit 1
+  fi
+  sleep 10
+done
