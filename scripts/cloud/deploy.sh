@@ -82,6 +82,8 @@ helm upgrade --install aws-load-balancer-controller aws-load-balancer-controller
   --set replicaCount=1 \
   --set enableServiceMutatorWebhook=false \
   --wait --timeout 5m
+# The app hostname is the zone apex. Keep ownership TXT records under it
+# (_external-dns-a.aws.example.com), otherwise a-aws.example.com is outside our zone.
 helm upgrade --install external-dns external-dns \
   --repo https://kubernetes-sigs.github.io/external-dns/ --version "$EXTERNAL_DNS_CHART_VERSION" \
   --namespace kube-system \
@@ -91,6 +93,7 @@ helm upgrade --install external-dns external-dns \
   --set "domainFilters={$hostname}" \
   --set policy=sync \
   --set txtOwnerId=damdi \
+  --set-string "txtPrefix=_external-dns-%{record_type}." \
   --set "env[0].name=AWS_DEFAULT_REGION" --set "env[0].value=$region" \
   --wait --timeout 5m
 # Logs of namespace damdi only (the file names in /var/log/containers are pod_namespace_container),

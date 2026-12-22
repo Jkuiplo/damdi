@@ -92,6 +92,8 @@ frontend:
   repository: damdi/frontend
   replicas: 1
   env:
+    SUPPORTED_LANGUAGES: "ru,kk,en"
+    DEFAULT_LANGUAGE: ru
     MAP_PROVIDER: osm
     MAP_TILE_URL: "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
     MAP_ATTRIBUTION: "© OpenStreetMap contributors"

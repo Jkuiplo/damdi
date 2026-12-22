@@ -11,9 +11,9 @@ variable "name" {
 }
 
 variable "github_repository" {
-  description = "owner/name of the GitHub repository allowed to deploy."
+  description = "Immutable GitHub OIDC owner@id/repository@id from the repository sub_claim_prefix."
   type        = string
-  default     = "Jkuiplo/damdi"
+  default     = "Jkuiplo@202567527/damdi@1487293920"
 }
 
 variable "deploy_branch" {

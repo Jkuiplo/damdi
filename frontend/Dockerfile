@@ -15,7 +15,9 @@ USER 101
 COPY --from=build /src/dist /usr/share/nginx/html
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 # Defaults: OpenStreetMap tiles, Astana. Override with env vars, no rebuild needed.
-ENV MAP_PROVIDER=osm \
+ENV SUPPORTED_LANGUAGES=ru,kk,en \
+    DEFAULT_LANGUAGE=ru \
+    MAP_PROVIDER=osm \
     MAP_TILE_URL="https://tile.openstreetmap.org/{z}/{x}/{y}.png" \
     MAP_ATTRIBUTION="© OpenStreetMap contributors" \
     MAP_CENTER_LNG=71.4300 \

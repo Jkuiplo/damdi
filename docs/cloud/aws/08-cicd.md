@@ -86,6 +86,16 @@ cd ~/code/java/damdi/infra/aws
 The cluster can stay down for steps 1–4.
 
 ### 1. The GitHub login role (once, kept, free)
+Check the exact immutable subject prefix before applying the GitHub stack, especially after
+recreating or transferring a repository.
+
+```bash
+gh api 'repos/{owner}/{repo}/actions/oidc/customization/sub' --jq .sub_claim_prefix
+```
+
+The prefix must match `repo:` followed by the Terraform variable `github_repository`
+(including both numeric IDs). Keep the exact branch condition.
+
 ```bash
 cd github
 terraform init -backend-config=../backend.hcl
