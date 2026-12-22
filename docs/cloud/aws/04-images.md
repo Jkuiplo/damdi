@@ -77,9 +77,11 @@ severity). From the terminal:
 ```bash
 aws ecr describe-images --repository-name damdi/order-service \
   --query 'imageDetails[].[imageTags[0],imageDigest,imageSizeInBytes]' --output table
-aws ecr describe-image-scan-findings --repository-name damdi/order-service \
-  --image-id imageTag="$TAG" --query 'imageScanFindings.findingSeverityCounts'
+./scripts/cloud/check-images.sh "$TAG" order-service
 ```
+BuildKit can publish an OCI index under the tag, even for one platform. The scan belongs
+to the Linux/amd64 image inside that index. The script resolves its digest and also
+handles direct image tags. Omit the service name to check all four images.
 The size in ECR is the *compressed* size, smaller than `docker image ls` shows.
 
 ### 4. The round trip: delete locally, pull back
