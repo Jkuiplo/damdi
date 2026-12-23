@@ -1,5 +1,13 @@
 # Running Dämdi locally
 
+## Руководства для команды
+
+| Тема | Читать в репозитории | Переслать |
+|---|---|---|
+| Бизнес-логика, роли и путь заказа | [Markdown](BUSINESS_LOGIC_RU.md) | [PDF · 6 страниц](BUSINESS_LOGIC_RU.pdf) |
+| Инфраструктура AWS, деплой и мониторинг | [Markdown](CLOUD_INFRASTRUCTURE_RU.md) | [PDF · 9 страниц](CLOUD_INFRASTRUCTURE_RU.pdf) |
+| Общий обзор проекта | [Markdown](TEAM_GUIDE_RU.md) | [PDF · 12 страниц](TEAM_GUIDE_RU.pdf) |
+
 ## Requirements
 Docker with Compose v2. Nothing else for running the app. For development:
 Java 21, Node 24+, `jq` (smoke test). courier-service tests start a PostgreSQL container
