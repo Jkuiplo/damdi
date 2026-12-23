@@ -20,3 +20,9 @@ variable "storage_gb" {
   type    = number
   default = 20
 }
+
+variable "multi_az" {
+  description = "Standby replica in a second availability zone with automatic failover."
+  type        = bool
+  default     = true
+}

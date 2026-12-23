@@ -28,9 +28,9 @@ variable "node_instance_type" {
 }
 
 variable "node_count" {
-  description = "How many worker servers. 1 saves money; 2 shows pods spread over servers (demo)."
+  description = "How many worker servers. 2 keeps the app up if a server dies and leaves room for autoscaled pods; 1 saves money."
   type        = number
-  default     = 1
+  default     = 2
 }
 
 variable "node_capacity_type" {

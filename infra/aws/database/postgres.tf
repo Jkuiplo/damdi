@@ -44,10 +44,16 @@ resource "aws_db_instance" "main" {
   db_subnet_group_name   = aws_db_subnet_group.main.name
   vpc_security_group_ids = [aws_security_group.postgres.id]
   publicly_accessible    = false # no public address: unreachable from the internet
-  multi_az               = false # one zone (a standby in the 2nd zone would double the price)
+  # Multi-AZ: a primary (master) plus a standby replica in the second zone, copied synchronously.
+  # If the primary or its zone fails, RDS switches the host name to the standby by itself
+  # (automatic failover, about 1-2 minutes). The standby serves no queries. Price: about double.
+  multi_az = var.multi_az
 
   # Managed backups: daily snapshot + point-in-time restore for 1 day (free up to the DB size).
   backup_retention_period = 1
+  # Explicit schedule, in UTC: 19:00 UTC = 00:00 in Astana. The maintenance window must not overlap.
+  backup_window      = "19:00-19:30"
+  maintenance_window = "sun:20:00-sun:20:30"
 
   # Destroyed after every session in this course: no final snapshot, no delete protection.
   skip_final_snapshot = true

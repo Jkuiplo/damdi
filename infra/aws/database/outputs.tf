@@ -26,3 +26,8 @@ output "app_secret_arn" {
   description = "Secrets Manager secret with JWT_SECRET and the three *_DB_PASSWORD values."
   value       = aws_secretsmanager_secret.app.arn
 }
+
+output "identifier" {
+  description = "Server name for the aws rds CLI (failover demo)."
+  value       = aws_db_instance.main.identifier
+}

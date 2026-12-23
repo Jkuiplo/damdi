@@ -37,6 +37,7 @@ storage:
 common:
   timezone: Asia/Almaty   # PLATFORM_TIMEZONE and ANALYTICS_TIMEZONE (all of Kazakhstan)
   maxDeliveryKm: "15"     # order-service enforces it, the frontend shows it
+  dbPoolSize: "10"        # database connections per pod of each Spring service
 
 # The three Spring Boot services. Ports: 8080 app, 8081 management (health probes, metrics).
 spring:
@@ -45,6 +46,13 @@ spring:
     limits: { memory: 1Gi }                  # above this the container is restarted (OOMKilled)
   # Java start-up takes 20-60 s: the startup probe allows up to 3 minutes before liveness counts.
   startupFailureThreshold: 36
+
+# Autoscaling of the three Spring services (templates/hpa.yaml). Off = the fixed "replicas" below.
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 3
+  cpuPercent: 70
 
 services:
   restaurant-service:

@@ -8,6 +8,7 @@ storage:
   credentialsSecret: ""   # no keys: restaurant- and courier-service use their pod IAM role
 
 gateway:
+  replicas: 2
   trustedProxies: 10.20.0.0/16   # the VPC: the ALB connects to the gateway from inside it
 
 # The AWS Load Balancer Controller reads these annotations
@@ -26,3 +27,15 @@ ingress:
     alb.ingress.kubernetes.io/healthcheck-path: /health
     alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=60   # support chat waits up to ~30 s
     alb.ingress.kubernetes.io/tags: Project=damdi,Env=aws-course,ManagedBy=aws-load-balancer-controller
+
+# High availability: at least 2 copies of everything, so deleting one pod doesn't stop the app.
+autoscaling:
+  enabled: true
+
+frontend:
+  replicas: 2
+
+# Database connections per pod. db.t4g.micro accepts only about 80-100 in total,
+# and 3 services x 3 pods x the default 10 would be too many.
+common:
+  dbPoolSize: "5"

@@ -40,7 +40,9 @@ metadata:
   labels:
     {{- include "damdi.labels" . | nindent 4 }}
 spec:
+  {{- if not $root.Values.autoscaling.enabled }}
   replicas: {{ $s.replicas }}
+  {{- end }}
   selector:
     matchLabels:
       app.kubernetes.io/name: {{ .name }}
@@ -50,6 +52,14 @@ spec:
         {{- include "damdi.labels" . | nindent 8 }}
     spec:
       serviceAccountName: {{ .name }}
+      # Prefer different servers for the copies of one service.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ .name }}
       terminationGracePeriodSeconds: 40   # graceful shutdown finishes running requests
       securityContext:
         runAsNonRoot: true
@@ -73,6 +83,7 @@ spec:
             - name: JWT_SECRET
               valueFrom: { secretKeyRef: { name: {{ $root.Values.secrets.app }}, key: JWT_SECRET } }
             - { name: PLATFORM_TIMEZONE, value: {{ $root.Values.common.timezone | quote }} }
+            - { name: DB_POOL_SIZE, value: {{ $root.Values.common.dbPoolSize | quote }} }
             {{- range $k, $v := .env }}
             - { name: {{ $k }}, value: {{ $v | quote }} }
             {{- end }}
