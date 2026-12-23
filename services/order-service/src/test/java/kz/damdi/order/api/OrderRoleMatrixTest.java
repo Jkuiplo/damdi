@@ -71,6 +71,8 @@ class OrderRoleMatrixTest {
             row("POST", "/api/auth/login", "{\"email\":\"a@b.kz\",\"password\":\"x\"}", "A    A    A     A   A    A     A  A"),
             row("POST", "/api/auth/register",
                 "{\"email\":\"a@b.kz\",\"password\":\"password1\",\"fullName\":\"A\"}", "A    A    A     A   A    A     A  A"),
+            row("GET", "/api/auth/staff",                                                 "U    F    F     A   F    F     F  F"),
+            row("POST", "/api/auth/staff", "{\"email\":\"n@damdi.kz\",\"fullName\":\"New\"}", "U    F    F     A   F    F     F  F"),
             // a temporary-password token may read itself and set a new password, nothing else
             row("GET", "/api/auth/me",                                                    "U    A    A     A   A    A     F  A"),
             row("PATCH", "/api/auth/me", "{\"phone\":\"+77010000000\"}",              "U    A    A     A   A    A     F  F"),
@@ -111,9 +113,9 @@ class OrderRoleMatrixTest {
             row("GET", "/api/admin/partner-requests/" + RoleMatrix.RESTAURANT,                     "U    F    F     F   F    A     F  F"),
             row("PATCH", "/api/admin/partner-requests/" + RoleMatrix.RESTAURANT, "{\"status\":\"CONTACTED\"}",
                                                                                           "U    F    F     F   F    A     F  F"),
-            // support chat: customers talk, admins answer
-            row("GET", "/api/support/conversation",                                       "U    A    F     F   F    F     F  F"),
-            row("POST", "/api/support/messages", "{\"text\":\"where is my order?\"}",  "U    A    F     F   F    F     F  F"),
+            // support chat: customers and couriers talk, admins answer
+            row("GET", "/api/support/conversation",                                       "U    A    F     F   A    F     F  F"),
+            row("POST", "/api/support/messages", "{\"text\":\"where is my order?\"}",  "U    A    F     F   A    F     F  F"),
             row("GET", "/api/admin/support?status=NEEDS_HUMAN",                           "U    F    F     F   F    A     F  F"),
             row("GET", "/api/admin/support/waiting",                                      "U    F    F     F   F    A     F  F"),
             row("GET", "/api/admin/support/" + ID,                                        "U    F    F     F   F    A     F  F"),

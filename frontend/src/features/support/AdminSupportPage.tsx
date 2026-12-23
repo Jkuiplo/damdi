@@ -1,3 +1,4 @@
+import { useSupportSend } from "./useSupportSend";
 import { tr } from "../../i18n";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
@@ -72,7 +73,7 @@ export function AdminSupportPage() {
           <Button variant="secondary" size="sm" disabled={page + 1 >= list.data.conversations.totalPages} onClick={() => go({ page: String(page + 1) })}>{tr("Next")}</Button>
         </div>
       )}
-      {selected && <ConversationDrawer id={selected} onClose={() => go({ id: null })} />}
+      {selected && <ConversationDrawer key={selected} id={selected} onClose={() => go({ id: null })} />}
     </div>
   );
 }
@@ -95,7 +96,7 @@ function ConversationDrawer({ id, onClose }: { id: string; onClose: () => void }
       )}
       footer={data && <ReplyForm conversation={data} />}>
       {error && <div className="px-4 sm:px-6"><ErrorBox>{errorMessage(error)}</ErrorBox></div>}
-      {data ? <div className="border-t border-line-soft px-4 py-4 sm:px-6"><MessageList messages={data.messages} mine="ADMIN" /></div> : !error && <Spinner />}
+      {data ? <div className="border-t border-line-soft px-4 py-4 sm:px-6"><MessageList messages={data.messages} mine="ADMIN" courier={data.customerRole === "COURIER"} /></div> : !error && <Spinner />}
     </Overlay>
   );
 }
@@ -104,28 +105,29 @@ function ReplyForm({ conversation: c }: { conversation: AdminSupportConversation
   const queryClient = useQueryClient();
   const [text, setText] = useState("");
   const saved = (next: AdminSupportConversation) => {
+    void queryClient.cancelQueries({ queryKey: ["support", "conversation", c.id] });
     queryClient.setQueryData(["support", "conversation", c.id], next);
     queryClient.invalidateQueries({ queryKey: ["support", "inbox"] });
     queryClient.invalidateQueries({ queryKey: ["support", "waiting"] });
   };
-  const reply = useMutation({ mutationFn: (t: string) => replySupport(c.id, t), onSuccess: (next) => { saved(next); setText(""); } });
+  const reply = useSupportSend((request) => replySupport(c.id, request), (next) => { saved(next); setText(""); });
   const handBack = useMutation({ mutationFn: () => handBackSupport(c.id), onSuccess: saved });
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (text.trim()) reply.mutate(text.trim());
+    if (!handBack.isPending) reply.send(text);
   };
 
   return (
     <>
       <form onSubmit={submit} className="space-y-3">
         {(reply.error || handBack.error) && <ErrorBox>{errorMessage(reply.error ?? handBack.error)}</ErrorBox>}
-        <Textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} rows={3} aria-label={tr("Reply")}
+        <Textarea disabled={reply.isPending} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} rows={3} aria-label={tr("Reply")}
           placeholder={tr("Reply as an operator. The assistant stops answering in this chat.")}
           className="min-h-24 resize-none" />
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" disabled={!text.trim()} loading={reply.isPending}>{tr("Send reply")}</Button>
-          {c.status !== "BOT" && (
-            <Button type="button" variant="secondary" loading={handBack.isPending} onClick={() => handBack.mutate()}>
+          <Button type="submit" disabled={!text.trim() || handBack.isPending} loading={reply.isPending}>{tr("Send reply")}</Button>
+          {c.customerRole !== "COURIER" && c.status !== "BOT" && (
+            <Button type="button" variant="secondary" disabled={reply.isPending} loading={handBack.isPending} onClick={() => handBack.mutate()}>
               <Bot className="size-4" aria-hidden /> {tr("Hand back to the bot")}</Button>
           )}
         </div>

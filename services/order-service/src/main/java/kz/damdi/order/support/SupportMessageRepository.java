@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface SupportMessageRepository extends JpaRepository<SupportMessage, UUID> {
 
+    Optional<SupportMessage> findByConversationIdAndRequestId(UUID conversationId, UUID requestId);
+
     List<SupportMessage> findByConversationIdOrderByCreatedAtAsc(UUID conversationId);
 
     Optional<SupportMessage> findFirstByConversationIdOrderByCreatedAtDesc(UUID conversationId);

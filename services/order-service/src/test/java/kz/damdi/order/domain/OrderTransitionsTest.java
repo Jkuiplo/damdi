@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import kz.damdi.order.api.dto.OrderDto;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -23,6 +24,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 class OrderTransitionsTest {
+    @Test
+    void onlyCourierSeesOrderEarnings() {
+        Order order = orderIn(PICKED_UP);
+        assertThat(OrderDto.forViewer(order, Roles.COURIER).courierEarningsMinor()).isEqualTo(order.getCourierEarningsMinor());
+        for (String role : List.of(Roles.CUSTOMER, Roles.RESTAURANT_OWNER, Roles.RESTAURANT_STAFF)) {
+            assertThat(OrderDto.forViewer(order, role).courierEarningsMinor()).isNull();
+        }
+    }
 
     static final UUID RESTAURANT = UUID.randomUUID();
     static final UUID CUSTOMER = UUID.randomUUID();
@@ -372,5 +381,16 @@ class OrderTransitionsTest {
         Order o = orderIn(CREATED);
         assertThat(o.getItemsTotalMinor()).isEqualTo(600_000);
         assertThat(o.getTotalMinor()).isEqualTo(650_000);
+    }
+
+    @Test
+    void distanceChangesOnlyCourierPay() {
+        Order order = Order.create(CUSTOMER,
+            new Order.Pickup(RESTAURANT, "R", "addr", 0, 0, 15),
+            new Order.Dropoff("home", 0, 0.01, null),
+            List.of(new OrderItem(UUID.randomUUID(), "Plov", 300_000, 1)),
+            50_000, THE_CUSTOMER, NOW);
+        assertThat(order.getCourierEarningsMinor()).isEqualTo(61_119);
+        assertThat(order.getTotalMinor()).isEqualTo(350_000);
     }
 }

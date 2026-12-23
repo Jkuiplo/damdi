@@ -11,6 +11,7 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import kz.damdi.courier.api.dto.SyncCourierRequest;
+import kz.damdi.courier.config.CurrentUser;
 import kz.damdi.courier.domain.Courier;
 import kz.damdi.courier.repository.CourierLocationRepository;
 import kz.damdi.courier.repository.CourierRepository;
@@ -61,6 +62,19 @@ class CourierSyncTest {
         service.syncFromUser(userId, new SyncCourierRequest(null, null, true));
         assertThat(courier.isActive()).isTrue();
         assertThat(courier.isAvailable()).isFalse();
+    }
+
+    @Test
+    void onlyActiveOwnerCanChangeVehicleWithoutChangingAvailability() {
+        when(couriers.findById(courier.getId())).thenReturn(Optional.of(courier));
+        var me = new CurrentUser(userId.toString(), "COURIER", null, courier.getId());
+        var other = new CurrentUser(UUID.randomUUID().toString(), "COURIER", null, courier.getId());
+        assertThat(service.setVehicle(me, "FOOT").vehicle()).isEqualTo("FOOT");
+        assertThat(courier.isAvailable()).isTrue();
+        assertThatThrownBy(() -> service.setVehicle(other, "CAR")).hasMessageContaining("403");
+        courier.setActive(false);
+        assertThatThrownBy(() -> service.setVehicle(me, "CAR")).hasMessageContaining("403");
+        assertThat(courier.getVehicle()).isEqualTo("FOOT");
     }
 
     @Test

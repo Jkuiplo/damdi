@@ -62,6 +62,7 @@ class DeliveryServiceTest {
         courier.setAvailable(true);
         courierUser = new CurrentUser(courier.getUserId().toString(), Roles.COURIER, null, courier.getId());
         when(couriers.findById(courier.getId())).thenReturn(Optional.of(courier));
+        when(assignments.lockCurrent(ORDER)).thenReturn(Optional.of(assignment()));
         when(assignments.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
@@ -75,7 +76,7 @@ class DeliveryServiceTest {
 
     @Test
     void uploadUrlOnlyAfterPickup() {
-        when(assignments.current(ORDER)).thenReturn(Optional.of(assignment()));
+        when(assignments.lockCurrent(ORDER)).thenReturn(Optional.of(assignment()));
         when(orderClient.get(ORDER)).thenReturn(order("READY", courier.getId()));
         assertThatThrownBy(() -> service.requestUploadUrl(ORDER, "image/jpeg", courierUser))
             .isInstanceOf(ApiException.class)
@@ -84,7 +85,7 @@ class DeliveryServiceTest {
 
     @Test
     void uploadUrlIsIssuedWithKeyUnderTheOrder() {
-        when(assignments.current(ORDER)).thenReturn(Optional.of(assignment()));
+        when(assignments.lockCurrent(ORDER)).thenReturn(Optional.of(assignment()));
         when(orderClient.get(ORDER)).thenReturn(order("PICKED_UP", courier.getId()));
         when(storage.presignUpload(anyString(), anyString())).thenAnswer(inv -> new FileStorage.PresignedUpload(
             URI.create("http://s3/" + inv.getArgument(0)), "PUT", Map.of("Content-Type", "image/png"), NOW));
@@ -97,7 +98,7 @@ class DeliveryServiceTest {
 
     @Test
     void pendingPhotoPreventsDuplicateUpload() {
-        when(assignments.current(ORDER)).thenReturn(Optional.of(assignment()));
+        when(assignments.lockCurrent(ORDER)).thenReturn(Optional.of(assignment()));
         when(orderClient.get(ORDER)).thenReturn(order("PICKED_UP", courier.getId()));
         when(photos.existsByOrderIdAndStatus(ORDER, PhotoStatus.PENDING)).thenReturn(true);
         assertThatThrownBy(() -> service.requestUploadUrl(ORDER, "image/jpeg", courierUser))
@@ -107,7 +108,7 @@ class DeliveryServiceTest {
 
     @Test
     void otherCourierCannotUpload() {
-        when(assignments.current(ORDER)).thenReturn(Optional.of(assignment()));
+        when(assignments.lockCurrent(ORDER)).thenReturn(Optional.of(assignment()));
         CurrentUser other = new CurrentUser(UUID.randomUUID().toString(), Roles.COURIER, null, UUID.randomUUID());
         assertThatThrownBy(() -> service.requestUploadUrl(ORDER, "image/jpeg", other))
             .hasMessageContaining("not assigned to you");
@@ -120,7 +121,7 @@ class DeliveryServiceTest {
         var result = new VerificationResult("k1", true, 0.93, "Door and package visible", "results/k1.json");
 
         Assignment current = assignment();
-        when(assignments.current(ORDER)).thenReturn(Optional.of(current));
+        when(assignments.lockCurrent(ORDER)).thenReturn(Optional.of(current));
 
         service.applyVerification(result);
         service.applyVerification(result); // storage events may arrive twice
@@ -161,6 +162,25 @@ class DeliveryServiceTest {
 
         assertThat(photo.getStatus()).isEqualTo(PhotoStatus.REJECTED);
         verify(orderClient, never()).markDelivered(any());
+    }
+
+    @Test
+    void stalePhotoCannotFinishANewAssignment() {
+        DeliveryPhoto photo = new DeliveryPhoto(UUID.randomUUID(), ORDER, UUID.randomUUID(), "old", NOW);
+        when(photos.findByObjectKey("old")).thenReturn(Optional.of(photo));
+        service.applyVerification(new VerificationResult("old", true, 0.95, "ok", null));
+        assertThat(photo.getStatus()).isEqualTo(PhotoStatus.REJECTED);
+        verify(orderClient, never()).markDelivered(any());
+    }
+
+    @Test
+    void completedDeliveryDoesNotExposeLiveLocation() {
+        Assignment current = assignment();
+        current.finish(NOW);
+        when(assignments.current(ORDER)).thenReturn(Optional.of(current));
+        CurrentUser owner = new CurrentUser(CUSTOMER.toString(), Roles.CUSTOMER, null, null);
+        assertThat(service.tracking(ORDER, owner).courierLocation()).isNull();
+        verify(locations, never()).findById(any());
     }
 
     @Test

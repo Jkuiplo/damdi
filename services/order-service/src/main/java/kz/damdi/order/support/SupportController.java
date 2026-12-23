@@ -31,18 +31,19 @@ public class SupportController {
     }
 
     @GetMapping("/api/support/conversation")
-    @PreAuthorize("hasRole('CUSTOMER')")
+    @PreAuthorize("hasAnyRole('CUSTOMER','COURIER')")
     @Operation(summary = "The customer's support conversation (id null before the first message)")
     public ConversationDto mine(@AuthenticationPrincipal Jwt jwt) {
         return service.myConversation(CurrentUser.from(jwt).userId());
     }
 
     @PostMapping("/api/support/messages")
-    @PreAuthorize("hasRole('CUSTOMER')")
+    @PreAuthorize("hasAnyRole('CUSTOMER','COURIER')")
     @Operation(summary = "Send a message (max 1000 chars). Waits for the bot's answer (up to ~20 s) and returns "
         + "the whole conversation. 429 more than 10 a minute or 100 a day")
     public ConversationDto send(@Valid @RequestBody NewMessage message, @AuthenticationPrincipal Jwt jwt) {
-        return service.send(CurrentUser.from(jwt).userId(), message.text());
+        CurrentUser user = CurrentUser.from(jwt);
+        return service.send(user.userId(), message.text(), message.requestId(), user.is("COURIER"));
     }
 
     @GetMapping("/api/admin/support")
@@ -72,7 +73,7 @@ public class SupportController {
     @Operation(summary = "Answer as an operator; the conversation becomes HUMAN (the bot stays silent)")
     public AdminConversationDto reply(@PathVariable UUID id, @Valid @RequestBody NewMessage message,
                                       @AuthenticationPrincipal Jwt jwt) {
-        return service.reply(id, message.text(), CurrentUser.from(jwt).userId());
+        return service.reply(id, message.text(), CurrentUser.from(jwt).userId(), message.requestId());
     }
 
     @PostMapping("/api/admin/support/{id}/hand-back")

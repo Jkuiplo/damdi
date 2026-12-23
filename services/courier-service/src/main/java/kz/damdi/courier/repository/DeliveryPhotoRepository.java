@@ -20,9 +20,6 @@ public interface DeliveryPhotoRepository extends JpaRepository<DeliveryPhoto, UU
         """, nativeQuery = true)
     int expirePending(Instant cutoff);
 
-    @Query(value = "SELECT id FROM assignments WHERE order_id = ?1 AND released_at IS NULL FOR UPDATE", nativeQuery = true)
-    UUID lockDelivery(UUID orderId);
-
     boolean existsByOrderIdAndStatus(UUID orderId, kz.damdi.courier.domain.PhotoStatus status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

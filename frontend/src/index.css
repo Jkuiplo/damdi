@@ -487,3 +487,13 @@
 :root[data-theme="dark"] .switch:checked { background: var(--action); }
 :root[data-theme="dark"] .count-badge { color: var(--on-dark); }
 :root[data-theme="dark"] .brand-logo { filter: invert(1) hue-rotate(180deg); }
+
+:root[data-theme="dark"] .notice {
+  background: var(--action-tint);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root[data-theme="dark"] .notice.bg-danger { background: var(--danger-tint); color: var(--danger-hover); }
+:root[data-theme="dark"] .notice button span { color: var(--ink); }
+:root[data-theme="dark"] .notice button:hover { background: var(--line); }
+:root[data-theme="dark"] .notice a { color: var(--action); }

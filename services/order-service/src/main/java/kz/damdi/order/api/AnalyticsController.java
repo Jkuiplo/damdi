@@ -46,7 +46,7 @@ public class AnalyticsController {
 
     @GetMapping("/courier")
     @PreAuthorize("hasRole('COURIER')")
-    @Operation(summary = "My delivered orders and estimated earnings from delivery fees, including today")
+    @Operation(summary = "My delivered orders and estimated courier earnings, including today")
     public CourierAnalyticsDto courier(@AuthenticationPrincipal Jwt jwt,
                                        @RequestParam(defaultValue = "7") int days) {
         return analytics.courier(CurrentUser.from(jwt).courierId(), days);

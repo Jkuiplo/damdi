@@ -8,6 +8,9 @@ import type {
 } from "./types";
 
 // ---- auth (order-service) ----
+export const listStaff = () => api<User[]>("/api/auth/staff");
+export const createStaff = (body: { fullName: string; email: string; phone?: string }) =>
+  api<{ temporaryPassword: string }>("/api/auth/staff", { method: "POST", json: body });
 export const login = (email: string, password: string) =>
   api<AuthResponse>("/api/auth/login", { method: "POST", json: { email, password } });
 export const register = (body: { email: string; password: string; fullName: string; phone?: string }) =>
@@ -195,13 +198,13 @@ export const updatePartnerRequest = (id: string, body: { status?: PartnerRequest
 // ---- support chat (order-service) ----
 export const supportConversation = () => api<SupportConversation>("/api/support/conversation");
 /** Waits for the bot's answer (up to ~20 s). */
-export const sendSupportMessage = (text: string) =>
-  api<SupportConversation>("/api/support/messages", { method: "POST", json: { text } });
+export const sendSupportMessage = (json: { text: string; requestId: string }) =>
+  api<SupportConversation>("/api/support/messages", { method: "POST", json });
 export const supportInbox = (status: SupportStatus | "", page = 0) =>
   api<SupportInbox>(`/api/admin/support?page=${page}&size=20${status ? `&status=${status}` : ""}`);
 export const supportWaiting = () => api<{ waiting: number }>("/api/admin/support/waiting");
 export const adminSupportConversation = (id: string) => api<AdminSupportConversation>(`/api/admin/support/${id}`);
-export const replySupport = (id: string, text: string) =>
-  api<AdminSupportConversation>(`/api/admin/support/${id}/messages`, { method: "POST", json: { text } });
+export const replySupport = (id: string, json: { text: string; requestId: string }) =>
+  api<AdminSupportConversation>(`/api/admin/support/${id}/messages`, { method: "POST", json });
 export const handBackSupport = (id: string) =>
   api<AdminSupportConversation>(`/api/admin/support/${id}/hand-back`, { method: "POST" });

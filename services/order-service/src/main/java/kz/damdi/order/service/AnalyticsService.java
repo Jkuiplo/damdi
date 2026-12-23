@@ -44,7 +44,7 @@ public class AnalyticsService {
         var byDay = new HashMap<LocalDate, CourierAnalyticsDto.Day>();
         jdbc.sql("""
                 SELECT (h.finished AT TIME ZONE :tz)::date AS day, count(*) AS delivered,
-                       sum(o.delivery_fee_minor) AS earnings
+                       sum(coalesce(o.courier_earnings_minor, o.delivery_fee_minor)) AS earnings
                 FROM orders o
                 CROSS JOIN LATERAL (
                     SELECT max(changed_at) AS finished FROM order_status_history

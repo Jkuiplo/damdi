@@ -21,6 +21,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     List<User> findAllByOrderByCreatedAtDesc();
 
+    List<User> findByRestaurantIdAndRoleOrderByCreatedAtDesc(UUID restaurantId, String role);
+
     List<User> findByRoleOrderByCreatedAtDesc(String role);
 
     /**

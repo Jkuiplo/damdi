@@ -1,3 +1,4 @@
+import { newRequestId } from "../../lib/requestId";
 import { decimal, tr } from "../../i18n";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -24,14 +25,6 @@ const PHONE = /^\+?[0-9 ()-]{5,29}$/;
 
 const EMPTY_ADDRESS = { street: "", building: "", apartment: "", entrance: "", floor: "", intercom: "" };
 type AddressForm = typeof EMPTY_ADDRESS;
-
-function newCheckoutId() {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6] & 15) | 64;
-  bytes[8] = (bytes[8] & 63) | 128;
-  return Array.from(bytes, (byte, index) =>
-    ([4, 6, 8, 10].includes(index) ? "-" : "") + byte.toString(16).padStart(2, "0")).join("");
-}
 
 export function CartPage() {
   const cart = useCart();
@@ -149,7 +142,7 @@ export function CartPage() {
 
   const place = useMutation({
     mutationFn: () => {
-      const id = sessionStorage.getItem(checkoutKey) ?? newCheckoutId();
+      const id = sessionStorage.getItem(checkoutKey) ?? newRequestId();
       sessionStorage.setItem(checkoutKey, id);
       return createOrder({
         ...priced,

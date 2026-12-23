@@ -54,6 +54,16 @@ public class CourierService {
         return CourierDto.from(c, LocationDto.from(locations.findById(c.getId()).orElse(null)));
     }
 
+    @Transactional
+    public CourierDto setVehicle(CurrentUser user, String vehicle) {
+        Courier c = ownProfile(user);
+        if (!c.isActive() || !c.getUserId().equals(user.userId())) {
+            throw ApiException.forbidden("An active courier profile is required");
+        }
+        c.setVehicle(vehicle);
+        return CourierDto.from(c, LocationDto.from(locations.findById(c.getId()).orElse(null)));
+    }
+
     /** Called every few seconds by the courier app: one upsert, nothing else. */
     @Transactional
     public void updateLocation(CurrentUser user, LocationUpdate update) {

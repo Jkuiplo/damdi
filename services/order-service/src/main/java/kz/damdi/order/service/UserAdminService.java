@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import kz.damdi.order.api.ApiException;
+import kz.damdi.order.api.dto.CreateStaffRequest;
 import kz.damdi.order.api.dto.CreateUserRequest;
 import kz.damdi.order.api.dto.ResetPasswordResponse;
 import kz.damdi.order.api.dto.UpdateUserRequest;
@@ -61,6 +62,28 @@ public class UserAdminService {
         return list.stream().map(UserDto::from).toList();
     }
 
+    private static UUID ownerRestaurant(CurrentUser owner) {
+        if (!owner.is(Roles.RESTAURANT_OWNER) || owner.restaurantId() == null) {
+            throw ApiException.forbidden("Restaurant owner required");
+        }
+        return owner.restaurantId();
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserDto> staff(CurrentUser owner) {
+        return users.findByRestaurantIdAndRoleOrderByCreatedAtDesc(ownerRestaurant(owner), Roles.RESTAURANT_STAFF)
+            .stream().map(UserDto::from).toList();
+    }
+
+    @Transactional
+    public ResetPasswordResponse createStaff(CreateStaffRequest request, CurrentUser owner) {
+        UUID restaurantId = ownerRestaurant(owner);
+        String temporary = temporaryPassword();
+        createLogin(new CreateUserRequest(request.email(), temporary, request.fullName(), request.phone(),
+            Roles.RESTAURANT_STAFF, restaurantId, null), owner, true);
+        return new ResetPasswordResponse(temporary);
+    }
+
     /**
      * Creates a login. For a courier, the courier profile is created in
      * courier-service first, inside our transaction: if that call fails, the user
@@ -69,6 +92,10 @@ public class UserAdminService {
      */
     @Transactional
     public UserDto create(CreateUserRequest req, CurrentUser admin) {
+        return createLogin(req, admin, false);
+    }
+
+    private UserDto createLogin(CreateUserRequest req, CurrentUser actor, boolean temporary) {
         String email = User.normalizeEmail(req.email());
         if (users.existsByEmail(email)) {
             throw ApiException.conflict("This email is already registered");
@@ -79,6 +106,9 @@ public class UserAdminService {
         }
         User user = new User(email, passwordEncoder.encode(req.password()), req.fullName().trim(), req.role(),
             clock.instant());
+        if (temporary) {
+            user.resetPassword(user.getPasswordHash(), clock.instant());
+        }
         user.setPhone(req.phone());
         if (restaurantRole) {
             user.setRestaurantId(req.restaurantId());
@@ -92,8 +122,8 @@ public class UserAdminService {
         if (user.getRestaurantId() != null) {
             details.put("restaurantId", user.getRestaurantId());
         }
-        audit.record(admin, AuditAction.USER_CREATED, AuditService.USER, user.getId(), details);
-        log.info("User created by admin userId={} role={}", user.getId(), user.getRole());
+        audit.record(actor, AuditAction.USER_CREATED, AuditService.USER, user.getId(), details);
+        log.info("User created userId={} role={}", user.getId(), user.getRole());
         return UserDto.from(user);
     }
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fakeJpeg, HOME, shortId, signIn, TANDYR } from "./helpers";
+import { HOME, shortId, signIn, TANDYR } from "./helpers";
 
 /**
  * The main flow in real browsers, one per person, all at the same time:
@@ -48,13 +48,21 @@ test("customer orders, kitchen cooks, courier delivers", async ({ browser }) => 
   await card(courier).getByRole("button", { name: "Take order" }).click();
   await card(courier).getByRole("button", { name: "I picked up the order" }).click();
   await card(courier).locator('input[type="file"]')
-    .setInputFiles({ name: "door.jpg", mimeType: "image/jpeg", buffer: fakeJpeg() });
+    .setInputFiles({ name: "door.jpg", mimeType: "image/jpeg", buffer: await courier.screenshot({ type: "jpeg", quality: 90 }) });
 
   await expect(card(courier).getByText("Retake photo")).toBeVisible();
   await card(courier).getByRole("button", { name: "Send photo" }).click();
 
   // --- the storage event runs the verifier; the customer's page updates by polling
   await expect(customer.getByText("Delivered. Enjoy your meal!")).toBeVisible({ timeout: 45_000 });
+
+  const admin = await signIn(browser, "admin@damdi.kz");
+  await admin.goto("/admin/orders");
+  await admin.getByRole("row", { name: `Order #${shortId(orderId)}` }).click();
+  const proof = admin.getByRole("img", { name: "Delivery photo (verified)" });
+  await expect(proof).toBeVisible();
+  await expect.poll(() => proof.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await admin.context().close();
 
   await customer.getByRole("button", { name: "Order again" }).click();
   await expect(customer).toHaveURL(/\/cart$/);

@@ -1,5 +1,5 @@
 import { tr } from "../../i18n";
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { Bot, Headset } from "lucide-react";
 import type { SupportMessage } from "../../api/types";
 import { shortTime } from "../../lib/format";
@@ -9,12 +9,34 @@ import { shortTime } from "../../lib/format";
  * "mine" is the author shown on the right: the customer in the customer's chat, operators in the admin view.
  * Messages that arrive while it is open slide in; the ones already there when it opened do not.
  */
-export function MessageList({ messages, mine, typing = false }: {
-  messages: SupportMessage[]; mine: "CUSTOMER" | "ADMIN"; typing?: boolean;
+export function MessageList({ messages, mine, courier = false, typing = false }: {
+  messages: SupportMessage[]; mine: "CUSTOMER" | "ADMIN"; typing?: boolean; courier?: boolean;
 }) {
   const end = useRef<HTMLLIElement>(null);
   const initial = useRef(messages.length);
-  useEffect(() => { end.current?.scrollIntoView?.({ block: "end" }); }, [messages.length, typing]);
+  const lastId = messages.at(-1)?.id;
+  useLayoutEffect(() => {
+    const list = end.current?.parentElement;
+    const body = list?.closest<HTMLElement>(".overlay-body");
+    if (!body || !list) return;
+    // The composer changes height as quick replies and the keyboard appear.
+    let follow = true;
+    const onScroll = () => {
+      follow = body.scrollHeight - body.scrollTop - body.clientHeight < 24;
+    };
+    const bottom = () => {
+      if (follow) body.scrollTop = body.scrollHeight;
+    };
+    bottom();
+    body.addEventListener("scroll", onScroll);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(bottom);
+    observer?.observe(body);
+    observer?.observe(list);
+    return () => {
+      observer?.disconnect();
+      body.removeEventListener("scroll", onScroll);
+    };
+  }, [lastId, typing]);
 
   return (
     <ol className="space-y-3" aria-label={tr("Messages")} aria-live="polite">
@@ -31,7 +53,7 @@ export function MessageList({ messages, mine, typing = false }: {
                   {m.author === "BOT" ? <Bot className="size-3.5" aria-hidden /> : <Headset className="size-3.5" aria-hidden />} {m.authorName}
                 </p>
               )}
-              {!right && m.author === "CUSTOMER" && <p className="mb-1 text-xs font-semibold text-muted">{tr("Customer")}</p>}
+              {!right && m.author === "CUSTOMER" && <p className="mb-1 text-xs font-semibold text-muted">{courier ? tr("Courier") : tr("Customer")}</p>}
               <p className="whitespace-pre-wrap break-words">{m.text}</p>
               <p className={`num mt-1 text-right text-[11px] ${right ? "text-on-dark/70" : "text-muted"}`}>{shortTime(m.createdAt)}</p>
             </div>

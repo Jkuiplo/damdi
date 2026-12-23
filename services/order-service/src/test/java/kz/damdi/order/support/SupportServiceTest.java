@@ -225,4 +225,30 @@ class SupportServiceTest {
                 PaymentMethod.CARD),
             List.of(new OrderItem(UUID.randomUUID(), "Plov", 300_000, 1)), 50_000, customer, at);
     }
+
+    @Test
+    void courierGoesStraightToAdminAndRetryIsIdempotent() {
+        UUID key = UUID.randomUUID();
+        service.send(CUSTOMER, "Help", key, true);
+        assertThat(conversation.getStatus()).isEqualTo(ConversationStatus.NEEDS_HUMAN);
+        when(messages.findByConversationIdAndRequestId(conversation.getId(), key))
+            .thenReturn(Optional.of(saved.getFirst()));
+        service.send(CUSTOMER, "Help", key, true);
+        assertThat(saved).hasSize(1);
+        verify(assistant, never()).answer(any());
+        assertThatThrownBy(() -> service.send(CUSTOMER, "Other", key, true))
+            .isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void retryDoesNotAskTheBotTwice() {
+        UUID key = UUID.randomUUID();
+        when(assistant.answer(any())).thenReturn(new Reply("Hi", false));
+        service.send(CUSTOMER, "Hello", key, false);
+        when(messages.findByConversationIdAndRequestId(conversation.getId(), key))
+            .thenReturn(Optional.of(saved.getFirst()));
+        service.send(CUSTOMER, "Hello", key, false);
+        assertThat(saved).hasSize(2);
+        verify(assistant).answer(any());
+    }
 }

@@ -16,7 +16,7 @@ public final class SupportDtos {
 
     public static final int MAX_MESSAGE = 1000;
 
-    public record NewMessage(@NotBlank @Size(max = MAX_MESSAGE) String text) {
+    public record NewMessage(@NotBlank @Size(max = MAX_MESSAGE) String text, UUID requestId) {
     }
 
     /** authorName: for ADMIN messages the operator's name (admin views only; customers see "Operator"). */
@@ -35,7 +35,7 @@ public final class SupportDtos {
     public record Inbox(PageDto<InboxItem> conversations, Map<String, Long> counts, long waiting) {
     }
 
-    public record AdminConversationDto(UUID id, UUID customerId, String customerName, String customerEmail,
+    public record AdminConversationDto(UUID id, UUID customerId, String customerName, String customerEmail, String customerRole,
                                        ConversationStatus status, boolean waiting, List<MessageDto> messages) {
     }
 }

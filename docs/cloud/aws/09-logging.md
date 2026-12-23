@@ -5,7 +5,7 @@ the demo, and an **email when things go wrong**.
 
 | What | Where |
 |---|---|
-| Log group, saved queries, alarms, email topic (kept) | [`infra/aws/logging/`](../../../infra/aws/logging/) |
+| Dashboard, log group, saved queries, alarms, email topic (kept) | [`infra/aws/logging/`](../../../infra/aws/logging/) |
 | Fluent Bit's permission (write to that log group only) | `infra/aws/eks/controllers.tf` (`aws-for-fluent-bit`) |
 | Fluent Bit installed (pinned chart 0.2.1) | `scripts/cloud/deploy.sh` |
 
@@ -58,9 +58,17 @@ cd ~/code/java/damdi/infra/aws
 cd logging
 cp terraform.tfvars.example terraform.tfvars && nano terraform.tfvars    # alert_email = "…"
 terraform init -backend-config=../backend.hcl
-terraform plan      # 11 to add: log group, 5 saved queries, topic, email subscription, metric filter, 2 alarms
+terraform plan
 terraform apply
+terraform output -raw dashboard_url
 ```
+
+Open the printed URL or **CloudWatch → Dashboards → damdi-operations**.
+For an existing stack keep your current `terraform.tfvars` and run plan and apply in `logging` again.
+The dashboard shows the last three hours. Generate traffic and complete a photo delivery
+to populate the ALB and Lambda charts. Idle queues, absent errors and stopped resources
+can leave gaps. Check the region and time range before investigating missing data.
+
 **Check your inbox** for *"AWS Notification - Subscription Confirmation"* and click *Confirm
 subscription*. Until then no alarm email arrives (`terraform` shows the subscription as pending).
 
@@ -113,7 +121,7 @@ says *OK*. (The next `deploy.sh` also resets it.)
 *Visualization* for a chart), `5 photo checks (Lambda)`: Rekognition verdicts with confidence.
 
 ## End of session
-As before. The `logging` stack stays (no cost without logs); Fluent Bit goes with the cluster.
+As before. The `logging` stack stays; Fluent Bit goes with the cluster.
 
 ## Checklist
 - [ ] Email subscription confirmed

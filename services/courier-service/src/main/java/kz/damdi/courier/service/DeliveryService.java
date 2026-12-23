@@ -58,7 +58,7 @@ public class DeliveryService {
         Assignment a = watchable(orderId, user);
         Courier c = couriers.findById(a.getCourierId()).orElseThrow(() -> ApiException.notFound("Courier"));
         return new TrackingDto(orderId, c.getId(), c.getName(), c.getVehicle(),
-            LocationDto.from(locations.findById(c.getId()).orElse(null)),
+            a.getFinishedAt() == null ? LocationDto.from(locations.findById(c.getId()).orElse(null)) : null,
             new TrackingDto.Point(a.getPickupLat(), a.getPickupLng()),
             new TrackingDto.Point(a.getDropoffLat(), a.getDropoffLng()));
     }
@@ -70,7 +70,7 @@ public class DeliveryService {
      */
     @Transactional
     public UploadUrlResponse requestUploadUrl(UUID orderId, String contentType, CurrentUser user) {
-        Assignment a = assignments.current(orderId).orElseThrow(() -> ApiException.notFound("Delivery"));
+        Assignment a = assignments.lockCurrent(orderId).orElseThrow(() -> ApiException.notFound("Delivery"));
         if (!a.getCourierId().equals(user.courierId())) {
             throw ApiException.forbidden("This order is not assigned to you");
         }
@@ -78,7 +78,9 @@ public class DeliveryService {
         if (!"PICKED_UP".equals(order.status())) {
             throw ApiException.conflict("Upload the photo after picking up the order (status is " + order.status() + ")");
         }
-        photos.lockDelivery(orderId);
+        if (!a.getCourierId().equals(order.courierId())) {
+            throw ApiException.conflict("Courier assignment changed");
+        }
         if (photos.existsByOrderIdAndStatus(orderId, PhotoStatus.PENDING)
             || photos.existsByOrderIdAndStatus(orderId, PhotoStatus.VERIFIED)) {
             throw ApiException.conflict("A delivery photo has already been submitted. Check its status.");
@@ -116,18 +118,28 @@ public class DeliveryService {
     public PhotoDto applyVerification(VerificationResult result) {
         DeliveryPhoto photo = photos.findByObjectKey(result.objectKey())
             .orElseThrow(() -> ApiException.notFound("Photo"));
-        boolean recorded = photo.recordResult(result.verified(), result.confidence(), result.reason(),
-            result.resultKey(), clock.instant());
-        if (!recorded) {
-            log.info("Duplicate verification result ignored photoId={}", photo.getId());
+        if (photo.getStatus() != PhotoStatus.PENDING) {
             return PhotoDto.from(photo, null);
         }
+        // Serialize the callback with admin reassignment, including a return to the same courier.
+        Assignment current = null;
+        if (result.verified()) {
+            current = assignments.lockCurrent(photo.getOrderId()).orElse(null);
+            if (current == null || !current.getCourierId().equals(photo.getCourierId())
+                || current.getAssignedAt().isAfter(photo.getCreatedAt())) {
+                photo.recordResult(false, result.confidence(), "Courier assignment changed",
+                    result.resultKey(), clock.instant());
+                return PhotoDto.from(photo, null);
+            }
+        }
+        photo.recordResult(result.verified(), result.confidence(), result.reason(),
+            result.resultKey(), clock.instant());
         log.info("Photo verified photoId={} orderId={} verified={}", photo.getId(), photo.getOrderId(),
             result.verified());
-        if (result.verified()) {
+        if (current != null) {
             try {
                 orderClient.markDelivered(photo.getOrderId());
-                assignments.current(photo.getOrderId()).ifPresent(a -> a.finish(clock.instant()));   // free again
+                current.finish(clock.instant());   // free again
             } catch (ApiException e) {
                 if (e.getStatusCode().value() == HttpStatus.SERVICE_UNAVAILABLE.value()) {
                     // order-service is down: fail the whole call. The transaction rolls back (photo stays

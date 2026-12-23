@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "couriers")
 public class Courier {
 
@@ -59,6 +60,7 @@ public class Courier {
     public void markSeen(Instant now) { lastSeenAt = now; }
 
     public void setName(String name) { this.name = name; }
+    public void setVehicle(String vehicle) { this.vehicle = vehicle; }
     public void setPhone(String phone) { this.phone = phone; }
     public void setActive(boolean active) { this.active = active; }
     public void setAvailable(boolean available) { this.available = available; }

@@ -1,10 +1,11 @@
+import { useSupportSend } from "./useSupportSend";
 import { tr } from "../../i18n";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUp, Headset, MessageCircle, X } from "lucide-react";
 import { sendSupportMessage, supportConversation } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
-import type { SupportConversation, SupportMessage } from "../../api/types";
+import type { SupportConversation } from "../../api/types";
 import { Overlay, useOverlayClose } from "../../components/Overlay";
 import { Button, Chip, ErrorBox, IconButton, Spinner } from "../../components/ui";
 import { hasUnread } from "../../lib/supportUnread";
@@ -65,21 +66,18 @@ function ChatPanel({ conversation, onClose, closeRef }: {
   const queryClient = useQueryClient();
   const wide = useMediaQuery(WIDE);
   const [text, setText] = useState("");
-  const send = useMutation({
-    mutationFn: sendSupportMessage,
-    onSuccess: (saved) => { queryClient.setQueryData(["support", "mine"], saved); setText(""); },
+  const send = useSupportSend(sendSupportMessage, (saved) => {
+    void queryClient.cancelQueries({ queryKey: ["support", "mine"] });
+    queryClient.setQueryData(["support", "mine"], saved);
+    setText("");
   });
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (text.trim() && !send.isPending) send.mutate(text.trim());
+    send.send(text);
   };
-  const quick = (t: string) => { if (!send.isPending) send.mutate(t); };
-
-  // shown at once while the server works on the answer
-  const pending: SupportMessage[] = send.isPending && send.variables
-    ? [{ id: "pending", author: "CUSTOMER", authorName: null, text: send.variables, createdAt: new Date().toISOString() }]
-    : [];
-  const messages = [...(conversation?.messages ?? []), ...pending];
+  const quick = send.send;
+  // The server commits the message before calling the bot. Polling may see it first.
+  const messages = conversation?.messages ?? [];
   const status = conversation?.status ?? "BOT";
   const hasText = !!text.trim();
 
@@ -97,7 +95,7 @@ function ChatPanel({ conversation, onClose, closeRef }: {
           <div className="flex items-end gap-2">
             <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX} rows={1} aria-label={tr("Your message")}
               placeholder={tr("Write a message…")} disabled={send.isPending} data-autofocus={wide || undefined}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) submit(e); }}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !e.repeat) submit(e); }}
               className="field max-h-32 min-h-12 flex-1 resize-none rounded-[24px] px-4 py-3 [field-sizing:content]" />
             <button type="submit" disabled={!hasText || send.isPending} aria-label={tr("Send")}
               className={`flex size-12 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-200 active:scale-[.96] disabled:cursor-not-allowed ${

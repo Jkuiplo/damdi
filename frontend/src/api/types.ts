@@ -397,6 +397,7 @@ export interface AdminSupportConversation {
   customerId: string;
   customerName: string | null;
   customerEmail: string | null;
+  customerRole?: string | null;
   status: SupportStatus;
   waiting: boolean;
   messages: SupportMessage[];

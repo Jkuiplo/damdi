@@ -49,6 +49,17 @@ public class CourierController {
         return courierService.setAvailability(CurrentUser.from(jwt), req.available());
     }
 
+    public record VehicleRequest(@jakarta.validation.constraints.NotNull Vehicle vehicle) {
+        public enum Vehicle { BICYCLE, SCOOTER, CAR, FOOT }
+    }
+
+    @PatchMapping("/me/vehicle")
+    @PreAuthorize("hasRole('COURIER')")
+    @Operation(summary = "Change the current courier's vehicle")
+    public CourierDto vehicle(@Valid @RequestBody VehicleRequest req, @AuthenticationPrincipal Jwt jwt) {
+        return courierService.setVehicle(CurrentUser.from(jwt), req.vehicle().name());
+    }
+
     @PutMapping("/me/location")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasRole('COURIER')")

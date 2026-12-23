@@ -47,7 +47,7 @@ export function CourierAlerts({ onOpen }: { onOpen: (orderId: string) => void })
   if (problems.length === 0) return null;
 
   return (
-    <div role="alert" className="enter mb-6 rounded-[var(--radius-sheet)] bg-ink p-2 text-sm text-on-dark">
+    <div role="alert" className="notice enter mb-6 rounded-[var(--radius-sheet)] bg-ink p-2 text-sm text-on-dark">
       <p className="flex items-center gap-2 px-4 pb-2 pt-3 font-semibold">
         <BellRing className="size-4" aria-hidden /> {problems.length === 1 ? tr("1 order needs a courier") : tr("{{v0}} orders need a courier", { v0: problems.length })}
       </p>

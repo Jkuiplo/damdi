@@ -22,6 +22,8 @@ public class SupportMessage {
     @Column(name = "admin_id")
     private UUID adminId;
     private String text;
+    @Column(name = "request_id")
+    private UUID requestId;
     @Column(name = "created_at")
     private Instant createdAt;
 
@@ -35,6 +37,11 @@ public class SupportMessage {
         this.adminId = adminId;
         this.text = text;
         this.createdAt = createdAt;
+    }
+
+    SupportMessage withRequestId(UUID id) {
+        requestId = id;
+        return this;
     }
 
     public UUID getId() { return id; }

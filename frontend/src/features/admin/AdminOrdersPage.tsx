@@ -5,7 +5,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ShieldAlert } from "lucide-react";
 import { CourierAlerts } from "./CourierAlerts";
 import { ReassignCourier } from "./ReassignCourier";
-import { adminOrders, forceStatus, getOrder, listRestaurants } from "../../api/endpoints";
+import { adminOrders, photos, forceStatus, getOrder, listRestaurants } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import type { Order, OrderStatus } from "../../api/types";
 import { StatusBadge, statusLabel } from "../../components/StatusBadge";
@@ -116,6 +116,7 @@ function OrderDetails({ order }: { order: Order }) {
         <p><span className="text-muted">{tr("Courier:")}</span> {order.courierId ? (live.courierName ?? shortId(order.courierId)) : tr("not assigned")}</p>
       </div>
       <DeliveryMap live={live} order={order} className="h-64" />
+      {order.status === "DELIVERED" && order.courierId && <DeliveryProof key={order.id} id={order.id} />}
       <ReassignCourier order={order} />
       <ForceStatus order={order} />
       <section className="pt-2">
@@ -169,5 +170,34 @@ function ForceStatus({ order }: { order: Order }) {
         {to === "CANCELLED" ? tr("Cancel order") : tr("Set to {{v0}}", { v0: statusLabel[to] })}
       </Button>
     </Card>
+  );
+}
+
+function DeliveryProof({ id }: { id: string }) {
+  const proof = useQuery({
+    queryKey: ["photos", id],
+    queryFn: () => photos(id),
+    staleTime: 0,
+  });
+  const [failed, setFailed] = useState(false);
+  const verified = proof.data?.find(p => p.status === "VERIFIED" && p.downloadUrl);
+  const src = verified?.downloadUrl;
+  return (
+    <section className="inset space-y-3 p-4">
+      <h3 className="font-semibold">{tr("Delivery proof")}</h3>
+      {proof.isLoading ? <Spinner /> : src && !failed ? (
+        <a href={src} target="_blank" rel="noreferrer" className="block">
+          <img src={src} alt={tr("Delivery photo (verified)")} onError={() => setFailed(true)}
+            className="max-h-96 w-full rounded-[var(--radius-media)] object-contain" />
+          <span className="mt-2 block text-sm text-muted">{dateTime(verified.verifiedAt ?? verified.createdAt)} · {tr("Open original")}</span>
+        </a>
+      ) : (
+        <div className="flex items-center justify-between gap-3 text-sm text-muted">
+          {tr("Delivery photo unavailable")}
+          <Button size="sm" variant="secondary" loading={proof.isFetching}
+            onClick={async () => { await proof.refetch(); setFailed(false); }}>{tr("Retry")}</Button>
+        </div>
+      )}
+    </section>
   );
 }

@@ -227,7 +227,7 @@ public class DispatchService {
         }
         Instant now = clock.instant();
         Optional<Dispatch> dispatch = store.lock(orderId);
-        Optional<Assignment> current = assignments.current(orderId);
+        Optional<Assignment> current = assignments.lockCurrent(orderId);
         if (current.isPresent() && current.get().getCourierId().equals(courierId)) {
             throw ApiException.conflict(target.getName() + " already has this order");
         }

@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import Map, { NavigationControl, type MapRef } from "react-map-gl/maplibre";
 import { setWorkerUrl, type StyleSpecification } from "maplibre-gl";
@@ -55,6 +56,20 @@ export function BaseMap({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => fit(600), [key]);
   const first = fitTo[0];
+  const supported = useMemo(() => {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return !!gl;
+  }, []);
+  if (!supported) {
+    return (
+      <div className={`flex flex-col items-center justify-center gap-3 rounded-[var(--radius-card)] bg-surface-2 p-4 text-center text-sm ${className}`}>
+        <p>{tr("Map unavailable. Enable WebGL 2 or open another browser.")}</p>
+        {first && <a target="_blank" rel="noreferrer" className="font-semibold text-action"
+          href={`https://www.openstreetmap.org/?mlat=${first.lat}&mlon=${first.lng}#map=15/${first.lat}/${first.lng}`}>OpenStreetMap ↗</a>}
+      </div>
+    );
+  }
   return (
     <div className={`relative overflow-hidden rounded-[var(--radius-card)] border border-line-soft bg-placeholder ${className}`}>
       <Map

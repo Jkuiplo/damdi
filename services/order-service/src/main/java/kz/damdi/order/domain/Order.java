@@ -70,6 +70,8 @@ public class Order {
     private long itemsTotalMinor;
     @Column(name = "delivery_fee_minor")
     private long deliveryFeeMinor;
+    @Column(name = "courier_earnings_minor")
+    private Long courierEarningsMinor;
     @Column(name = "total_minor")
     private long totalMinor;
     @Column(name = "prep_minutes")
@@ -136,6 +138,9 @@ public class Order {
         o.items.addAll(items);
         o.itemsTotalMinor = items.stream().mapToLong(OrderItem::lineTotalMinor).sum();
         o.deliveryFeeMinor = deliveryFeeMinor;
+        // Freeze the payout at checkout. The customer pays the configured delivery fee.
+        double km = Geo.distanceKm(o.pickupLat, o.pickupLng, o.dropoffLat, o.dropoffLng);
+        o.courierEarningsMinor = 50_000L + Math.round(km * 10_000);
         o.totalMinor = o.itemsTotalMinor + deliveryFeeMinor;
         o.status = OrderStatus.CREATED;
         o.createdAt = now;
@@ -258,6 +263,7 @@ public class Order {
     public UUID getCourierId() { return courierId; }
     public OrderStatus getStatus() { return status; }
     public long getItemsTotalMinor() { return itemsTotalMinor; }
+    public long getCourierEarningsMinor() { return courierEarningsMinor == null ? deliveryFeeMinor : courierEarningsMinor; }
     public long getDeliveryFeeMinor() { return deliveryFeeMinor; }
     public long getTotalMinor() { return totalMinor; }
     public int getPrepMinutes() { return prepMinutes; }

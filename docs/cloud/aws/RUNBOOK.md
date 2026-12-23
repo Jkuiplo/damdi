@@ -28,7 +28,7 @@ cd ~/code/java/damdi
 | `dns`                     | Route 53 zone `aws.<domain>`, TLS certificate       | kept        | $0.50/month                 |
 | `serverless`              | photo-verifier Lambda, SQS queues, S3 trigger       | kept        | ~0 while idle               |
 | `github`                  | OIDC login + role for GitHub Actions                | kept        | free                        |
-| `logging`                 | CloudWatch log group, saved queries, alarms → email | kept        | ~$0.20/month + cents per GB |
+| `logging`                 | CloudWatch dashboard, log group, saved queries, alarms → email | kept        | ~$0.20/month + cents per GB |
 | `finops`                  | daily budget, anomaly detection, 23:00 reminder     | kept        | ~free                       |
 | `network`                 | VPC, subnets, **NAT gateway**                       | per session | ~$0.06/h                    |
 | `database`                | RDS PostgreSQL                                      | per session | ~$0.02/h                    |
@@ -116,13 +116,21 @@ terraform init -backend-config=../backend.hcl && terraform apply
 gh variable set AWS_ROLE_ARN --body "$(terraform output -raw role_arn)"
 ```
 
-### A5b. Central logs and alarm emails ([09](09-logging.md))
+### A5b. Operations dashboard, logs and alarm emails ([09](09-logging.md))
 
 ```bash
 cd ~/code/java/damdi/infra/aws/logging
 cp terraform.tfvars.example terraform.tfvars && nano terraform.tfvars   # alert_email = "…"
 terraform init -backend-config=../backend.hcl && terraform apply
+terraform output -raw dashboard_url
 ```
+
+Open the printed URL or **CloudWatch → Dashboards → damdi-operations**.
+For an existing stack keep your current `terraform.tfvars` and run plan and apply in `logging` again.
+The dashboard shows the last three hours. Generate traffic and complete a photo delivery
+to populate the ALB and Lambda charts. Idle queues, absent errors and stopped resources
+can leave gaps. Check the region and time range before investigating missing data.
+
 
 Then click _Confirm subscription_ in the email from AWS. deploy.sh installs Fluent Bit itself.
 

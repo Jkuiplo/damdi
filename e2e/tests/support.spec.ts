@@ -62,3 +62,25 @@ test("support chat: bot, hand-over, operator reply", async ({ browser, request }
     await handBack();
   }
 });
+
+test("courier reaches an operator directly and retries are safe", async ({ request }) => {
+  const headers = bearer(await login(request, "courier@damdi.kz"));
+  const admin = bearer(await login(request, "admin@damdi.kz"));
+  const requestId = crypto.randomUUID();
+  const data = { text: "Delivery help " + requestId, requestId };
+  const submit = () => request.post("/api/support/messages", { headers, data });
+  const responses = await Promise.all([submit(), submit()]);
+  for (const response of responses) expect(response.status()).toBe(200);
+  const chat = await (await request.get("/api/support/conversation", { headers })).json();
+  expect(["NEEDS_HUMAN", "HUMAN"]).toContain(chat.status);
+  expect(chat.messages.filter((m: { text: string }) => m.text === data.text)).toHaveLength(1);
+  const reply = { text: "On it " + requestId, requestId: crypto.randomUUID() };
+  for (let i = 0; i < 2; ++i) {
+    const r = await request.post(`/api/admin/support/${chat.id}/messages`, { headers: admin, data: reply });
+    expect(r.status()).toBe(200);
+    expect((await r.json()).customerRole).toBe("COURIER");
+  }
+  const saved = await (await request.get("/api/support/conversation", { headers })).json();
+  expect(saved.messages.filter((m: { text: string }) => m.text === reply.text)).toHaveLength(1);
+  await request.post(`/api/admin/support/${chat.id}/hand-back`, { headers: admin });
+});

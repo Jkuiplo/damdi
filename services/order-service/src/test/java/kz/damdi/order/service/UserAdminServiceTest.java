@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import kz.damdi.order.api.ApiException;
+import kz.damdi.order.api.dto.CreateStaffRequest;
 import kz.damdi.order.api.dto.UpdateUserRequest;
 import kz.damdi.order.audit.AuditAction;
 import kz.damdi.order.audit.AuditService;
@@ -49,6 +51,36 @@ class UserAdminServiceTest {
         courier = new User("c@damdi.kz", encoder.encode("demo1234"), "Timur", Roles.COURIER, NOW);
         courier.setCourierId(UUID.randomUUID());
         when(users.findById(courier.getId())).thenReturn(Optional.of(courier));
+    }
+
+    @Test
+    void ownerCreatesOnlyStaffInOwnRestaurantWithTemporaryPassword() {
+        var owner = new CurrentUser(UUID.randomUUID().toString(), Roles.RESTAURANT_OWNER, UUID.randomUUID(), null);
+        var result = service.createStaff(new CreateStaffRequest("Kitchen@damdi.kz", "New", null), owner);
+        var saved = org.mockito.ArgumentCaptor.forClass(User.class);
+        verify(users).save(saved.capture());
+        var employee = saved.getValue();
+        assertThat(employee.getEmail()).isEqualTo("kitchen@damdi.kz");
+        assertThat(employee.getRestaurantId()).isEqualTo(owner.restaurantId());
+        assertThat(employee.getRole()).isEqualTo(Roles.RESTAURANT_STAFF);
+        assertThat(employee.isMustChangePassword()).isTrue();
+        assertThat(encoder.matches(result.temporaryPassword(), employee.getPasswordHash())).isTrue();
+        verify(audit).record(owner, AuditAction.USER_CREATED, AuditService.USER, employee.getId(),
+            Map.of("role", Roles.RESTAURANT_STAFF, "restaurantId", owner.restaurantId()));
+        service.staff(owner);
+        verify(users).findByRestaurantIdAndRoleOrderByCreatedAtDesc(owner.restaurantId(), Roles.RESTAURANT_STAFF);
+    }
+
+    @Test
+    void missingOwnerScopeAndDuplicateAccountsCannotCreateStaff() {
+        var req = new CreateStaffRequest("existing@damdi.kz", "Name", null);
+        var owner = new CurrentUser(admin.subject(), Roles.RESTAURANT_OWNER, null, null);
+        assertThatThrownBy(() -> service.createStaff(req, owner)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> service.staff(admin)).isInstanceOf(ApiException.class);
+        when(users.existsByEmail(req.email())).thenReturn(true);
+        var scoped = new CurrentUser(admin.subject(), Roles.RESTAURANT_OWNER, UUID.randomUUID(), null);
+        assertThatThrownBy(() -> service.createStaff(req, scoped)).isInstanceOf(ApiException.class);
+        verify(users, never()).save(any());
     }
 
     static UpdateUserRequest enabled(boolean on) {

@@ -76,7 +76,7 @@ function ConnectionBanner() {
       window.removeEventListener("offline", update);
     };
   }, []);
-  return online ? null : <div role="alert" className="bg-danger p-2 text-center text-on-dark">{tr("Offline · waiting for connection")}</div>;
+  return online ? null : <div role="alert" className="notice bg-danger p-2 text-center text-on-dark">{tr("Offline · waiting for connection")}</div>;
 }
 
 function OrderUpdates() {
@@ -94,7 +94,7 @@ function OrderUpdates() {
     const timeout = setTimeout(() => setNotice(undefined), 6000);
     return () => clearTimeout(timeout);
   }, [notice]);
-  return notice ? <div role="status" className="bg-ink p-2 text-center text-on-dark">
+  return notice ? <div role="status" className="notice bg-ink p-2 text-center text-on-dark">
     <NavLink to={`/orders/${notice.id}`} onClick={() => setNotice(undefined)}>{notice.text} →</NavLink>
   </div> : null;
 }

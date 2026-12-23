@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { bearer, login, PASSWORD, postLogin, signIn } from "./helpers";
+import { bearer, login, PASSWORD, postLogin, signIn, TANDYR } from "./helpers";
 
 /**
  * Phase 1: accounts and admin basics. Every test works on its own throwaway customer,
@@ -150,4 +150,33 @@ test("everyone edits their own profile and password on the Account page", async 
   await page.getByRole("button", { name: "Change password" }).click();
   await expect(page.getByRole("status")).toHaveText("Password changed.");
   expect(await loginStatus(user.email, "another-pass-1")).toBe(200);
+});
+
+test("owner creates kitchen staff scoped to their own restaurant", async ({ browser }) => {
+  const email = `e2e-${run}-staff@test.damdi.kz`;
+  const page = await signIn(browser, "owner@damdi.kz");
+  await page.goto("/owner/restaurant");
+  await page.getByRole("button", { name: "My team" }).click();
+  const team = page.getByRole("dialog");
+  await team.getByLabel("Full name").fill("Kitchen staff");
+  await team.getByLabel("Email").fill(email);
+  await team.getByRole("button", { name: "Add staff member" }).click();
+  const temporary = (await team.getByLabel("Temporary password", { exact: true }).textContent())!.trim();
+  const res = await postLogin(api, email, temporary);
+  expect(res.status()).toBe(200);
+  const { user, token } = await res.json();
+  created.push(user.id);
+  expect(user).toMatchObject({ restaurantId: TANDYR, role: "RESTAURANT_STAFF", mustChangePassword: true });
+  await expect(team.getByText(email, { exact: true })).toBeVisible();
+  const other = await login(api, "owner2@damdi.kz");
+  const others = await api.get("/api/auth/staff", { headers: bearer(other) });
+  expect(others.status()).toBe(200);
+  expect(await others.text()).not.toContain(email);
+  const change = await api.post("/api/auth/password", { headers: bearer(token), data: { newPassword: PASSWORD } });
+  expect(change.status()).toBe(200);
+  const kitchen = await api.get(`/api/orders/restaurant/${TANDYR}?active=true`, {
+    headers: bearer((await change.json()).token),
+  });
+  expect(kitchen.status()).toBe(200);
+  await page.context().close();
 });

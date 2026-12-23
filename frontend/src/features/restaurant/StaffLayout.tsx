@@ -15,7 +15,7 @@ export function StaffLayout() {
     <>
       <div className="-mt-4 mb-6 flex flex-wrap items-center justify-end gap-2 md:-mt-6">
         {alerts.waiting > 0 && (
-          <div role="alert" className="enter mr-auto flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-full bg-ink py-2 pl-4 pr-2 text-sm font-semibold text-on-dark">
+          <div role="alert" className="notice enter mr-auto flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-full bg-ink py-2 pl-4 pr-2 text-sm font-semibold text-on-dark">
             <BellRing className="size-4 motion-safe:animate-bounce" aria-hidden />
             <span className="num">{alerts.waiting === 1 ? tr("1 new order waiting") : tr("{{v0}} new orders waiting", { v0: alerts.waiting })}</span>
             {!onQueue && (

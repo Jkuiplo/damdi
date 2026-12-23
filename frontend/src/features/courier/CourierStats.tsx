@@ -21,7 +21,7 @@ export function CourierStats({ courierId }: { courierId: string }) {
         <h2 className="h2">{tr("Estimated earnings")}</h2>
         <RangePicker days={days} onChange={setDays} />
       </div>
-      <p className="text-sm text-muted">{tr("Based on delivery fees for completed orders.")}</p>
+      <p className="text-sm text-muted">{tr("New deliveries: ₸500 + ₸100 per km in a straight line.")}</p>
       {isLoading && <Spinner />}
       {error && <ErrorBox>{errorMessage(error)}</ErrorBox>}
       {data && today && <>

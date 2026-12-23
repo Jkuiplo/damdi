@@ -93,14 +93,22 @@ public class SupportService {
 
     /** Synchronous: returns once the bot has answered (or failed), so the reply is in the result. */
     public ConversationDto send(UUID customerId, String text) {
+        return send(customerId, text, null, false);
+    }
+
+    public ConversationDto send(UUID customerId, String text, UUID requestId, boolean courier) {
         ensureConversation(customerId);
 
         // 1. save the customer's message; collect what the bot may see
         Saved saved = tx.execute(s -> {
             SupportConversation c = conversations.lockByCustomerId(customerId).orElseThrow();
             Instant now = clock.instant();
+            if (replayed(c, requestId, Author.CUSTOMER, null, text)) return new Saved(c.getId(), null);
             checkRate(c.getId(), now);
-            messages.save(new SupportMessage(c.getId(), Author.CUSTOMER, null, text.strip(), now));
+            if (courier && c.getStatus() == ConversationStatus.BOT) {
+                c.setStatus(ConversationStatus.NEEDS_HUMAN);
+            }
+            messages.save(new SupportMessage(c.getId(), Author.CUSTOMER, null, text.strip(), now).withRequestId(requestId));
             c.messageAdded(Author.CUSTOMER, now);
             log.info("Support message conversation={} author=CUSTOMER status={}", c.getId(), c.getStatus());
             boolean botTurn = c.getStatus() == ConversationStatus.BOT;
@@ -224,10 +232,27 @@ public class SupportService {
 
     /** An operator answers: from now on the bot is silent in this conversation. */
     public AdminConversationDto reply(UUID id, String text, UUID adminId) {
+        return reply(id, text, adminId, null);
+    }
+
+    // The conversation row is locked before checking a retry, also across replicas.
+    private boolean replayed(SupportConversation c, UUID key, Author author, UUID adminId, String text) {
+        if (key == null) return false;
+        return messages.findByConversationIdAndRequestId(c.getId(), key).map(previous -> {
+            if (previous.getAuthor() != author || !Objects.equals(previous.getAdminId(), adminId)
+                || !previous.getText().equals(text.strip())) {
+                throw ApiException.conflict("Message request already used");
+            }
+            return true;
+        }).orElse(false);
+    }
+
+    public AdminConversationDto reply(UUID id, String text, UUID adminId, UUID requestId) {
         return tx.execute(s -> {
             SupportConversation c = conversations.lockById(id).orElseThrow(() -> ApiException.notFound("Conversation"));
             Instant now = clock.instant();
-            messages.save(new SupportMessage(c.getId(), Author.ADMIN, adminId, text.strip(), now));
+            if (replayed(c, requestId, Author.ADMIN, adminId, text)) return adminView(c);
+            messages.save(new SupportMessage(c.getId(), Author.ADMIN, adminId, text.strip(), now).withRequestId(requestId));
             c.messageAdded(Author.ADMIN, now);
             c.setStatus(ConversationStatus.HUMAN);
             log.info("Support message conversation={} author=ADMIN admin={}", c.getId(), adminId);
@@ -255,6 +280,7 @@ public class SupportService {
         User customer = users.findById(c.getCustomerId()).orElse(null);
         return new AdminConversationDto(c.getId(), c.getCustomerId(),
             customer == null ? null : customer.getFullName(), customer == null ? null : customer.getEmail(),
+            customer == null ? null : customer.getRole(),
             c.getStatus(), waiting(c), messagesOf(c.getId(), true));
     }
 
