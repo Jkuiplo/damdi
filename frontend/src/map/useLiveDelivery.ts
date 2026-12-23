@@ -31,12 +31,14 @@ export function useLiveDelivery(order: Order): LiveDelivery {
   const finished = order.status === "DELIVERED" || order.status === "CANCELLED";
 
   const live = useQuery({
-    queryKey: ["tracking", order.id],
+    queryKey: ["tracking", order.id, order.courierId],
     queryFn: () => tracking(order.id),
     enabled: !!order.courierId && !finished,
     refetchInterval: POLL.tracking,
   });
-  const loc = live.data?.courierLocation;
+  const point = live.data?.courierLocation;
+  const loc = !finished && order.courierId && point && Date.now() - Date.parse(point.updatedAt) <= 90_000
+    ? point : null;
   const courier = useAnimatedPosition(loc ? { lat: loc.lat, lng: loc.lng } : null, POLL.tracking);
 
   const pickedUp = order.status === "PICKED_UP";

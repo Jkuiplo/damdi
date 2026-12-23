@@ -174,6 +174,18 @@ class DeliveryServiceTest {
     }
 
     @Test
+    void staleLocationIsNotShownAsLive() {
+        when(assignments.current(ORDER)).thenReturn(Optional.of(assignment()));
+        var location = mock(kz.damdi.courier.domain.CourierLocation.class);
+        when(locations.findById(courier.getId())).thenReturn(Optional.of(location));
+        CurrentUser owner = new CurrentUser(CUSTOMER.toString(), Roles.CUSTOMER, null, null);
+        when(location.getUpdatedAt()).thenReturn(NOW.minusSeconds(91));
+        assertThat(service.tracking(ORDER, owner).courierLocation()).isNull();
+        when(location.getUpdatedAt()).thenReturn(NOW.minusSeconds(5));
+        assertThat(service.tracking(ORDER, owner).courierLocation()).isNotNull();
+    }
+
+    @Test
     void completedDeliveryDoesNotExposeLiveLocation() {
         Assignment current = assignment();
         current.finish(NOW);

@@ -31,13 +31,19 @@ export function currentPosition(): Promise<LatLng> {
   const problem = geolocationProblem();
   if (problem) return Promise.reject(new Error(problem));
   return new Promise((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(
+    const read = (precise: boolean) => navigator.geolocation.getCurrentPosition(
       (pos) => {
-        if (pos.coords.accuracy > 250) reject(new Error(tr("Location is too imprecise. Try again or choose the address on the map.")));
-        else resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        if (pos.coords.accuracy > 250 || Date.now() - pos.timestamp > 15_000) {
+          if (precise) read(false);
+          else reject(new Error(tr("Location is too imprecise. Try again or choose the address on the map.")));
+        } else resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude });
       },
-      (err) => reject(new Error(geolocationErrorText(err))),
-      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 } // explicit tap: a fresh fix, not a cached one,
+      (err) => {
+        if (precise && err.code !== err.PERMISSION_DENIED) read(false);
+        else reject(new Error(geolocationErrorText(err)));
+      },
+      { enableHighAccuracy: precise, timeout: precise ? 10000 : 6000, maximumAge: 0 },
     );
+    read(true);
   });
 }

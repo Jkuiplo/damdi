@@ -58,7 +58,9 @@ public class DeliveryService {
         Assignment a = watchable(orderId, user);
         Courier c = couriers.findById(a.getCourierId()).orElseThrow(() -> ApiException.notFound("Courier"));
         return new TrackingDto(orderId, c.getId(), c.getName(), c.getVehicle(),
-            a.getFinishedAt() == null ? LocationDto.from(locations.findById(c.getId()).orElse(null)) : null,
+            a.getFinishedAt() == null ? locations.findById(c.getId())
+                .filter(l -> !l.getUpdatedAt().isBefore(clock.instant().minusSeconds(90)))
+                .map(LocationDto::from).orElse(null) : null,
             new TrackingDto.Point(a.getPickupLat(), a.getPickupLng()),
             new TrackingDto.Point(a.getDropoffLat(), a.getDropoffLng()));
     }

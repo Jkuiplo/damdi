@@ -61,7 +61,9 @@ export function CartPage() {
     },
   });
 
+  const pinRevision = useRef(0);
   function movePin(p: LatLng) {
+    pinRevision.current++;
     touched.current = true;
     addressTyped.current = false;
     setDropoff(p);
@@ -93,15 +95,17 @@ export function CartPage() {
   }, [dropoff]);
 
   async function useMyLocation() {
+    const revision = pinRevision.current;
     setLocating(true);
     setLocateError(null);
     try {
       const before = edits.current;
       const at = await currentPosition();
+      if (revision !== pinRevision.current) return;
       if (edits.current === before) movePin(at);
       else { touched.current = true; setDropoff(at); }    // typed meanwhile: move the pin, keep the text
     } catch (e) {
-      setLocateError((e as Error).message);
+      if (revision === pinRevision.current) setLocateError((e as Error).message);
     } finally {
       setLocating(false);
     }
