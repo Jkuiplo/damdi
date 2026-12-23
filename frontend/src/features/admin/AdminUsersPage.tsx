@@ -41,16 +41,15 @@ export function AdminUsersPage() {
       </Select>
       {block.error && <div className="mb-4"><ErrorBox>{errorMessage(block.error)}</ErrorBox></div>}
       {users.isLoading && <Spinner />}
-      <Card className="overflow-x-auto p-2">
-        <table className="w-full min-w-[960px] text-sm">
+      <Card className="overflow-x-auto">
+        <table className="w-full min-w-[860px] text-[15px]">
           <thead className="text-left">
-            <tr>{[tr("Person name"), tr("Email"), tr("Role"), tr("Restaurant"), tr("Status"), tr("Created"), ""].map((h) => <th key={h} className="eyebrow px-4 py-3">{h}</th>)}</tr>
+            <tr>{[tr("Person name"), tr("Role"), tr("Restaurant"), tr("Status"), tr("Created"), ""].map((h) => <th key={h} className="eyebrow px-4 py-3">{h}</th>)}</tr>
           </thead>
           <tbody>
             {users.data?.map((u) => (
               <tr key={u.id} aria-label={u.email} className={`row-hover border-t border-line-soft ${u.enabled ? "" : "bg-surface-2 text-muted"}`}>
-                <td className="px-4 py-3 font-semibold">{u.fullName}</td>
-                <td className="break-all px-4 py-3 text-muted">{u.email}</td>
+                <td className="px-4 py-3"><span className="block font-semibold">{u.fullName}</span><span className="block text-sm text-muted">{u.email}</span></td>
                 <td className="px-4 py-3">{roleName(u.role)}</td>
                 <td className="px-4 py-3 text-muted">{restaurantName(u.restaurantId) ?? "—"}</td>
                 <td className="px-4 py-3"><UserStatus user={u} /></td>
@@ -206,7 +205,7 @@ function NewUser({ onDone }: { onDone: () => void }) {
   const submit = (e: FormEvent) => { e.preventDefault(); create.mutate(); };
 
   return (
-    <Card className="enter card-pad mb-8">
+    <Card box className="enter card-pad mb-8">
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label={tr("Full name")}><Input required value={form.fullName} onChange={set("fullName")} /></Field>
         <Field label={tr("Email")}><Input required type="email" value={form.email} onChange={set("email")} /></Field>

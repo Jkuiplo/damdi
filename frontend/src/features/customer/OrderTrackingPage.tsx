@@ -7,7 +7,7 @@ import { getMenu, getOrder, orderRatings, photos, transition } from "../../api/e
 import { errorMessage } from "../../api/client";
 import type { Order } from "../../api/types";
 import { StatusBadge } from "../../components/StatusBadge";
-import { StatusTimeline } from "../../components/StatusTimeline";
+import { StatusProgress, StatusTimeline } from "../../components/StatusTimeline";
 import { RateFood } from "./RateFood";
 import { Button, Card, ErrorBox, Spinner } from "../../components/ui";
 import { POLL } from "../../config";
@@ -80,19 +80,16 @@ function Tracking({ order }: { order: Order }) {
       <Link to="/orders" className="link-quiet -mt-4 mb-4">
         <ArrowLeft className="size-4" aria-hidden /> {tr("My orders")}
       </Link>
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-12">
         <div className="space-y-6">
-          {ratings.data && ratings.data.deliveredAt && (ratings.data.canRate || ratings.data.dishes.some((d) => d.stars != null)) && (
-            <RateFood ratings={ratings.data} />
-          )}
-          <Card className="card-pad">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="flex flex-wrap items-center gap-x-3">
               <p className="eyebrow num">{tr("Order #")}{shortId(order.id)}</p>
               <StatusBadge status={order.status} />
             </div>
-            <h1 className="h2 mt-3 md:text-[28px]">{headline}</h1>
+            <h1 className="h1 mt-1">{headline}</h1>
             {live.etaSeconds != null && live.phase !== "done" && (
-              <div className="mt-4 flex flex-wrap items-center gap-4 text-sm">
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px]">
                 <span className="num flex items-center gap-2 font-semibold">
                   <Clock className="size-4 text-action" aria-hidden />
                   {tr("Arrives in ~")}{minutes(live.etaSeconds)}
@@ -108,11 +105,15 @@ function Tracking({ order }: { order: Order }) {
                 )}
               </div>
             )}
-          </Card>
-          <DeliveryMap live={live} order={order} className="h-[55vh] min-h-80 shadow-[var(--shadow-sm)]" />
+            <div className="mt-5"><StatusProgress order={order} /></div>
+          </div>
+          {ratings.data && ratings.data.deliveredAt && (ratings.data.canRate || ratings.data.dishes.some((d) => d.stars != null)) && (
+            <RateFood ratings={ratings.data} />
+          )}
+          <DeliveryMap live={live} order={order} className={live.phase === "done" ? "h-56" : "h-[45vh] min-h-72"} />
           {order.courierId && live.phase !== "done" && (
-            <Card className="flex items-center gap-4 p-4 sm:px-6">
-              <div className="relative flex size-12 shrink-0 items-center justify-center rounded-full bg-ink text-on-dark">
+            <Card className="flex items-center gap-3 pt-4">
+              <div className="relative flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface-2">
                 <Bike className="size-5" aria-hidden />
                 {live.courier && <span className="online-dot absolute -right-0.5 -top-0.5 ring-2 ring-surface" aria-hidden />}
               </div>
@@ -123,8 +124,8 @@ function Tracking({ order }: { order: Order }) {
             </Card>
           )}
           {verified?.downloadUrl && (
-            <Card className="p-2">
-              <p className="flex items-center gap-2 px-2 pb-3 pt-2 text-sm font-semibold">
+            <Card className="pt-4">
+              <p className="mb-3 flex items-center gap-2 text-[15px] font-semibold">
                 <CircleCheck className="size-4 text-action" aria-hidden /> {tr("Delivery photo (verified)")}
               </p>
               <img src={verified.downloadUrl} alt={tr("Delivery proof")} className="max-h-80 w-full rounded-[var(--radius-media)] object-cover" />
@@ -133,23 +134,23 @@ function Tracking({ order }: { order: Order }) {
         </div>
         <div className="space-y-6 lg:sticky lg:top-[calc(var(--header-h,64px)+24px)]">
           <Card className="card-pad">
-            <h2 className="h3 mb-6">{tr("Status")}</h2>
+            <h2 className="h3 mb-3">{tr("Status")}</h2>
             <StatusTimeline order={order} />
           </Card>
           <Card className="card-pad">
-            <h2 className="h3 mb-2">{order.restaurantName}</h2>
+            <h2 className="h3 mb-1">{order.restaurantName}</h2>
             <p className="text-sm text-muted">{tr("To:")} {order.dropoffAddress}</p>
             {addressDetails(order.address) && <p className="text-sm text-muted">{addressDetails(order.address)}</p>}
             <p className="mb-4 text-sm text-muted">{paymentText(order.paymentMethod, order.paymentStatus)}</p>
-            <ul className="num space-y-2 text-sm">
+            <ul className="num space-y-2 text-[15px]">
               {order.items.map((i) => (
-                <li key={i.menuItemId} className="flex justify-between">
+                <li key={i.menuItemId} className="flex justify-between gap-4">
                   <span>{i.quantity}× {i.name}</span>
                   <span>{money(i.unitPriceMinor != null ? i.unitPriceMinor * i.quantity : null)}</span>
                 </li>
               ))}
             </ul>
-            <div className="num mt-4 space-y-2 border-t border-line-soft pt-4 text-sm">
+            <div className="num mt-4 space-y-2 text-[15px]">
               <div className="flex justify-between text-muted"><span>{tr("Delivery")}</span><span>{money(order.deliveryFeeMinor)}</span></div>
               <div className="flex justify-between text-lg font-bold"><span>{tr("Total")}</span><span>{money(order.totalMinor)}</span></div>
             </div>

@@ -15,11 +15,11 @@ export function PauseSwitch({ restaurant, onChanged }: { restaurant: Restaurant;
   });
   const paused = !restaurant.acceptingOrders;
   return (
-    <Card label={tr("Taking orders")} className={`card-pad mb-6 flex flex-wrap items-center gap-4 rounded-[var(--radius-sheet)] ${paused ? "border-ink bg-surface-2" : ""}`}>
-      <span className={`flex size-12 shrink-0 items-center justify-center rounded-full ${paused ? "bg-ink text-on-dark" : "bg-action-tint text-action"}`}>
+    <Card label={tr("Taking orders")} box className={`card-pad mb-6 flex flex-wrap items-center gap-4 ${paused ? "border-ink! bg-surface-2" : ""}`}>
+      <span className={`flex size-12 shrink-0 items-center justify-center rounded-xl max-sm:hidden ${paused ? "bg-ink text-on-dark" : "bg-action-tint text-action"}`}>
         {paused ? <CirclePause className="size-6" aria-hidden /> : <CirclePlay className="size-6" aria-hidden />}
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 max-sm:basis-full">
         <p className="flex items-center gap-2 text-lg font-bold">
           {!paused && <span className="online-dot" aria-hidden />}
           {paused ? tr("Paused: not taking orders") : tr("Taking orders")}
@@ -30,7 +30,7 @@ export function PauseSwitch({ restaurant, onChanged }: { restaurant: Restaurant;
         </p>
         {toggle.error && <div className="mt-3"><ErrorBox>{errorMessage(toggle.error)}</ErrorBox></div>}
       </div>
-      <Button variant={paused ? "primary" : "danger"} loading={toggle.isPending} onClick={() => toggle.mutate()}>
+      <Button variant={paused ? "primary" : "danger"} className={`max-sm:w-full ${paused ? "" : "max-sm:bg-surface-2"}`} loading={toggle.isPending} onClick={() => toggle.mutate()}>
         {paused ? tr("Resume taking orders") : tr("Pause orders")}
       </Button>
     </Card>

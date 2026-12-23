@@ -53,8 +53,8 @@ export function AdminOrdersPage() {
           {restaurants.data?.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
         </Select>
       </div>
-      <Card className="overflow-x-auto p-2">
-        <table className="w-full min-w-[640px] text-sm">
+      <Card className="overflow-x-auto">
+        <table className="w-full min-w-[720px] text-[15px]">
           <thead className="text-left">
             <tr>{[tr("Order"), tr("Placed"), tr("Restaurant"), tr("Deliver to"), tr("Status"), tr("Total")].map((h) =>
               <th key={h} className={`eyebrow px-4 py-3 ${h === tr("Total") ? "text-right" : ""}`}>{h}</th>)}</tr>
@@ -120,7 +120,7 @@ function OrderDetails({ order }: { order: Order }) {
       <ReassignCourier order={order} />
       <ForceStatus order={order} />
       <section className="pt-2">
-        <h3 className="eyebrow mb-4">{tr("Audit trail")}</h3>
+        <h3 className="h3 mb-3">{tr("Audit trail")}</h3>
         <ol className="space-y-3 text-sm">
           {order.history.map((h, i) => (
             <li key={i} className="flex gap-4">
@@ -128,7 +128,7 @@ function OrderDetails({ order }: { order: Order }) {
               <span className="min-w-0">
                 {h.from ? `${statusLabel[h.from]} → ` : ""}<b>{statusLabel[h.to]}</b>
                 <span className="text-muted"> {tr("by")} {roleName(h.actorRole)}</span>
-                {h.forced && <span className="ml-2 rounded-full bg-ink px-2 py-px text-xs font-semibold text-on-dark">{tr("forced")}</span>}
+                {h.forced && <span className="ml-2 rounded-md bg-ink px-1.5 py-px text-xs font-semibold text-on-dark">{tr("forced")}</span>}
                 {h.reason && <span className="block text-[13px] text-muted">“{h.reason}”</span>}
               </span>
             </li>
@@ -152,7 +152,7 @@ function ForceStatus({ order }: { order: Order }) {
     },
   });
   return (
-    <Card className="p-4">
+    <Card box className="p-4">
       <h3 className="flex items-center gap-2 font-semibold"><ShieldAlert className="size-4 text-danger" aria-hidden /> {tr("Override status")}</h3>
       <p className="mb-4 mt-1 text-[13px] text-muted">{tr("Bypasses the normal life cycle. The reason is stored in the audit trail.")}</p>
       <div className="grid gap-4 sm:grid-cols-[180px_1fr]">

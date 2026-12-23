@@ -9,6 +9,7 @@ import { CartPage } from "./features/customer/CartPage";
 import { OrdersPage } from "./features/customer/OrdersPage";
 import { OrderTrackingPage } from "./features/customer/OrderTrackingPage";
 import { CourierPage } from "./features/courier/CourierPage";
+import { CourierStatsPage } from "./features/courier/CourierStatsPage";
 import { KitchenPage } from "./features/restaurant/KitchenPage";
 import { OwnerPage } from "./features/owner/OwnerPage";
 import { OwnerRestaurantPage } from "./features/owner/OwnerRestaurantPage";
@@ -60,7 +61,10 @@ export const router = createBrowserRouter([
                   { path: "/orders/:id", element: <OrderTrackingPage /> },
                 ],
               },
-              { element: <RequireRole roles={["COURIER"]} />, children: [{ path: "/courier", element: <CourierPage /> }] },
+              { element: <RequireRole roles={["COURIER"]} />, children: [
+                { path: "/courier", element: <CourierPage /> },
+                { path: "/courier/stats", element: <CourierStatsPage /> },
+              ] },
               {
                 element: <RequireRole roles={["RESTAURANT_STAFF"]} />,
                 children: [{

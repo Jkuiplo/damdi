@@ -3,7 +3,6 @@ import { cityName, tr } from "../../i18n";
 import { useCallback, useState } from "react";
 import { Link, Navigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Bike, Camera, ChefHat } from "lucide-react";
 import { listRestaurants } from "../../api/endpoints";
 import { homeFor, useAuth } from "../../auth/AuthContext";
 import { CONTAINER, Logo } from "../../components/AppShell";
@@ -24,32 +23,26 @@ export function LandingPage() {
   return (
     <div className="min-h-full">
       <PublicHeader />
-      <section className={`${CONTAINER} grid items-center gap-12 py-12 md:grid-cols-2 md:py-20`}>
-        <div className="enter">
-          <p className="mb-6 inline-flex min-h-8 items-center gap-2 rounded-full bg-surface px-4 text-sm font-semibold ring-1 ring-inset ring-line">
-            <span className="online-dot" aria-hidden /> {tr("Now delivering in")} {city}
-          </p>
-          <h1 className="h1">
-            {tr("Food from {{city}}'s best kitchens,", { city })} <span className="text-action">{tr("at your door")}</span>.
-          </h1>
-          <p className="mt-4 max-w-md text-lg text-muted">
-            {tr("Order in a minute, watch your courier on the map, and get a photo when it's delivered.")}
-          </p>
-          <div className="mt-8 flex flex-wrap gap-2">
-            <Link to="/register" className="btn btn-primary btn-lg">{tr("Order now")}</Link>
-            <Link to="/login" className="btn btn-secondary btn-lg">{tr("I have an account")}</Link>
-          </div>
+      <section className={`${CONTAINER} pb-10 pt-8 md:pb-14 md:pt-16`}>
+        <h1 className="max-w-3xl text-[32px] font-semibold leading-[1.1] tracking-[-0.03em] md:text-[52px]">
+          {tr("Food from {{city}}'s best kitchens,", { city })} {tr("at your door")}.
+        </h1>
+        <p className="mt-4 max-w-xl text-[17px] text-muted">
+          {tr("Order in a minute, watch your courier on the map, and get a photo when it's delivered.")}
+        </p>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Link to="/register" className="btn btn-primary btn-lg">{tr("Order now")}</Link>
+          <Link to="/login" className="btn btn-secondary btn-lg">{tr("I have an account")}</Link>
         </div>
-        <ul className="grid gap-4 sm:grid-cols-3 md:grid-cols-1 xl:grid-cols-3">
+        <ul className="mt-10 grid gap-x-10 sm:grid-cols-3 md:mt-14">
           {[
-            { icon: <ChefHat />, title: tr("Cooked fresh"), text: tr("The kitchen starts when you order.") },
-            { icon: <Bike />, title: tr("Live tracking"), text: tr("See the courier move on the real route, with ETA.") },
-            { icon: <Camera />, title: tr("Photo proof"), text: tr("Every delivery is confirmed with a checked photo.") },
-          ].map((f, i) => (
-            <li key={f.title} style={{ "--i": i + 1 } as React.CSSProperties} className="enter card min-w-0 p-4 [overflow-wrap:anywhere] xl:p-5">
-              <span className="mb-4 flex size-11 items-center justify-center rounded-full bg-surface-2 text-ink ring-1 ring-inset ring-line [&>svg]:size-5 [&>svg]:stroke-[1.75]">{f.icon}</span>
-              <p className="h3 [text-wrap:balance]">{f.title}</p>
-              <p className="mt-1 text-sm text-muted">{f.text}</p>
+            { title: tr("Cooked fresh"), text: tr("The kitchen starts when you order.") },
+            { title: tr("Live tracking"), text: tr("See the courier move on the real route, with ETA.") },
+            { title: tr("Photo proof"), text: tr("Every delivery is confirmed with a checked photo.") },
+          ].map((f) => (
+            <li key={f.title} className="min-w-0 border-t border-line-soft py-4 [overflow-wrap:anywhere]">
+              <p className="h3">{f.title}</p>
+              <p className="text-[15px] text-muted">{f.text}</p>
             </li>
           ))}
         </ul>

@@ -1,8 +1,6 @@
 import { tr } from "../../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { CourierStats } from "./CourierStats";
-import { BarChart3, Banknote, Bike, ChefHat, CreditCard, MapPin, Navigation, PackageCheck, Phone, Power, Store } from "lucide-react";
+import { Banknote, Bike, ChefHat, CreditCard, Navigation, PackageCheck, Phone, Power, Store } from "lucide-react";
 import { availableOrders, claimOrder, courierMe, courierOrders, setAvailability, transition } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import type { Order } from "../../api/types";
@@ -19,7 +17,6 @@ import { PhotoUpload } from "./PhotoUpload";
 import { useLocationReporter, type ReporterState } from "./useLocationReporter";
 
 export function CourierPage() {
-  const [showStats, setShowStats] = useState(false);
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: ["courier-me"], queryFn: courierMe, refetchInterval: 15_000 });
   const online = !!me.data?.available;
@@ -44,42 +41,33 @@ export function CourierPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader title={tr("Hi, {{v0}}", { v0: me.data!.name.split(" ")[0] })} subtitle={<LocationStatus state={gps.state} problem={gps.problem} />}
-        actions={<>
-          <Button variant={showStats ? "ink" : "secondary"} aria-expanded={showStats} onClick={() => setShowStats(v => !v)}>
-            <BarChart3 className="size-4" aria-hidden /> {tr("My statistics")}
-          </Button>
-          <Button variant={online ? "secondary" : "primary"} loading={toggle.isPending} onClick={() => toggle.mutate()}>
-            <Power className="size-4" aria-hidden /> {online ? tr("Go offline") : tr("Go online")}
-          </Button>
-        </>} />
+      <PageHeader title={tr("Hi, {{v0}}", { v0: me.data!.name.split(" ")[0] })} subtitle={<LocationStatus state={gps.state} problem={gps.problem} />} />
+      <Button variant={online ? "secondary" : "primary"} size="lg" className="mb-8 w-full sm:w-auto" loading={toggle.isPending} onClick={() => toggle.mutate()}>
+        <Power className="size-5" aria-hidden /> {online ? tr("Go offline") : tr("Go online")}
+      </Button>
       {toggle.error && <div className="mb-6"><ErrorBox>{errorMessage(toggle.error)}</ErrorBox></div>}
 
       <OfferCards online={online} />
-      {showStats && <CourierStats courierId={me.data!.id} />}
 
-      <h2 className="eyebrow mb-4">{tr("My deliveries")}</h2>
-      <div className="mb-12 space-y-6">
+      <h2 className="h3 mb-3">{tr("My deliveries")}</h2>
+      <div className="mb-8 space-y-6">
         {mine.data?.length === 0 && <EmptyState icon={<Bike />} title={tr("No active deliveries")}>{tr("Take an order below.")}</EmptyState>}
         {mine.data?.map((o) => <ActiveDelivery key={o.id} order={o} />)}
       </div>
 
-      <h2 className="eyebrow mb-4">{tr("Available orders")}</h2>
+      <h2 className="h3 mb-1">{tr("Available orders")}</h2>
       {!online ? (
         <EmptyState icon={<Power />} title={tr("You are offline")}>{tr("Go online to see and take orders.")}</EmptyState>
       ) : (
-        <div className="space-y-3">
+        <div>
           {claim.error && <ErrorBox>{errorMessage(claim.error)}</ErrorBox>}
           {open.data?.length === 0 && <EmptyState icon={<Store />} title={tr("No orders waiting")}>{tr("New orders appear here automatically.")}</EmptyState>}
           {open.data?.map((o) => (
-            <Card key={o.id} label={tr("Order #{{v0}}", { v0: shortId(o.id) })} className="enter flex flex-wrap items-center gap-4 p-4 sm:px-6">
-              <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex flex-wrap items-center gap-2"><p className="h3">{o.restaurantName}</p><StatusBadge status={o.status} /></div>
-                <p className="flex items-start gap-2 text-sm text-muted"><Store className="mt-0.5 size-4 shrink-0" aria-hidden /> {o.restaurantAddress}</p>
-                <p className="flex items-start gap-2 text-sm text-muted"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden /> {o.dropoffAddress}</p>
-                <p className="num text-sm text-muted">{o.paymentStatus === "PAY_ON_DELIVERY" ? tr("Cash: collect {{v0}}", { v0: money(o.totalMinor) }) : tr("Paid by card")}</p>
-              </div>
-              <Button className="max-sm:w-full" loading={claim.isPending && claim.variables === o.id} onClick={() => claim.mutate(o.id)}>
+            <Card key={o.id} label={tr("Order #{{v0}}", { v0: shortId(o.id) })} className="enter py-4">
+              <div className="flex items-baseline justify-between gap-3"><p className="h2 min-w-0">{o.restaurantName}</p><StatusBadge status={o.status} /></div>
+              <Trip from={o.restaurantAddress} to={o.dropoffAddress} />
+              <p className="num mb-4 mt-2 text-[15px]">{o.paymentStatus === "PAY_ON_DELIVERY" ? tr("Cash: collect {{v0}}", { v0: money(o.totalMinor) }) : tr("Paid by card")}</p>
+              <Button size="lg" className="w-full" loading={claim.isPending && claim.variables === o.id} onClick={() => claim.mutate(o.id)}>
                 {tr("Take order")}
               </Button>
             </Card>
@@ -87,6 +75,16 @@ export function CourierPage() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Where from and where to, one under the other. */
+export function Trip({ from, to }: { from: React.ReactNode; to: React.ReactNode }) {
+  return (
+    <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-[15px]">
+      <dt className="text-muted">{tr("From:")}</dt><dd>{from}</dd>
+      <dt className="text-muted">{tr("To:")}</dt><dd>{to}</dd>
+    </dl>
   );
 }
 
@@ -114,31 +112,32 @@ function ActiveDelivery({ order }: { order: Order }) {
   });
   const leg = live.routes[0];
 
+  const pickedUp = order.status === "PICKED_UP";
+
   return (
-    <Card label={tr("Order #{{v0}}", { v0: shortId(order.id) })} className="p-2">
-      <div className="flex flex-wrap items-start justify-between gap-2 px-2 pb-4 pt-2 sm:px-4 sm:pt-4">
-        <div className="min-w-0 space-y-1">
-          <p className="eyebrow num">#{shortId(order.id)}</p>
-          <p className="h3">{order.restaurantName} → {order.dropoffAddress}</p>
-          {addressDetails(order.address) && <p className="text-sm">{addressDetails(order.address)}</p>}
-          {order.contactPhone && (
-            <a href={`tel:${order.contactPhone.replace(/[^+\d]/g, "")}`}
-              className="btn btn-secondary btn-sm mt-2 num">
-              <Phone className="size-4" aria-hidden /> {order.contactPhone}
-            </a>
-          )}
-          {order.comment && <p className="text-sm text-muted">{tr("Note:")} {order.comment}</p>}
-        </div>
+    <Card label={tr("Order #{{v0}}", { v0: shortId(order.id) })} className="pt-4">
+      <DeliveryMap live={live} order={order} className="h-60 sm:h-80" />
+      <div className="mt-4 flex items-baseline justify-between gap-3 text-[15px]">
+        <span className="text-muted">{pickedUp ? tr("To customer") : tr("To restaurant")} <span className="num">· #{shortId(order.id)}</span></span>
         <StatusBadge status={order.status} />
       </div>
-      <DeliveryMap live={live} order={order} className="h-72 sm:h-80" />
-      <div className="space-y-4 px-2 pb-2 pt-4 sm:px-4 sm:pb-4">
-        {leg && (
-          <p className="num text-sm text-muted">
-            {live.phase === "to-customer" ? tr("To customer") : tr("To restaurant")}: <b className="text-ink">{km(leg.distanceMeters)}</b>{tr(", about")} <b className="text-ink">{minutes(leg.durationSeconds)}</b>
-            {leg.approximate && tr(" · approximate, retrying route")}
-          </p>
-        )}
+      {/* the address to go to now, large */}
+      <p className="h1 mt-1">{pickedUp ? order.dropoffAddress : order.restaurantName}</p>
+      {leg && (
+        <p className="num mt-1 text-[15px]">
+          {km(leg.distanceMeters)}{tr(", about")} {minutes(leg.durationSeconds)}
+          {leg.approximate && <span className="text-muted">{tr(" · approximate, retrying route")}</span>}
+        </p>
+      )}
+      <Trip from={pickedUp ? order.restaurantName : order.restaurantAddress}
+        to={<>{order.dropoffAddress}{addressDetails(order.address) && <span className="block">{addressDetails(order.address)}</span>}</>} />
+      {order.comment && <p className="mt-2 text-[15px]"><span className="text-muted">{tr("Note:")}</span> {order.comment}</p>}
+      {order.contactPhone && (
+        <a href={`tel:${order.contactPhone.replace(/[^+\d]/g, "")}`} className="btn btn-secondary num mt-4 w-full">
+          <Phone className="size-4" aria-hidden /> {order.contactPhone}
+        </a>
+      )}
+      <div className="mt-4 space-y-4 border-t border-line-soft pt-4">
         <ul className="space-y-1 text-[15px]">{order.items.map((i) => <li key={i.menuItemId}><b className="num">{i.quantity}×</b> {i.name}</li>)}</ul>
         <CashNote order={order} />
         {pickUp.error && <ErrorBox>{errorMessage(pickUp.error)}</ErrorBox>}
@@ -161,7 +160,7 @@ function ActiveDelivery({ order }: { order: Order }) {
 function CashNote({ order }: { order: Order }) {
   if (order.paymentStatus === "PAY_ON_DELIVERY") {
     return (
-      <Notice tone="ink" icon={<Banknote />} className="num font-semibold">{tr("Collect")} {money(order.totalMinor)} {tr("cash")}</Notice>
+      <Notice tone="action" icon={<Banknote />} className="num text-base! font-semibold">{tr("Collect")} {money(order.totalMinor)} {tr("cash")}</Notice>
     );
   }
   return (

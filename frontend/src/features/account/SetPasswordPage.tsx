@@ -1,12 +1,11 @@
 import { tr } from "../../i18n";
 import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router";
-import { KeyRound } from "lucide-react";
 import { changePassword } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import { homeFor, useAuth } from "../../auth/AuthContext";
 import { Logo } from "../../components/AppShell";
-import { Button, Card, ErrorBox, Field, Input } from "../../components/ui";
+import { Button, ErrorBox, Field, Input } from "../../components/ui";
 
 /**
  * The only screen for someone who logged in with a temporary password from the admin
@@ -45,15 +44,14 @@ export function SetPasswordPage() {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md space-y-6">
-        <div className="flex justify-center"><Logo /></div>
-        <Card className="p-6 sm:p-8">
-          <div className="mb-4 flex items-start gap-3">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-action-tint text-action"><KeyRound className="size-5" aria-hidden /></span>
+    <div className="flex min-h-full justify-center px-4 pb-12 pt-10 sm:pt-20">
+      <div className="w-full max-w-sm">
+        <Logo />
+        <div>
+          <div className="mb-6 mt-6">
             <div>
-              <h1 className="text-xl font-bold">{tr("Set a new password")}</h1>
-              <p className="text-sm text-muted">
+              <h1 className="h1">{tr("Set a new password")}</h1>
+              <p className="mt-1.5 text-[15px] text-muted">
                 {tr("Hi")} {user.fullName.split(" ")[0]}{tr(", you logged in with a temporary password. Choose your own to continue.")}
               </p>
             </div>
@@ -73,7 +71,7 @@ export function SetPasswordPage() {
           <button onClick={() => signOut("manual")} className="btn btn-ghost mt-4 w-full">
             {tr("Log out")}
           </button>
-        </Card>
+        </div>
       </div>
     </div>
   );

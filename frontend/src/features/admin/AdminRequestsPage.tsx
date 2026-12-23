@@ -51,7 +51,7 @@ export function AdminRequestsPage() {
       <div className="space-y-3">
         {list.data?.requests.content.map((r) => (
           <Card key={r.id} label={tr("Request from {{v0}}", { v0: r.restaurantName })} className="card-link overflow-hidden p-0">
-            <button className="row-hover flex w-full flex-wrap items-center gap-4 p-4 text-left focus-visible:-outline-offset-2 sm:px-6" onClick={() => go({ id: r.id })}>
+            <button className="row-hover flex w-full flex-wrap items-center gap-4 py-4 text-left focus-visible:-outline-offset-2" onClick={() => go({ id: r.id })}>
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{r.restaurantName} <span className="font-normal text-muted">· {r.name}</span></p>
                 <p className="mt-1 truncate text-sm text-muted">{r.message ?? tr("No message")}</p>
@@ -130,7 +130,7 @@ function RequestDetails({ request: r }: { request: PartnerRequest }) {
           {r.status !== "NEW" && <Button variant="ghost" onClick={() => update.mutate({ status: "NEW" })}>{tr("Back to new")}</Button>}
         </div>
       )}
-      <Card className="p-4">
+      <Card box className="p-4">
         <Field label={tr("Note (only admins see it)")}>
           <Input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder={tr("e.g. called, sending the contract")} />
         </Field>

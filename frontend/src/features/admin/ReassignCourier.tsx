@@ -36,7 +36,7 @@ export function ReassignCourier({ order }: { order: Order }) {
   const d = details.data;
 
   return (
-    <Card className="p-4 text-sm">
+    <Card box className="p-4 text-sm">
       <h3 className="mb-4 flex items-center gap-2 font-semibold"><Bike className="size-4" aria-hidden /> {tr("Courier")}</h3>
       {d && d.offers.length > 0 && (
         <>

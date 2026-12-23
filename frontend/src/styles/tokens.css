@@ -2,41 +2,43 @@
  * Design tokens: the only file with raw color values. Everything else uses these through
  * var(--name) in CSS or the Tailwind classes mapped below (bg-surface, text-muted, border-line...).
  *
- * Hierarchy rule: selected = ink, action = action. Spark is only for rating stars
- * and counter badges. Success is only for online indicators and statuses.
+ * Look: white page, flat sections divided by hairlines, one green accent for the main action.
+ * No shadows on page content, no pills: 12px corners on controls and pictures.
+ * Hierarchy rule: selected = ink, action = action. Success is only for online indicators.
  */
 :root {
   /* palette */
-  --bg: #F4F3EE;
+  --bg: #FFFFFF;
   --surface: #FFFFFF;
-  --surface-2: #FAF9F6;
-  --line: #E6E4DC;
-  --line-soft: #ECEAE3;           /* also the hover background of secondary/ghost/icon buttons */
+  --surface-2: #F3F4F2;
+  --line: #D9DDD9;
+  --line-soft: #E6E8E5;           /* hairlines; also the hover background of ghost/icon buttons */
   --ink: #14201D;
-  --muted: #5E6A66;               /* 5.07:1 on --bg, 5.63:1 on --surface */
-  --action: #0C8370;              /* white text on it: 4.67:1; as text only on --surface */
-  --action-hover: #0A6E5E;
-  --action-tint: #DDEFEA;         /* action buttons, links, steppers only; text on it is --ink */
-  --spark: #EE8546;               /* text on it is --ink (6.4:1), never white */
-  --danger: #C2412D;
-  --danger-hover: #A8361F;        /* danger text on --danger-tint (5.6:1; --danger there is 4.4:1) */
+  --muted: #5F6966;               /* 5.7:1 on --bg, 5.2:1 on --surface-2 */
+  --action: #0B7261;              /* the only accent; white text on it: 5.9:1 */
+  --action-hover: #095E50;
+  --action-tint: #E3F0ED;         /* action buttons, links, steppers only; text on it is --ink */
+  --spark: #0B7261;               /* rating stars and counters: same accent, text on it is --on-dark */
+  --danger: #B3321C;
+  --danger-hover: #962813;        /* danger text on --danger-tint (5.6:1; --danger there is 4.4:1) */
   --danger-tint: #FBEAE6;
   --success: #34C778;
 
   /* neutrals for specific parts */
-  --placeholder: #EFEDE6;         /* picture placeholders */
-  --grabber: #DAD7CE;             /* bottom sheet handle */
+  --placeholder: #EEF0ED;         /* picture placeholders */
+  --grabber: #D0D5D0;             /* bottom sheet handle */
   --on-dark: #FFFFFF;             /* text on --ink / --action */
 
   /* glass (only on layers floating above content) */
-  --glass-bar: rgba(244, 243, 238, .72);
-  --glass-bar-solid: #F4F3EE;
-  --glass-chip: rgba(255, 255, 255, .72);
+  --glass-bar: #FFFFFF;
+  --glass-bar-solid: #FFFFFF;
+  --glass-chip: #FFFFFF;
   --glass-chip-solid: #FFFFFF;
-  --glass-highlight: rgba(255, 255, 255, .6);
-  --glass-hairline: rgba(20, 32, 29, .06);
+  --glass-highlight: rgba(20, 32, 29, .08);
+  --glass-hairline: #E6E8E5;
   --scrim: rgba(20, 32, 29, .42);
   --field-ring: rgba(20, 32, 29, .06);
+  --segment-on: #FFFFFF;          /* selected part of a segmented control */
   --transparent: rgba(255, 255, 255, 0);
   --map-route-casing: #FFFFFF;
 
@@ -71,20 +73,21 @@
 
 /* Emitted as custom properties even when no utility uses them (custom CSS does). */
 @theme static {
+  --font-weight-bold: 600;      /* two weights carry the hierarchy: 400/500 and 600 */
   --font-sans: "Onest", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
-  --shadow-sm: 0 1px 2px rgba(20, 32, 29, .04);
-  --shadow-hover: 0 1px 2px rgba(20, 32, 29, .04), 0 18px 40px -12px rgba(20, 32, 29, .18);
+  --shadow-sm: 0 0 0 transparent;
+  --shadow-hover: 0 2px 10px rgba(20, 32, 29, .16);
   --shadow-overlay: 0 30px 70px -20px rgba(20, 32, 29, .35);
 
   --ease-out: cubic-bezier(.2, .8, .2, 1);
   --ease-spring: cubic-bezier(.2, .9, .25, 1.05);
 
-  --radius-field: 14px;     /* inputs, thumbnails */
-  --radius-media: 18px;     /* pictures inside cards */
-  --radius-card: 24px;
-  --radius-drawer: 26px;
-  --radius-sheet: 28px;     /* sheets, modals, banners */
+  --radius-field: 12px;     /* inputs, thumbnails */
+  --radius-media: 12px;     /* pictures */
+  --radius-card: 12px;
+  --radius-drawer: 16px;
+  --radius-sheet: 16px;     /* sheets, modals, banners */
 }
 
 :root[data-theme="dark"] {
@@ -93,13 +96,13 @@
   --surface: #162122;
   --surface-2: #1c2b2c;
   --line: #394b4b;
-  --line-soft: #29393a;
+  --line-soft: #26353a;
   --ink: #eff7f4;
   --muted: #afc2bf;
   --action: #57ddbc;
   --action-hover: #89efd4;
   --action-tint: #153e37;
-  --spark: #ffb071;
+  --spark: #57ddbc;
   --danger: #ff927f;
   --danger-hover: #ffb3a5;
   --danger-tint: #462724;
@@ -107,15 +110,16 @@
   --placeholder: #263637;
   --grabber: #526767;
   --on-dark: #09201c;
-  --glass-bar: rgba(13, 21, 22, .88);
+  --glass-bar: #0d1516;
   --glass-bar-solid: var(--bg);
-  --glass-chip: rgba(22, 33, 34, .9);
+  --glass-chip: #162122;
   --glass-chip-solid: var(--surface);
-  --glass-highlight: rgba(255, 255, 255, .07);
+  --glass-highlight: rgba(255, 255, 255, .12);
   --glass-hairline: rgba(255, 255, 255, .12);
   --scrim: rgba(0, 5, 7, .68);
   --field-ring: rgba(87, 221, 188, .18);
-  --shadow-sm: 0 2px 5px rgba(0, 0, 0, .14);
+  --segment-on: #394b4b;
+  --shadow-sm: 0 0 0 transparent;
   --shadow-hover: 0 14px 34px -12px rgba(0, 0, 0, .55);
   --shadow-overlay: 0 24px 80px rgba(0, 0, 0, .52);
 }

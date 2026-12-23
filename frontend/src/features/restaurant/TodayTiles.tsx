@@ -15,7 +15,7 @@ export function TodayTiles({ restaurantId }: { restaurantId: string }) {
   const { data } = useKitchenToday(restaurantId);
   if (!data) return null;
   return (
-    <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4" aria-label={tr("Today")}>
+    <div className="mb-8 grid grid-cols-2 gap-x-6 gap-y-3 lg:grid-cols-4" aria-label={tr("Today")}>
       <KpiTile label={tr("Orders today")} value={String(data.ordersToday)}
         hint={tr("{{v0}} ready, {{v1}} cancelled", { v0: data.readyToday, v1: data.cancelledToday })} />
       <KpiTile label={tr("Avg preparation")} value={mins(data.avgPrepMinutes)}

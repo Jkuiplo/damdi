@@ -1,16 +1,16 @@
 import { tr } from "../i18n";
 import type { OrderStatus } from "../api/types";
 
-// Status is never color-alone: the label is always printed. Waiting = neutral, in the kitchen =
-// action tint, ready = action, on the way = ink, delivered = green dot, cancelled = danger tint.
+// Plain words, no badge shape. Color only supports the label: open orders = action, delivered =
+// quiet, cancelled = danger.
 const styles: Record<OrderStatus, string> = {
-  CREATED: "bg-surface text-ink ring-1 ring-inset ring-line",
-  ACCEPTED: "bg-action-tint text-ink",
-  PREPARING: "bg-action-tint text-ink",
-  READY: "bg-action text-on-dark",
-  PICKED_UP: "bg-ink text-on-dark",
-  DELIVERED: "bg-surface text-ink ring-1 ring-inset ring-line",
-  CANCELLED: "bg-danger-tint text-danger-hover",
+  CREATED: "font-medium text-action",
+  ACCEPTED: "font-medium text-action",
+  PREPARING: "font-medium text-action",
+  READY: "font-medium text-action",
+  PICKED_UP: "font-medium text-action",
+  DELIVERED: "text-muted",
+  CANCELLED: "text-danger",
 };
 
 export const statusLabel: Record<OrderStatus, string> = {
@@ -25,8 +25,7 @@ export const statusLabel: Record<OrderStatus, string> = {
 
 export function StatusBadge({ status }: { status: OrderStatus }) {
   return (
-    <span className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${styles[status]}`}>
-      {status === "DELIVERED" && <span className="size-2 rounded-full bg-success" aria-hidden />}
+    <span className={`whitespace-nowrap text-sm ${styles[status]}`}>
       {statusLabel[status]}
     </span>
   );

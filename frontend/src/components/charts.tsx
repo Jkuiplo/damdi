@@ -15,13 +15,13 @@ import { Card, Segmented } from "./ui";
 // SVG variables follow live theme changes without remounting the chart.
 const colors = () => ({ series: "var(--action)", grid: "var(--line-soft)", axis: "var(--muted)", cursor: "var(--action-tint)" });
 
-/** A big number with an uppercase label above it. tone "danger" when the number is bad news. */
+/** A big number with a quiet label above it. tone "danger" when the number is bad news. */
 export function KpiTile({ label, value, hint, tone }: { label: string; value: string; hint?: ReactNode; tone?: "danger" }) {
   return (
-    <Card className="p-4 sm:p-6">
+    <Card className="pb-2 pt-3">
       <p className="eyebrow">{label}</p>
-      <p className={`num mt-2 text-2xl font-bold leading-tight tracking-[-0.03em] min-[420px]:text-[28px] md:text-[32px] xl:text-[40px] xl:leading-none ${tone === "danger" ? "text-danger" : ""}`}>{value}</p>
-      {hint && <p className="mt-3 text-[13px] leading-snug text-muted">{hint}</p>}
+      <p className={`num mt-1 text-2xl font-semibold leading-tight tracking-[-0.02em] md:text-[28px] ${tone === "danger" ? "text-danger" : ""}`}>{value}</p>
+      {hint && <p className="mt-1 text-sm leading-snug text-muted">{hint}</p>}
     </Card>
   );
 }
@@ -106,7 +106,7 @@ export function DailyBars<T>({ data, x, y, format, tickFormat, axisFormat = form
           <YAxis allowDecimals={false} tickFormatter={axisFormat} tick={{ fontSize: 12, fill: c.axis }} tickLine={false} axisLine={false} width={64} />
           <Tooltip cursor={{ fill: c.cursor, fillOpacity: 0.6 }}
             content={<ChartTooltip format={format} labelFormat={tickFormat} />} />
-          <Bar dataKey={y} fill={c.series} radius={[6, 6, 0, 0]} maxBarSize={28} />
+          <Bar dataKey={y} fill={c.series} radius={[4, 4, 0, 0]} maxBarSize={28} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -120,11 +120,11 @@ export function RankedBars({ rows }: { rows: { label: string; value: number; dis
     <ul className="space-y-4">
       {rows.map((r) => (
         <li key={r.label} title={`${r.label}: ${r.display}`}>
-          <div className="mb-2 flex justify-between gap-2 text-sm">
+          <div className="mb-1.5 flex justify-between gap-2 text-[15px]">
             <span className="truncate">{r.label}</span>
             <span className="num shrink-0 font-semibold">{r.display}</span>
           </div>
-          <div className="h-2 rounded-full bg-line-soft">
+          <div className="h-1.5 rounded-full bg-line-soft">
             <div className="h-full rounded-full bg-action transition-[width] duration-500" style={{ width: `${(r.value / max) * 100}%` }} />
           </div>
         </li>

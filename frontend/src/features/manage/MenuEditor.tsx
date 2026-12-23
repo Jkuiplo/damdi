@@ -65,8 +65,8 @@ export function MenuEditor({ restaurantId }: { restaurantId: string }) {
       )}
       <div className="space-y-6">
         {categories.map((c, i) => (
-          <Card key={c.id} label={tr("Category {{v0}}", { v0: c.name })} className="p-2">
-            <div className="flex flex-wrap items-center gap-2 px-2 pb-2 pt-2 sm:px-4 sm:pt-4">
+          <Card key={c.id} label={tr("Category {{v0}}", { v0: c.name })} className="pt-4">
+            <div className="flex flex-wrap items-center gap-2 pb-2">
               <h2 className="h3 mr-auto min-w-0 truncate text-xl!">{c.name}</h2>
               <div className="flex flex-wrap items-center gap-1">
                 <IconButton label={tr("Move {{v0}} up", { v0: c.name })} disabled={i === 0 || move.isPending}
@@ -75,16 +75,16 @@ export function MenuEditor({ restaurantId }: { restaurantId: string }) {
                   onClick={() => move.mutate({ order: categories, from: i, to: i + 1 })}><ArrowDown className="size-4" aria-hidden /></IconButton>
                 <Button variant="secondary" size="sm" onClick={() => setEditing({ kind: "category", category: c })}>{tr("Rename")}</Button>
                 <Button variant="danger" size="sm" onClick={() => setEditing({ kind: "delete-category", category: c })}>{tr("Delete")}</Button>
-                <Button size="sm" onClick={() => setEditing({ kind: "item", categoryId: c.id })}>
+                <Button size="sm" variant="secondary" onClick={() => setEditing({ kind: "item", categoryId: c.id })}>
                   <Plus className="size-4" aria-hidden /> {tr("Add dish")}
                 </Button>
               </div>
             </div>
-            {c.items.length === 0 && <p className="px-2 pb-4 pt-2 text-sm text-muted sm:px-4">{tr("No dishes yet.")}</p>}
+            {c.items.length === 0 && <p className="pb-4 pt-2 text-sm text-muted">{tr("No dishes yet.")}</p>}
             <ul>
               {c.items.map((item) => (
                 <li key={item.id} aria-label={item.name}
-                  className="row-hover group/row grid grid-cols-[56px_minmax(0,1fr)] items-center gap-x-4 gap-y-2 rounded-[var(--radius-field)] p-2 sm:px-4 md:flex">
+                  className="row-hover group/row grid grid-cols-[56px_minmax(0,1fr)] items-center gap-x-4 gap-y-2 border-t border-line-soft py-2 md:flex">
                   <Picture src={item.imageUrl} text={item.name} kind="dish" category={c.name}
                     className="size-14 shrink-0 rounded-[var(--radius-field)]" />
                   <div className="min-w-0 md:flex-1">
@@ -184,7 +184,7 @@ const NUTRITION_FIELDS: [NutritionKey, string, number][] = [
 function FormSection({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
   return (
     <section className="border-t border-line-soft pt-6 first:border-t-0 first:pt-0">
-      <h3 className="eyebrow mb-4 flex items-baseline gap-2">{title}{aside}</h3>
+      <h3 className="h3 mb-3 flex items-baseline gap-2">{title}{aside}</h3>
       <div className="space-y-4">{children}</div>
     </section>
   );
@@ -247,7 +247,7 @@ function ItemDialog({ restaurantId, item, categoryId, categories, currentImageUr
               {tr("Sold out")}
             </Switch>
           </FormSection>
-          <FormSection title={tr("Nutrition per portion")} aside={<span className="font-medium normal-case tracking-normal">{tr("(optional)")}</span>}>
+          <FormSection title={tr("Nutrition per portion")} aside={<span className="font-normal">{tr("(optional)")}</span>}>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               {NUTRITION_FIELDS.map(([key, label, max]) => (
                 <Field key={key} label={label}>

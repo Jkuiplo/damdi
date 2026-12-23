@@ -25,7 +25,7 @@ export function CourierStats({ courierId }: { courierId: string }) {
       {isLoading && <Spinner />}
       {error && <ErrorBox>{errorMessage(error)}</ErrorBox>}
       {data && today && <>
-        <div className="grid gap-3 min-[420px]:grid-cols-2">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-3">
           <KpiTile label={tr("Today")} value={money(today.earningsMinor)} hint={tr("{{v0}} delivered", { v0: today.delivered })} />
           <KpiTile label={tr("Period total")} value={money(data.earningsMinor)} hint={shortDate(data.from) + " – " + shortDate(data.to)} />
           <KpiTile label={tr("Delivered orders")} value={String(data.delivered)} />

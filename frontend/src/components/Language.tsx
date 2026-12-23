@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Globe2, Moon, Sun } from "lucide-react";
+import { Check, ChevronDown, Moon, Sun } from "lucide-react";
 import { useCallback, useState } from "react";
 import { updateMe } from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
@@ -8,7 +8,8 @@ import { Overlay, OVERLAY_PAD } from "./Overlay";
 
 const names: Record<string, string> = { ru: "Русский", kk: "Қазақша", en: "English" };
 
-export function Language() {
+/** The language and theme dialog. row: a full-width line on the account page (phones), else a small header button. */
+export function Language({ row = false }: { row?: boolean }) {
   const { user, updateUser } = useAuth();
   const [open, setOpen] = useState(false);
   const [dark, setDark] = useState(document.documentElement.dataset.theme === "dark");
@@ -31,9 +32,12 @@ export function Language() {
 
   return <>
     <button type="button" aria-label={tr("Language")} aria-haspopup="dialog" aria-expanded={open}
-      className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-full text-xs font-semibold uppercase hover:bg-line-soft sm:px-3"
+      className={row ? "flex min-h-13 w-full items-center justify-between gap-4 border-b border-line-soft text-left"
+        : "inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-medium uppercase hover:bg-line-soft"}
       onClick={() => { setFailed(false); setOpen(true); }}>
-      <Globe2 className="hidden size-4 sm:block" />{language()}<ChevronDown className="size-3" />
+      {row
+        ? <><span>{tr("Language and theme")}</span><span className="text-muted">{names[language()] ?? language()}</span></>
+        : <>{language()}<ChevronDown className="size-3" aria-hidden /></>}
     </button>
     {open && <Overlay kind="modal" title={tr("Language and theme")} onClose={close} busy={busy}>
       <div className={`space-y-6 ${OVERLAY_PAD}`}>
@@ -41,8 +45,7 @@ export function Language() {
           {languages().map(code => (
             <button type="button" key={code} lang={code} disabled={busy} aria-pressed={language() === code}
               onClick={() => select(code)}
-              className="flex w-full items-center gap-3 rounded-[var(--radius-field)] px-4 py-3 font-medium hover:bg-line-soft aria-pressed:bg-action-tint">
-              <span aria-hidden className="text-xs font-bold uppercase text-muted">{code}</span>
+              className="flex min-h-12 w-full items-center gap-3 border-b border-line-soft text-left aria-pressed:font-semibold">
               {names[code] ?? code}
               {language() === code && <Check className="ml-auto size-5 text-action" />}
             </button>
@@ -56,8 +59,8 @@ export function Language() {
               const Icon = night ? Moon : Sun;
               return <button type="button" key={String(night)} aria-pressed={dark === night}
                 onClick={() => { setTheme(night); setDark(night); }}
-                className="flex flex-col items-start gap-3 rounded-2xl border border-line bg-surface-2 p-4 text-sm font-semibold aria-pressed:border-action aria-pressed:bg-action-tint">
-                <Icon className="size-5 text-action" />{night ? tr("Dark") : tr("Light")}
+                className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-surface-2 text-[15px] font-medium aria-pressed:bg-ink aria-pressed:text-on-dark">
+                <Icon className="size-4" aria-hidden />{night ? tr("Dark") : tr("Light")}
               </button>;
             })}
           </div>

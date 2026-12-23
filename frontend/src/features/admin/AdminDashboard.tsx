@@ -28,29 +28,29 @@ export function AdminDashboard() {
   const openTotal = Object.values(counts.data ?? {}).reduce((a, b) => a + b, 0);
 
   return (
-    <div className="space-y-12">
-      <PageHeader title={tr("Platform overview")} subtitle={tr("Live operations and performance")} />
+    <div className="space-y-10">
+      <PageHeader title={tr("Platform overview")} />
 
       <section>
-        <h2 className="eyebrow num -mt-6 mb-4 flex items-center gap-2">
+        <h2 className="num -mt-1 mb-5 flex items-center gap-2 text-[15px] text-muted">
           <span className="online-dot" aria-hidden />
           {tr("Live now ·")} {openTotal === 1 ? tr("1 open order") : tr("{{v0}} open orders", { v0: openTotal })} · {" "}
           {online.length === 1 ? tr("1 courier online") : tr("{{v0}} couriers online", { v0: online.length })}
         </h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-6 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
           {PIPELINE.map((s, i) => (
             <Link key={s} to={`/admin/orders?status=${s}`} style={{ "--i": i } as React.CSSProperties}
-              className="enter card card-link group block p-4 sm:p-6">
+              className="enter card group block pt-3">
               <p className="eyebrow flex items-center justify-between gap-2">{statusLabel[s]}
                 <ArrowUpRight className="size-4 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden /></p>
-              <p className="num mt-2 text-[40px] font-bold leading-none tracking-[-0.03em]">{counts.data?.[s] ?? 0}</p>
+              <p className="num mt-1 text-[28px] font-semibold leading-tight tracking-[-0.02em] group-hover:text-action">{counts.data?.[s] ?? 0}</p>
             </Link>
           ))}
         </div>
       </section>
 
       <section className="grid items-start gap-6 lg:grid-cols-[2fr_1fr]">
-        <BaseMap className="h-96 shadow-[var(--shadow-sm)]"
+        <BaseMap className="h-80"
           fitTo={(restaurants.data ?? []).map((r) => ({ lat: r.lat, lng: r.lng }))}>
           {restaurants.data?.map((r) => (
             <Marker key={r.id} longitude={r.lng} latitude={r.lat} anchor="bottom">
@@ -70,7 +70,7 @@ export function AdminDashboard() {
         </BaseMap>
         <Card className="card-pad">
           <h3 className="h3 mb-4">{tr("Couriers")}</h3>
-          <ul className="divide-y divide-line-soft text-sm">
+          <ul className="divide-y divide-line-soft text-[15px]">
             {couriers.data?.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-2 py-2">
                 <span className="min-w-0 truncate">{c.name} <span className="text-muted">· {tr(c.vehicle.toLowerCase())}</span></span>

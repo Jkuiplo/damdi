@@ -1,6 +1,6 @@
 import { decimal, tr } from "../../i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Banknote, Check, CreditCard, MapPin, Store, X } from "lucide-react";
+import { Banknote, CreditCard, MapPin, Store } from "lucide-react";
 import { useEffect, useState } from "react";
 import { acceptOffer, declineOffer, myOffers } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
@@ -38,11 +38,11 @@ function OfferCard({ offer, receivedAt }: { offer: Offer; receivedAt: number }) 
   const busy = accept.isPending || decline.isPending;
 
   return (
-    <Card label={tr("New order offer")} className="enter card-pad border-ink shadow-[var(--shadow-hover)] ring-1 ring-ink">
+    <Card label={tr("New order offer")} box className="enter card-pad border-2 border-action!">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
-          <p className="eyebrow text-ink!">{tr("New order for you")}</p>
-          <p className="h3">{offer.restaurantName}</p>
+          <p className="eyebrow font-semibold! text-action!">{tr("New order for you")}</p>
+          <p className="h2">{offer.restaurantName}</p>
           <p className="flex items-start gap-2 text-sm text-muted">
             <Store className="mt-0.5 size-4 shrink-0" aria-hidden /> <span>{offer.restaurantAddress} · <span className="num">{decimal(offer.distanceKm)} {tr("km")}</span> {tr("from you")}</span>
           </p>
@@ -53,19 +53,19 @@ function OfferCard({ offer, receivedAt }: { offer: Offer; receivedAt: number }) 
               : <><CreditCard className="size-4" aria-hidden /> {tr("Paid by card")}</>}
           </p>
         </div>
-        <p className="flex size-20 shrink-0 flex-col items-center justify-center rounded-full bg-surface-2 text-center ring-1 ring-inset ring-line" aria-live="polite">
+        <p className="flex shrink-0 flex-col items-end text-right" aria-live="polite">
           <span className={`num block text-[32px] font-bold leading-none ${left <= 10 ? "text-danger" : ""}`}>{left}</span>
-          <span className="mt-1 text-[11px] text-muted">{tr("seconds")}</span>
+          <span className="mt-1 text-xs text-muted">{tr("seconds")}</span>
         </p>
       </div>
       {(accept.error || decline.error) && <div className="mt-4"><ErrorBox>{errorMessage(accept.error ?? decline.error)}</ErrorBox></div>}
       <div className="mt-6 flex gap-2">
-        <Button size="lg" className="flex-1" loading={accept.isPending} disabled={busy || left === 0} onClick={() => accept.mutate()}>
-          <Check className="size-5" aria-hidden /> {tr("Accept")}
+        <Button size="lg" className="flex-1 px-3!" loading={accept.isPending} disabled={busy || left === 0} onClick={() => accept.mutate()}>
+          {tr("Accept")}
         </Button>
-        <Button variant="secondary" size="lg" className="flex-1" loading={decline.isPending} disabled={busy || left === 0}
+        <Button variant="secondary" size="lg" className="flex-1 px-3!" loading={decline.isPending} disabled={busy || left === 0}
           onClick={() => decline.mutate()}>
-          <X className="size-5" aria-hidden /> {tr("Decline")}
+          {tr("Decline")}
         </Button>
       </div>
     </Card>

@@ -12,7 +12,7 @@ type Variant = "primary" | "secondary" | "ghost" | "danger" | "ink";
 type Size = "sm" | "md" | "lg";
 
 /**
- * Pill button. primary = the action, secondary = white with a line, ghost = no box until hover,
+ * Button. primary = the action, secondary = grey, ghost = no box until hover,
  * danger = ghost in red. While loading, a spinner covers the label; the width stays the same.
  */
 export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -33,7 +33,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
   );
 });
 
-/** Round icon-only button. The label is both its accessible name and its tooltip. */
+/** Icon-only button. The label is both its accessible name and its tooltip. */
 export function IconButton({ label, children, tone = "default", className = "", tooltipSide, ...rest }:
   Omit<ButtonHTMLAttributes<HTMLButtonElement>, "aria-label"> & {
     label: string; tone?: "default" | "danger"; tooltipSide?: "top" | "bottom";
@@ -46,9 +46,14 @@ export function IconButton({ label, children, tone = "default", className = "", 
   );
 }
 
-/** A white box. With a label it becomes a named <article> (screen readers and tests can find it by name). */
-export function Card({ className = "", label, children, index }: { className?: string; label?: string; children: ReactNode; index?: number }) {
-  const cls = `card ${className}`;
+/**
+ * A section of the page under a hairline; with `box` a real box, for things that must be told apart
+ * (tickets, offers). With a label it becomes a named <article> (screen readers and tests can find it by name).
+ */
+export function Card({ className = "", label, children, index, box = false }: {
+  className?: string; label?: string; children: ReactNode; index?: number; box?: boolean;
+}) {
+  const cls = `${box ? "card-box" : "card"} ${className}`;
   // index: position in a list, used by .enter for the staggered entrance
   const style = index === undefined ? undefined : ({ "--i": index } as React.CSSProperties);
   return label
@@ -77,7 +82,7 @@ export function Field({ label, children, hint, error }: { label: string; childre
   return (
     <div>
       <label className="block">
-        <span className="mb-2 block text-[13px] font-semibold leading-tight text-ink">{label}</span>
+        <span className="mb-1.5 block text-sm leading-tight text-muted">{label}</span>
         {control}
       </label>
       {note && (
@@ -142,7 +147,7 @@ export function Switch({ label, children, className = "", ...rest }:
   );
 }
 
-/** Filter or tab chip: white with a line; selected = ink. */
+/** Filter chip: grey; selected = ink. Inside .tabs it is a text tab with an underline. */
 export function Chip({ selected, count, className = "", children, ...rest }:
   ButtonHTMLAttributes<HTMLButtonElement> & { selected?: boolean; count?: ReactNode }) {
   return (
@@ -153,7 +158,7 @@ export function Chip({ selected, count, className = "", children, ...rest }:
   );
 }
 
-/** A few mutually exclusive buttons in one pill (Chart / Table, 7 / 30 / 90 days). */
+/** A few mutually exclusive buttons in one control (Chart / Table, 7 / 30 / 90 days). */
 export function Segmented({ label, children, className = "" }: { label: string; children: ReactNode; className?: string }) {
   return <div role="group" aria-label={label} className={`segmented ${className}`}>{children}</div>;
 }
@@ -171,7 +176,7 @@ export function EmptyState({ icon, title, children }: { icon?: ReactNode; title:
   return (
     <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
       {icon && (
-        <div className="mb-2 flex size-12 items-center justify-center rounded-full bg-surface text-muted shadow-sm [&>svg]:size-5" aria-hidden>
+        <div className="mb-1 text-muted [&>svg]:size-7 [&>svg]:stroke-[1.5]" aria-hidden>
           {icon}
         </div>
       )}
@@ -195,7 +200,7 @@ export function Notice({ children, icon, role, className = "", tone = "neutral" 
   children: ReactNode; icon?: ReactNode; role?: "status" | "alert"; className?: string; tone?: "neutral" | "ink" | "action";
 }) {
   const tones = {
-    neutral: "bg-surface border border-line text-ink",
+    neutral: "bg-surface-2 text-ink",
     ink: "bg-ink text-on-dark",
     action: "bg-action-tint text-ink",
   };
@@ -209,30 +214,30 @@ export function Notice({ children, icon, role, className = "", tone = "neutral" 
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         <h1 className="h1">{title}</h1>
-        {subtitle && <div className="mt-3 text-[15px] text-muted">{subtitle}</div>}
+        {subtitle && <div className="mt-1.5 text-[15px] text-muted">{subtitle}</div>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
 
-/** Small pill for a state ("Blocked", "Waiting"...). Text always says it; color only supports it. */
+/** A state in words ("Blocked", "Waiting"...). Text always says it; color only supports it. */
 export function Pill({ children, tone = "neutral", title }: {
   children: ReactNode; tone?: "neutral" | "ink" | "action" | "tint" | "danger" | "online"; title?: string;
 }) {
   const tones = {
-    neutral: "bg-surface-2 text-ink ring-1 ring-inset ring-line",
-    ink: "bg-ink text-on-dark",
-    action: "bg-action text-on-dark",
-    tint: "bg-action-tint text-ink",
-    danger: "bg-danger-tint text-danger-hover",
-    online: "bg-surface text-ink ring-1 ring-inset ring-line",
+    neutral: "text-muted",
+    ink: "font-semibold text-ink",
+    action: "font-semibold text-action",
+    tint: "text-action",
+    danger: "text-danger",
+    online: "text-ink",
   };
   return (
-    <span title={title} className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${tones[tone]}`}>
+    <span title={title} className={`inline-flex items-center gap-2 whitespace-nowrap text-sm ${tones[tone]}`}>
       {tone === "online" && <span className="size-2 rounded-full bg-success" aria-hidden />}
       {children}
     </span>

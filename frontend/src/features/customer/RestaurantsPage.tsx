@@ -39,19 +39,19 @@ export function RestaurantsPage() {
     <div>
       <PageHeader title={tr("What would you like to eat?")} subtitle={tr("Restaurants delivering in {{v0}} right now", { v0: cityName() })} />
       {ask && (
-        <div className="mb-8">
-          <RateFood key={ask.orderId} ratings={ask}
+        <div className="mb-4">
+          <RateFood key={ask.orderId} ratings={ask} collapsed
             onNotNow={() => { dismissOrder(ask.orderId); setDismissed(dismissedOrders()); }} />
         </div>
       )}
-      <div className="relative mb-4 max-w-xl">
+      <div className="relative mb-2 max-w-xl">
         <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted" aria-hidden />
         <input type="search" placeholder={tr("Search restaurants or cuisines")} value={q} onChange={(e) => setQ(e.target.value)}
-          className="field rounded-full! pl-12 shadow-[var(--shadow-sm)]" aria-label={tr("Search restaurants")} />
+          className="field pl-12" aria-label={tr("Search restaurants")} />
       </div>
-      <div className="mb-8 flex items-center gap-4">
+      <div className="mb-6 flex items-end gap-4">
         {cuisines.length > 1 ? (
-          <div className="-mx-4 flex min-w-0 flex-1 gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] md:mx-0 md:px-0" role="group" aria-label={tr("Cuisines")}>
+          <div className="tabs -mx-4 min-w-0 flex-1 px-4 md:mx-0 md:px-0" role="group" aria-label={tr("Cuisines")}>
             <Chip selected={active === ""} aria-pressed={active === ""} onClick={() => setQ("")}>{tr("All")}</Chip>
             {cuisines.map((c) => (
               <Chip key={c} selected={active === c.toLowerCase()} aria-pressed={active === c.toLowerCase()} onClick={() => setQ(c)}>
@@ -61,7 +61,7 @@ export function RestaurantsPage() {
           </div>
         ) : <div className="flex-1" />}
         {data && (
-          <p className="num hidden shrink-0 text-sm text-muted sm:block" aria-live="polite">
+          <p className="num hidden shrink-0 pb-3 text-sm text-muted sm:block" aria-live="polite">
             {data.length} {data.length === 1 ? tr("place") : tr("places")}
           </p>
         )}

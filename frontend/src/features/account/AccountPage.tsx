@@ -4,12 +4,13 @@ import { useMutation } from "@tanstack/react-query";
 import { changePassword, updateMe } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
+import { Language } from "../../components/Language";
 import { Button, Card, ErrorBox, Field, Input, PageHeader } from "../../components/ui";
 
 
 /** Every role: own name and phone, and changing the password. */
 export function AccountPage() {
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   if (!user) return null;
   return (
     <div className="mx-auto max-w-2xl">
@@ -17,6 +18,11 @@ export function AccountPage() {
       <div className="space-y-6">
         <Profile />
         <Password />
+        {/* on wide screens both are in the header */}
+        <div className="border-t border-line-soft lg:hidden">
+          <Language row />
+          <button type="button" className="min-h-13 w-full text-left text-danger" onClick={() => signOut("manual")}>{tr("Log out")}</button>
+        </div>
       </div>
     </div>
   );
@@ -35,7 +41,7 @@ function Profile() {
 
   return (
     <Card className="card-pad">
-      <h2 className="h3 mb-6">{tr("Profile")}</h2>
+      <h2 className="h3 mb-4">{tr("Profile")}</h2>
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         <Field label={tr("Full name")}><Input required maxLength={120} value={fullName} onChange={(e) => setFullName(e.target.value)} /></Field>
         <Field label={tr("Phone")} hint={tr("Leave empty to remove it")}>

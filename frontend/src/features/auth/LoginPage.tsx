@@ -47,13 +47,14 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center px-4 py-12">
-      <div className="enter w-full max-w-md space-y-6">
-        <div className="flex flex-col items-center gap-4 text-center">
+    <div className="flex min-h-full justify-center px-4 pb-12 pt-10 sm:pt-20">
+      <div className="enter w-full max-w-sm space-y-6">
+        <div>
           <Link to="/" className="logo-link"><Logo /></Link>
-          <p className="text-sm text-muted">{tr("Food from the city's best kitchens, delivered.")}</p>
+          <h1 className="h1 mt-6">{tr("Log in")}</h1>
+          <p className="mt-1.5 text-[15px] text-muted">{tr("Food from the city's best kitchens, delivered.")}</p>
         </div>
-        <Card className="p-6 sm:p-8">
+        <div>
           {state?.expired && (
             <Notice tone="ink" className="mb-6">{tr("Your session has ended. Please log in again.")}</Notice>
           )}
@@ -68,12 +69,12 @@ export function LoginPage() {
             {error && <ErrorBox>{error}</ErrorBox>}
             <Button type="submit" size="lg" loading={busy} className="w-full">{tr("Log in")}</Button>
           </form>
-          <p className="mt-6 text-center text-sm text-muted">
+          <p className="mt-5 text-[15px] text-muted">
             {tr("New here?")} <Link to="/register" state={{ from }} className="link">{tr("Create an account")}</Link>
           </p>
-        </Card>
-        <Card className="p-4 sm:p-6">
-          <p className="eyebrow mb-4">{tr("Demo accounts · password demo1234")}</p>
+        </div>
+        <Card className="pt-4">
+          <p className="eyebrow mb-3">{tr("Demo accounts · password demo1234")}</p>
           <div className="flex flex-wrap gap-2">
             {DEMO.map((d) => (
               <Button key={d.email} variant="secondary" size="sm" disabled={busy}

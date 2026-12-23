@@ -157,7 +157,7 @@ export function AdminAuditPage() {
       {query.isLoading && <Spinner />}
       {page && page.content.length === 0 && <EmptyState title={tr("Nothing logged for these filters")} />}
       {page && page.content.length > 0 && (
-        <Card className="overflow-x-auto p-2">
+        <Card className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-sm">
             <thead className="text-left">
               <tr>{[tr("When"), tr("Who"), tr("What"), tr("About"), tr("Details")].map((h) => <th key={h} className="eyebrow px-4 py-3">{h}</th>)}</tr>

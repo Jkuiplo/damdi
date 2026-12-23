@@ -10,6 +10,7 @@ import type { PaymentMethod } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { useCart } from "../../cart/CartContext";
 import { Overlay } from "../../components/Overlay";
+import { Picture } from "../../components/Picture";
 import { Button, Card, CardTitle, EmptyState, ErrorBox, Field, Input, Notice, PageHeader } from "../../components/ui";
 import { addressDetails, PAYMENT_METHOD_LABEL, splitStreetLabel } from "../../lib/address";
 import { money } from "../../lib/format";
@@ -194,8 +195,9 @@ export function CartPage() {
   return (
     <div>
       <PageHeader title={tr("Checkout")} subtitle={tr("From {{v0}}", { v0: cart.restaurant?.name })} />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-8">
-        <div className="space-y-6">
+      {/* phones: the dishes first, then address and payment, then the total and the button */}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
+        <div className="order-2 space-y-6 lg:order-1 lg:row-span-2">
           <Card className="card-pad">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
               <CardTitle>{tr("Delivery address")}</CardTitle>
@@ -214,17 +216,17 @@ export function CartPage() {
                 ? tr("This point is {{v0}} km from {{v1}}. We deliver up to {{v2}} km: move the pin closer.", { v0: decimal(km), v1: cart.restaurant?.name, v2: maxDeliveryKm })
                 : tr("{{v0}} km from {{v1}}. Tap the map or drag the pin to adjust.", { v0: decimal(km), v1: cart.restaurant?.name })}
             </p>
-            <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
+            <div className="grid grid-cols-[1fr_6rem] gap-3">
               <Field label={tr("Street")}><Input {...field("street")} required maxLength={120} placeholder={tr("Kenesary St")} /></Field>
               <Field label={tr("Building")}><Input {...field("building")} required maxLength={20} placeholder="40" /></Field>
             </div>
-            <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Field label={tr("Apartment")}><Input {...field("apartment")} maxLength={10} /></Field>
               <Field label={tr("Entrance")}><Input {...field("entrance")} maxLength={10} /></Field>
               <Field label={tr("Floor")}><Input {...field("floor")} maxLength={10} /></Field>
               <Field label={tr("Intercom")}><Input {...field("intercom")} maxLength={20} /></Field>
             </div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <Field label={tr("Phone")} error={phone && !phoneOk ? tr("Digits, spaces, +, ( ) and - only") : undefined}
                 hint={tr("The courier calls this number if needed")}>
                 <Input type="tel" value={phone} required maxLength={30} placeholder="+7 701 000 00 00" autoComplete="tel"
@@ -238,48 +240,47 @@ export function CartPage() {
 
           <Card className="card-pad">
             <fieldset>
-              <legend className="h3 mb-4">{tr("Payment")}</legend>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {(["CASH", "CARD"] as const).map((m) => (
-                  <label key={m} className={`flex items-start gap-4 rounded-[var(--radius-field)] border p-4 transition-colors duration-200 ${
-                    payment === m ? "border-ink bg-surface-2 ring-1 ring-inset ring-ink" : "border-line hover:border-ink hover:bg-surface-2"}`}>
-                    <input type="radio" name="payment" value={m} checked={payment === m} onChange={() => setPayment(m)}
-                      className="mt-0.5" />
-                    <span>
-                      <span className="flex items-center gap-2 font-semibold">
-                        {m === "CASH" ? <Banknote className="size-4" aria-hidden /> : <CreditCard className="size-4" aria-hidden />} {PAYMENT_METHOD_LABEL[m]}
-                      </span>
-                      <span className="mt-1 block text-[13px] text-muted">
-                        {m === "CASH" ? tr("Pay when the food arrives.") : tr("Demo only: no card is asked for or charged.")}
-                      </span>
+              <legend className="h3 float-left mb-1 w-full">{tr("Payment")}</legend>
+              {(["CASH", "CARD"] as const).map((m) => (
+                <label key={m} className="clear-left flex min-h-14 items-center gap-3 border-b border-line-soft py-2.5">
+                  {m === "CASH" ? <Banknote className="size-5 text-muted" aria-hidden /> : <CreditCard className="size-5 text-muted" aria-hidden />}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-base">{PAYMENT_METHOD_LABEL[m]}</span>
+                    <span className="block text-sm text-muted">
+                      {m === "CASH" ? tr("Pay when the food arrives.") : tr("Demo only: no card is asked for or charged.")}
                     </span>
-                  </label>
-                ))}
-              </div>
+                  </span>
+                  <input type="radio" name="payment" value={m} checked={payment === m} onChange={() => setPayment(m)} className="size-5.5!" />
+                </label>
+              ))}
             </fieldset>
           </Card>
         </div>
 
-        <Card className="card-pad lg:sticky lg:top-[calc(var(--header-h,64px)+24px)]">
+        <Card className="card-pad order-1 lg:order-2">
           <CardTitle className="mb-2">{tr("Your order")}</CardTitle>
           <ul className="divide-y divide-line-soft">
             {cart.lines.map((l) => (
-              <li key={l.item.id} className="flex items-center gap-4 py-3">
-                <div className="stepper shrink-0">
+              <li key={l.item.id} className="flex items-center gap-3 py-3">
+                <div className="stepper order-3 shrink-0">
                   <button type="button" aria-label={tr("Remove one")}
                     onClick={() => cart.setQuantity(l.item.id, l.quantity - 1)}><Minus className="size-4" aria-hidden /></button>
                   <span className="stepper-value">{l.quantity}</span>
                   <button type="button" aria-label={tr("Add one")}
                     onClick={() => cart.setQuantity(l.item.id, l.quantity + 1)}><Plus className="size-4" aria-hidden /></button>
                 </div>
-                <span className="min-w-0 flex-1 text-sm">{l.item.name}
+                {l.item.imageUrl && <Picture src={l.item.imageUrl} text={l.item.name} kind="dish" className="size-13 shrink-0 rounded-[10px]" />}
+                <span className="min-w-0 flex-1 text-[15px] leading-snug">{l.item.name}
+                  <span className="num mt-0.5 block font-semibold">{money(l.item.priceMinor * l.quantity)}</span>
                   {!l.item.available && <strong className="block text-danger">{tr("Unavailable · remove to continue")}</strong>}
                   {l.previousPrice != null && <small className="block text-muted">{tr("Price updated from")} {money(l.previousPrice)} {tr("to")} {money(l.item.priceMinor)}</small>}
                 </span>
-                <span className="num text-sm font-semibold">{money(l.item.priceMinor * l.quantity)}</span>
               </li>
             ))}
           </ul>
+        </Card>
+
+        <Card className="order-3 pt-1">
           <Totals quote={quote.data} />
           {closedNow && (
             <Notice role="status" icon={<Clock />} className="mt-4 font-semibold">
@@ -306,18 +307,18 @@ export function CartPage() {
           }>
           <div className="space-y-6 px-4 pb-6 text-[15px] sm:px-6">
             <section>
-              <h3 className="eyebrow mb-2">{tr("Deliver to")}</h3>
+              <h3 className="eyebrow mb-1">{tr("Deliver to")}</h3>
               <p className="font-semibold">{oneLine}</p>
               {details && <p className="text-muted">{details}</p>}
               <p className="num text-muted">{phone.trim()}</p>
               {comment && <p className="text-muted">{tr("Note:")} {comment}</p>}
             </section>
             <section>
-              <h3 className="eyebrow mb-2">{tr("Payment")}</h3>
+              <h3 className="eyebrow mb-1">{tr("Payment")}</h3>
               <p>{PAYMENT_METHOD_LABEL[payment]}</p>
             </section>
             <section>
-              <h3 className="eyebrow mb-2">{cart.restaurant?.name}</h3>
+              <h3 className="eyebrow mb-1">{cart.restaurant?.name}</h3>
               <ul className="space-y-1">{cart.lines.map((l) => <li key={l.item.id}><span className="num">{l.quantity}×</span> {l.item.name}</li>)}</ul>
               <Totals quote={quote.data} />
             </section>
@@ -330,7 +331,7 @@ export function CartPage() {
 
 function Totals({ quote }: { quote: { itemsTotalMinor: number; deliveryFeeMinor: number; totalMinor: number } | undefined }) {
   return (
-    <dl className="num mt-4 space-y-2 border-t border-line-soft pt-4 text-sm">
+    <dl className="num mt-3 space-y-2 text-[15px]">
       <div className="flex justify-between"><dt className="text-muted">{tr("Items")}</dt><dd>{quote ? money(quote.itemsTotalMinor) : "…"}</dd></div>
       <div className="flex justify-between"><dt className="text-muted">{tr("Delivery")}</dt><dd>{quote ? money(quote.deliveryFeeMinor) : "…"}</dd></div>
       <div className="flex justify-between pt-1 text-lg font-bold"><dt>{tr("Total")}</dt><dd>{quote ? money(quote.totalMinor) : "…"}</dd></div>

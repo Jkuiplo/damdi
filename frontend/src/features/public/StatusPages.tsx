@@ -11,7 +11,7 @@ function StatusPage({ icon, code, title, children }: { icon: ReactNode; code: st
   const { user } = useAuth();
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center px-4 py-16 text-center">
-      <span className="mb-6 flex size-16 items-center justify-center rounded-full bg-surface text-ink ring-1 ring-inset ring-line [&>svg]:size-7 [&>svg]:stroke-[1.5]">{icon}</span>
+      <span className="mb-4 text-muted [&>svg]:size-9 [&>svg]:stroke-[1.5]">{icon}</span>
       <p className="eyebrow num">{code}</p>
       <h1 className="h2 mt-2">{title}</h1>
       <div className="mt-2 max-w-md text-muted">{children}</div>

@@ -8,11 +8,11 @@ import { ratingText } from "../lib/ratings";
 export function RatingBadge({ rating, className = "" }: { rating: MenuItem["rating"]; className?: string }) {
   const rated = rating?.average != null;
   return (
-    <span className={`inline-flex items-center gap-1 text-xs font-semibold ${className}`}
+    <span className={`inline-flex items-center gap-1 text-sm text-muted ${className}`}
       aria-label={rated ? tr("Rated {{v0}} of 5 by {{v1}} customers", { v0: ratingText(rating), v1: rating!.count }) : tr("New, not enough ratings yet")}>
-      <Star className={`size-3.5 ${rated ? "fill-spark text-spark" : "text-muted"}`} aria-hidden />
+      <Star className={`size-3.5 ${rated ? "fill-current" : ""}`} aria-hidden />
       {ratingText(rating)}
-      {rated && <span className="num font-normal text-muted">({rating!.count})</span>}
+      {rated && <span className="num">({rating!.count})</span>}
     </span>
   );
 }

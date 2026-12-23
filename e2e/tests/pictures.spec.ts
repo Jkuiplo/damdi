@@ -91,7 +91,7 @@ test("owner adds a dish picture in the browser, the customer sees it, Remove bri
   await expect(customer.getByRole("heading", { name: "Lentil soup" })).toBeVisible();
   const dish = customer.getByRole("article", { name: "Lentil soup" });
   await expect(dish.locator("img")).toHaveCount(0);
-  await expect(dish.locator(".bg-placeholder svg")).toBeVisible();
+  await expect(dish.locator(".bg-placeholder")).toHaveCount(0);   // no picture: the line is just text
 });
 
 test("a file that is not a picture is refused in the browser and by the server", async ({ browser }) => {

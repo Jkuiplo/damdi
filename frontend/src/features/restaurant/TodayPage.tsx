@@ -24,7 +24,7 @@ export function TodayPage() {
           columns={[{ header: tr("Hour"), cell: (r) => hourLabel(r.hour) }, { header: tr("Orders"), cell: (r) => r.orders, align: "right" }]}>
           <DailyBars data={rows} x="hour" y="orders" format={(v) => tr("{{v0}} orders", { v0: v })} axisFormat={String} tickFormat={hourLabel} />
         </ChartCard>
-        <section className="card card-pad text-sm">
+        <section className="card card-pad text-[15px]">
           <h3 className="h3 mb-4">{tr("In the queue now")}</h3>
           <dl className="divide-y divide-line-soft">
             {([[tr("New"), q.CREATED], [tr("Accepted"), q.ACCEPTED], [tr("Preparing"), q.PREPARING], [tr("Ready, waiting for a courier"), q.READY]] as const)

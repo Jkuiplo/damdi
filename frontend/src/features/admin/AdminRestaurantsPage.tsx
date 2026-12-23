@@ -7,7 +7,7 @@ import { createRestaurant, listRestaurants, partnerRequest, setRestaurantActive,
 import { errorMessage } from "../../api/client";
 import type { Restaurant } from "../../api/types";
 import { Picture } from "../../components/Picture";
-import { Button, Card, ErrorBox, Notice, PageHeader, Pill, Spinner } from "../../components/ui";
+import { Button, Card, ErrorBox, Input, Notice, PageHeader, Pill, Spinner } from "../../components/ui";
 import { openLabel } from "../../lib/openingHours";
 import { RestaurantForm } from "../manage/RestaurantForm";
 
@@ -23,6 +23,8 @@ export function AdminRestaurantsPage() {
   const [params] = useSearchParams();
   const fromRequest = params.get("fromRequest");
   const request = useQuery({ queryKey: ["partner-request", fromRequest], queryFn: () => partnerRequest(fromRequest!), enabled: !!fromRequest });
+  const [q, setQ] = useState("");
+  const shown = list.data?.filter((r) => `${r.name} ${cuisineLabel(r.cuisine)} ${r.address}`.toLowerCase().includes(q.trim().toLowerCase()));
   const [adding, setAdding] = useState(!!fromRequest);
   const [linkProblem, setLinkProblem] = useState<{ restaurantId: string; error: string } | null>(null);
   const prefill = request.data && {
@@ -41,7 +43,7 @@ export function AdminRestaurantsPage() {
         </ErrorBox></div>
       )}
       {adding && !linkProblem && (!fromRequest || request.data || request.error) && (
-        <Card label={tr("New restaurant")} className="enter card-pad mb-8">
+        <Card box label={tr("New restaurant")} className="enter card-pad mb-8">
           {request.data && (
             <Notice className="mb-6">
               {tr("From the request of")} <b>{request.data.name}</b> ({request.data.contact}{tr("). Check the details, then create it.")}
@@ -68,18 +70,20 @@ export function AdminRestaurantsPage() {
       )}
       {toggle.error && <div className="mb-4"><ErrorBox>{errorMessage(toggle.error)}</ErrorBox></div>}
       {list.isLoading && <Spinner />}
-      <div className="grid gap-4 md:grid-cols-2 md:gap-6">
-        {list.data?.map((r, i) => (
-          <Card key={r.id} label={r.name} index={i} className="enter flex flex-wrap items-center gap-4 p-2 pr-4">
-            <Picture src={r.imageUrl} text={r.name} className={`size-20 shrink-0 rounded-[var(--radius-media)] text-lg ${r.active ? "" : "opacity-55 grayscale"}`} />
-            <div className="min-w-0 flex-1 py-2">
-              <p className="h3 truncate">{r.name} <span className="text-sm font-normal tracking-normal text-muted">· {cuisineLabel(r.cuisine)}</span></p>
-              <p className="mt-1 truncate text-sm text-muted">{r.address}</p>
-              <div className="mt-2"><StatusLine r={r} /></div>
+      <Input type="search" className="mb-4 max-w-sm" value={q} onChange={(e) => setQ(e.target.value)}
+        placeholder={tr("Search restaurants or cuisines")} aria-label={tr("Search restaurants")} />
+      <div>
+        {shown?.map((r, i) => (
+          <Card key={r.id} label={r.name} index={i} className="enter flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
+            <Picture src={r.imageUrl} text={r.name} className={`size-12 shrink-0 rounded-[10px] text-sm ${r.active ? "" : "opacity-55 grayscale"}`} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold">{r.name} <span className="font-normal text-muted">· {cuisineLabel(r.cuisine)}</span></p>
+              <p className="truncate text-sm text-muted">{r.address}</p>
             </div>
-            <div className="flex w-full gap-2 px-2 pb-2 sm:w-auto sm:p-0">
-              <Link to={`/admin/restaurants/${r.id}`} className="btn btn-secondary btn-sm max-sm:flex-1">{tr("Edit")}</Link>
-              <Button variant={r.active ? "danger" : "secondary"} size="sm" className="max-sm:flex-1"
+            <div className="w-full max-md:order-3 max-md:pl-16 md:w-52"><StatusLine r={r} /></div>
+            <div className="flex max-md:order-4 max-md:w-full max-md:pl-13">
+              <Link to={`/admin/restaurants/${r.id}`} className="btn btn-ghost btn-sm px-3 text-action">{tr("Edit")}</Link>
+              <Button variant={r.active ? "danger" : "ghost"} size="sm" className="px-3"
                 onClick={() => toggle.mutate({ id: r.id, active: !r.active })}>
                 {r.active ? tr("Deactivate") : tr("Activate")}
               </Button>

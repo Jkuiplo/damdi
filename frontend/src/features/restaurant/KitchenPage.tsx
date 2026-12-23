@@ -68,11 +68,10 @@ export function KitchenPage() {
         {COLUMNS.map((col) => {
           const orders = data?.filter((o) => o.status === col.status) ?? [];
           return (
-            <section key={col.status} aria-label={col.title} className="rounded-[var(--radius-card)] bg-line-soft/60 p-2">
-              <h2 className="flex min-h-11 items-center justify-between gap-2 px-3 text-sm font-semibold">
+            <section key={col.status} aria-label={col.title} className="rounded-[var(--radius-card)] bg-surface-2 p-2">
+              <h2 className="flex min-h-11 items-center justify-between gap-2 px-2 text-[15px] font-semibold">
                 {col.title}
-                <span className={`num inline-flex h-6 min-w-6 items-center justify-center rounded-full px-2 text-xs font-bold ${
-                  orders.length ? "bg-ink text-on-dark" : "bg-surface text-muted"}`}>{orders.length}</span>
+                <span className={`num ${orders.length ? "" : "font-normal text-muted"}`}>{orders.length}</span>
               </h2>
               <div className="space-y-2">
                 {orders.length === 0 && (
@@ -109,11 +108,11 @@ function TicketCard({ order, busy, onNext, onCancel, fresh = false }: {
   const readyBy = new Date(new Date(order.createdAt).getTime() + order.prepMinutes * 60_000);
   const late = order.status !== "READY" && readyBy < new Date();
   return (
-    <Card label={tr("Order #{{v0}}", { v0: shortId(order.id) })} className={`enter p-4 ${fresh ? "fresh" : ""} ${late ? "border-danger/40" : ""}`}>
+    <Card label={tr("Order #{{v0}}", { v0: shortId(order.id) })} box className={`enter p-4 ${fresh ? "fresh" : ""} ${late ? "border-danger!" : ""}`}>
       <p className="num flex items-center justify-between gap-2 text-[15px] font-bold tracking-tight">
         #{shortId(order.id)}
         {order.status === "CREATED" && (
-          <span className="rounded-full bg-ink px-2 py-1 text-[11px] font-bold tracking-[0.08em] text-on-dark">{tr("NEW")}</span>
+          <span className="rounded-md bg-action px-1.5 py-0.5 text-xs font-semibold text-on-dark">{tr("NEW")}</span>
         )}
       </p>
       <p className={`num mt-1 flex items-center gap-1 text-[13px] ${late ? "font-semibold text-danger" : "text-muted"}`}>
@@ -122,8 +121,8 @@ function TicketCard({ order, busy, onNext, onCancel, fresh = false }: {
       <ul className="my-3 space-y-1 text-[15px]">
         {order.items.map((i) => <li key={i.menuItemId}><b className="num">{i.quantity}×</b> {i.name}</li>)}
       </ul>
-      {order.contactPhone && <a className="link mb-2 inline-block" href={`tel:${order.contactPhone.replace(/[^+0-9]/g, "")}`}>{tr("Call customer ·")} {order.contactPhone}</a>}
-      {order.comment && <p className="mb-3 rounded-[12px] bg-surface-2 px-3 py-2 text-[13px] ring-1 ring-inset ring-line">{tr("Note:")} {order.comment}</p>}
+      {order.contactPhone && <a className="link mb-2 inline-block text-[15px]" href={`tel:${order.contactPhone.replace(/[^+0-9]/g, "")}`}>{tr("Call customer ·")} {order.contactPhone}</a>}
+      {order.comment && <p className="mb-3 rounded-[10px] bg-surface-2 px-3 py-2 text-sm">{tr("Note:")} {order.comment}</p>}
       {order.status === "READY" && (
         <p className="mb-3 text-[13px] text-muted">{order.courierId ? tr("Courier assigned, on the way") : tr("Waiting for a courier")}</p>
       )}

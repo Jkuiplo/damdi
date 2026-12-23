@@ -18,8 +18,8 @@ export function AdminCouriersPage() {
       <PageHeader title={tr("Couriers")} subtitle={tr("Add new couriers on the Users page (role: courier).")} />
       {toggle.error && <div className="mb-4"><ErrorBox>{errorMessage(toggle.error)}</ErrorBox></div>}
       {list.isLoading && <Spinner />}
-      <Card className="overflow-x-auto p-2">
-        <table className="w-full min-w-[560px] text-sm">
+      <Card className="overflow-x-auto">
+        <table className="w-full min-w-[560px] text-[15px]">
           <thead className="text-left">
             <tr>{[tr("Person name"), tr("Vehicle"), tr("Status"), tr("Last position"), ""].map((h) => <th key={h} className="eyebrow px-4 py-3">{h}</th>)}</tr>
           </thead>

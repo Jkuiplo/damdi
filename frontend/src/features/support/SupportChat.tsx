@@ -20,8 +20,8 @@ const QUICK_REPLIES = [tr("Where is my order?"), tr("When will it arrive?"), tr(
 const ASK_OPERATOR = tr("I'd like to talk to an operator");
 
 /**
- * The customer's support chat: a round button (bottom right, on every customer page) that opens
- * the conversation. Polls every 3 s while open, every 20 s while closed (for the "new reply" dot).
+ * The customer's support chat: a tab of the bottom bar on phones, a floating button on wide screens.
+ * It opens the conversation. Polls every 3 s while open, every 20 s while closed (for the "new reply" dot).
  */
 export function SupportChat() {
   const [open, setOpen] = useState(false);
@@ -46,13 +46,12 @@ export function SupportChat() {
     <>
       <button onClick={() => (open ? closeRef.current?.() : setOpen(true))} aria-expanded={open}
         aria-label={unread ? tr("Support chat, new reply") : tr("Support chat")} title={tr("Support")}
-        className={`fixed bottom-5 right-5 z-[60] flex size-15 items-center justify-center rounded-full bg-ink text-on-dark shadow-[var(--shadow-hover)] transition-[transform,background-color] duration-200 hover:bg-action-hover active:scale-[.96] mb-[env(safe-area-inset-bottom)] ${
-          open ? "max-md:hidden" : ""}`}>
-        <span className="relative size-6">
-          <MessageCircle aria-hidden className={`absolute inset-0 size-6 transition-[opacity,transform] duration-250 ${open ? "rotate-90 scale-50 opacity-0" : ""}`} />
-          <X aria-hidden className={`absolute inset-0 size-6 transition-[opacity,transform] duration-250 ${open ? "" : "-rotate-90 scale-50 opacity-0"}`} />
+        className="relative flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 text-xs font-medium leading-tight text-muted lg:fixed lg:bottom-5 lg:right-5 lg:z-[60] lg:size-14 lg:min-h-0 lg:rounded-2xl lg:bg-ink lg:text-on-dark lg:shadow-[var(--shadow-hover)]">
+        <span className="relative">
+          {open ? <X aria-hidden className="size-5.5" strokeWidth={1.75} /> : <MessageCircle aria-hidden className="size-5.5" strokeWidth={1.75} />}
+          {unread && <span className="absolute -right-1 -top-1 size-3 rounded-full border-2 border-bg bg-spark" />}
         </span>
-        {unread && <span className="absolute right-0 top-0 size-4 rounded-full border-2 border-surface bg-spark" />}
+        <span className="max-w-full truncate lg:hidden">{tr("Support")}</span>
       </button>
       {open && <ChatPanel conversation={data} onClose={close} closeRef={closeRef} />}
     </>
@@ -96,9 +95,9 @@ function ChatPanel({ conversation, onClose, closeRef }: {
             <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX} rows={1} aria-label={tr("Your message")}
               placeholder={tr("Write a message…")} disabled={send.isPending} data-autofocus={wide || undefined}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !e.repeat) submit(e); }}
-              className="field max-h-32 min-h-12 flex-1 resize-none rounded-[24px] px-4 py-3 [field-sizing:content]" />
+              className="field max-h-32 min-h-12 flex-1 resize-none px-4 py-3 [field-sizing:content]" />
             <button type="submit" disabled={!hasText || send.isPending} aria-label={tr("Send")}
-              className={`flex size-12 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-200 active:scale-[.96] disabled:cursor-not-allowed ${
+              className={`flex size-12 shrink-0 items-center justify-center rounded-xl transition-[background-color,color] duration-200 disabled:cursor-not-allowed ${
                 hasText ? "bg-action text-on-dark hover:bg-action-hover" : "bg-line-soft text-muted"}`}>
               <ArrowUp className="size-5" aria-hidden />
             </button>

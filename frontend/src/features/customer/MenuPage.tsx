@@ -3,11 +3,11 @@ import { tr } from "../../i18n";
 import { useCallback, useEffect } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Clock, MapPin, Phone, ShoppingBag } from "lucide-react";
+import { ArrowLeft, Clock, ShoppingBag } from "lucide-react";
 import { getMenu } from "../../api/endpoints";
 import { useCart } from "../../cart/CartContext";
 import { Picture } from "../../components/Picture";
-import { Card, ErrorBox, Notice, Spinner } from "../../components/ui";
+import { ErrorBox, Notice, Spinner } from "../../components/ui";
 import { DISH_GRID, DishCard, DishSheet } from "./Dishes";
 import { money } from "../../lib/format";
 import { hoursSummary, openLabel, weekRows } from "../../lib/openingHours";
@@ -37,33 +37,34 @@ export function MenuPage() {
 
   return (
     <div>
-      <Link to="/restaurants" className="link-quiet -mt-4 mb-4">
-        <ArrowLeft className="size-4" aria-hidden /> {tr("All restaurants")}
-      </Link>
-      <Card className="mb-8 grid gap-2 p-2 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-6">
-        <Picture src={restaurant.imageUrl} text={restaurant.name}
-          className={`h-47 w-full rounded-[var(--radius-media)] text-5xl md:h-72 ${closed ? "opacity-55 grayscale" : ""}`} />
-        <div className="flex flex-col justify-center px-2 pb-4 pt-2 md:py-6 md:pr-6">
-          <p className="eyebrow mb-2">{cuisineLabel(restaurant.cuisine)}</p>
+      {/* phones: a wide picture with the back button on it; wide screens: picture and text side by side */}
+      <div className="relative mb-4 md:mb-8 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-center md:gap-10">
+        <Link to="/restaurants" aria-label={tr("All restaurants")} title={tr("All restaurants")}
+          className="absolute left-0 top-0 z-10 flex size-11 items-center justify-center rounded-xl bg-bg text-ink -mt-2 md:left-4 md:top-4 md:mt-0">
+          <ArrowLeft className="size-5" aria-hidden />
+        </Link>
+        <div className="-mx-4 -mt-6 md:m-0">
+          <Picture src={restaurant.imageUrl} text={restaurant.name}
+            className={`h-50 w-full text-5xl md:h-72 md:rounded-[var(--radius-media)] ${closed ? "opacity-55 grayscale" : ""}`} />
+        </div>
+        <div className="pt-5 md:pt-0">
           <h1 className="h1">{restaurant.name}</h1>
-          {restaurant.description && <p className="mt-3 text-[15px] text-muted">{restaurant.description}</p>}
-          <ul className="mt-6 space-y-2 text-sm text-muted">
-            <li className="flex items-start gap-2"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden /> {restaurant.address}</li>
-            {restaurant.phone && (
-              <li className="flex items-start gap-2"><Phone className="mt-0.5 size-4 shrink-0" aria-hidden /> <span className="num">{restaurant.phone}</span></li>
-            )}
-            <li className="flex items-start gap-2">
-              <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <p className="mt-1.5 text-[15px] text-muted">{restaurant.description || cuisineLabel(restaurant.cuisine)}</p>
+          {!closed && <p className="num mt-3 text-[15px] font-medium">{restaurant.avgPrepMinutes + 15}–{restaurant.avgPrepMinutes + 30} {tr("min")}</p>}
+          <ul className="mt-3 space-y-1 text-[15px] text-muted">
+            <li>{restaurant.address}</li>
+            {restaurant.phone && <li className="num">{restaurant.phone}</li>}
+            <li>
               {summary ?? (
-                <details className="group/hours">
-                  <summary className="cursor-pointer rounded-md font-medium text-ink underline-offset-4 hover:underline">{tr("Opening hours")}</summary>
+                <details>
+                  <summary className="cursor-pointer font-medium text-action">{tr("Opening hours")}</summary>
                   <ul className="num mt-2 space-y-1">{weekRows(restaurant.openingHours).map((r) => <li key={r.day}>{r.day} {r.text}</li>)}</ul>
                 </details>
               )}
             </li>
           </ul>
         </div>
-      </Card>
+      </div>
       {closed && (
         <Notice role="status" tone="ink" icon={<Clock />} className="mb-4 font-semibold">
           {openLabel(restaurant)}{tr(". You can look at the menu, but ordering is possible only while it is open.")}
@@ -75,14 +76,14 @@ export function MenuPage() {
         </Notice>
       )}
       <nav aria-label={tr("Menu categories")}
-        className="glass-bar sticky top-[var(--header-h,64px)] z-20 -mx-4 mb-8 flex gap-2 overflow-x-auto border-b-0 px-4 py-3 [scrollbar-width:none] md:-mx-8 md:px-8">
+        className="tabs sticky top-[var(--header-h,64px)] z-20 -mx-4 mb-5 bg-bg px-4 md:mx-0 md:px-0">
         {categories.map((c) => (
           <a key={c.id} href={`#cat-${c.id}`} className="chip">{c.name}</a>
         ))}
       </nav>
       {categories.map((c) => (
-        <section key={c.id} id={`cat-${c.id}`} className="mb-12 scroll-mt-[calc(var(--header-h,64px)+80px)]">
-          <h2 className="h2 mb-4">{c.name}</h2>
+        <section key={c.id} id={`cat-${c.id}`} className="mb-8 scroll-mt-[calc(var(--header-h,64px)+60px)]">
+          <h2 className="h2">{c.name}</h2>
           <div className={DISH_GRID}>
             {c.items.map((item, i) => (
               <DishCard key={item.id} restaurant={restaurant} item={item} category={c.name} index={i} onOpen={() => openDish(item.id)} />
@@ -95,12 +96,15 @@ export function MenuPage() {
           category={categories.find((c) => c.id === openItem.categoryId)?.name} />
       )}
       {cart.count > 0 && cart.restaurant?.id === restaurant.id && (
-        <div className="slide-up fixed bottom-4 left-4 right-[88px] z-20 pb-[env(safe-area-inset-bottom)] md:left-1/2 md:right-auto md:w-[460px] md:-translate-x-1/2">
-          <Link to="/cart" className="btn btn-primary btn-lg w-full justify-between px-4 shadow-[var(--shadow-hover)] max-sm:text-[15px] sm:px-6">
+        <>
+        <div aria-hidden className="h-14 lg:hidden" />{/* room for the bar below, so it never covers the last dish */}
+        <div className="slide-up fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-line-soft bg-bg px-4 py-3 lg:inset-x-auto lg:bottom-5 lg:left-1/2 lg:w-[460px] lg:-translate-x-1/2 lg:border-0 lg:bg-transparent lg:p-0">
+          <Link to="/cart" className="btn btn-primary btn-lg w-full justify-between px-5">
             <span className="min-w-0 truncate">{cart.count === 1 ? tr("1 item") : tr("{{v0}} items", { v0: cart.count })} {tr("· View cart")}</span>
             <span className="num">{money(cart.subtotalMinor)}</span>
           </Link>
         </div>
+        </>
       )}
     </div>
   );

@@ -1,18 +1,21 @@
 import { tr } from "../../i18n";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { X } from "lucide-react";
 import { useState } from "react";
 import { rateDishes } from "../../api/endpoints";
 import { errorMessage } from "../../api/client";
 import type { DishRatings } from "../../api/types";
 import { StarInput } from "../../components/Stars";
-import { Button, Card, ErrorBox } from "../../components/ui";
+import { Button, Card, ErrorBox, IconButton } from "../../components/ui";
 
 /**
  * "How was the food?": 1-5 stars per dish of a delivered order. Ratings are final, so already
  * rated dishes show their stars read-only. Dishes left without stars can be rated later.
+ * collapsed: one line first (restaurant list), the stars open on demand.
  */
-export function RateFood({ ratings, onNotNow }: { ratings: DishRatings; onNotNow?: () => void }) {
+export function RateFood({ ratings, onNotNow, collapsed = false }: { ratings: DishRatings; onNotNow?: () => void; collapsed?: boolean }) {
   const queryClient = useQueryClient();
+  const [open, setOpen] = useState(!collapsed);
   const [stars, setStars] = useState<Record<string, number>>({});
   const send = useMutation({
     mutationFn: () => rateDishes(ratings.orderId,
@@ -27,6 +30,15 @@ export function RateFood({ ratings, onNotNow }: { ratings: DishRatings; onNotNow
   });
   const allDone = ratings.dishes.every((d) => d.stars != null);
 
+  if (!open) {
+    return (
+      <Card label={tr("How was the food?")} className="flex min-h-14 items-center gap-2 border-b py-1.5 border-line-soft">
+        <p className="min-w-0 flex-1 text-[15px]">{tr("How was the food?")} <span className="block truncate text-sm text-muted">{ratings.restaurantName}</span></p>
+        <button type="button" className="link min-h-11 px-2 text-[15px]" onClick={() => setOpen(true)}>{tr("Rate the food")}</button>
+        {onNotNow && <IconButton label={tr("Not now")} onClick={onNotNow} className="-mr-2 text-muted!"><X className="size-4" aria-hidden /></IconButton>}
+      </Card>
+    );
+  }
   return (
     <Card label={tr("How was the food?")} className="card-pad">
       <h2 className="h3">{allDone ? tr("Thank you for rating!") : tr("How was the food?")}</h2>

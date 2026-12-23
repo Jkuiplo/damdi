@@ -53,7 +53,7 @@ export function AdminSupportPage() {
       <div className="space-y-3">
         {list.data?.conversations.content.map((c) => (
           <Card key={c.id} label={tr("Chat with {{v0}}", { v0: c.customerName ?? tr("customer") })} className="card-link overflow-hidden p-0">
-            <button className="row-hover flex w-full flex-wrap items-center gap-4 p-4 text-left focus-visible:-outline-offset-2 sm:px-6" onClick={() => go({ id: c.id })}>
+            <button className="row-hover flex w-full flex-wrap items-center gap-4 py-4 text-left focus-visible:-outline-offset-2" onClick={() => go({ id: c.id })}>
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2 font-semibold">{c.customerName ?? tr("Customer")}
                   {c.waiting && <Pill tone="ink">{tr("Waiting")}</Pill>}</p>
