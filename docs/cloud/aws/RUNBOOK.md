@@ -1,4 +1,5 @@
 # Runbook: deploy Dämdi on AWS, and shut it down
+> [Защита и включение мониторинга EKS](LIVE_DEFENSE_RU.md)
 
 Commands only, in the right order. The _why_ behind every step is in the phase guides
 (`00`–`08` in this folder); each section links to the one it comes from.

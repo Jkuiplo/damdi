@@ -14,7 +14,18 @@ locals {
     color      = m.color
   }] }
   photo_function = data.terraform_remote_state.serverless.outputs.function_name
+  nodes = { for key in ["cpu", "memory"] : key => [[{
+    expression = "SEARCH('{ContainerInsights,ClusterName,InstanceId,NodeName} MetricName=\"node_${key}_utilization\" ClusterName=\"${var.name}\"', 'Average', 60)"
+    id         = key
+    label      = "$${PROP('Dim.NodeName')}"
+  }]] }
   charts = [
+    { title = "EKS · node CPU %", metrics = local.nodes.cpu },
+    { title = "EKS · node memory %", metrics = local.nodes.memory },
+    { title = "ALB · requests/sec (1 min average)", metrics = [
+      [merge(local.alb.requests[0], { visible = false })],
+      [{ expression = "requests / 60", id = "rps", label = "RPS" }]
+    ] },
     { title = "HTTP requests / min", metrics = [local.alb.requests] },
     { title = "Target response time · seconds", metrics = [local.alb.latency] },
     { title = "HTTP errors / min", metrics = [local.alb.gateway, local.alb.target] },
@@ -44,7 +55,7 @@ locals {
 resource "aws_cloudwatch_dashboard" "operations" {
   dashboard_name = "${var.name}-operations"
   dashboard_body = jsonencode({
-    start          = "-PT3H"
+    start          = "-PT${var.dashboard_minutes}M"
     periodOverride = "inherit"
     widgets = concat([
       {

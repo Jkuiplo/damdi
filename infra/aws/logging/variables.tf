@@ -26,3 +26,13 @@ variable "error_threshold" {
   type        = number
   default     = 5
 }
+
+variable "dashboard_minutes" {
+  description = "Default CloudWatch time range in minutes. Use 15 for a live demo."
+  type        = number
+  default     = 180
+  validation {
+    condition     = contains([15, 30, 60, 180], var.dashboard_minutes)
+    error_message = "Choose 15, 30, 60 or 180 minutes."
+  }
+}

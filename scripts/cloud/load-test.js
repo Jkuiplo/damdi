@@ -5,7 +5,11 @@ import http from "k6/http";
 import { check } from "k6";
 
 export const options = {
-  stages: [
+  stages: __ENV.LIVE_DEMO === "1" ? [
+    { duration: "15s", target: 20 },
+    { duration: "90s", target: 40 },
+    { duration: "15s", target: 0 },
+  ] : [
     { duration: "1m", target: 20 },  // warm up
     { duration: "5m", target: 100 }, // hold: the HPA adds pods
     { duration: "1m", target: 0 },

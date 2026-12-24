@@ -1,4 +1,5 @@
 # Demonstration: showing that every technology is really in use
+> [Защита за 6–8 минут · CloudWatch, удаление Pod, HPA, Terraform и RDS](aws/LIVE_DEFENSE_RU.md)
 
 What to show your teacher, in what order, with what commands, and what to do if something fails.
 Commands for starting and stopping the cloud: [aws/RUNBOOK.md](aws/RUNBOOK.md).
