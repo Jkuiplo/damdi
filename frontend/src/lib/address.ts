@@ -10,6 +10,14 @@ export function splitStreetLabel(label: string): { street: string; building: str
   return m ? { street: m[1].trim(), building: m[2] } : { street: label.trim(), building: "" };
 }
 
+/**
+ * The pin moved away from the previous order's address: empties every field that still holds the
+ * previous value, so grandma's apartment does not end up on a new street. Edited fields stay.
+ */
+export function withoutPrevious<T extends Record<string, string>>(form: T, previous: T): T {
+  return Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v === previous[k] ? "" : v])) as T;
+}
+
 /** "apt 12 · entrance 2 · floor 4 · intercom 12K": only the parts that were given. */
 export function addressDetails(a: DeliveryAddress | null | undefined): string {
   if (!a) return "";

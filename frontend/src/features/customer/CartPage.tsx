@@ -12,7 +12,7 @@ import { useCart } from "../../cart/CartContext";
 import { Overlay } from "../../components/Overlay";
 import { Picture } from "../../components/Picture";
 import { Button, Card, CardTitle, EmptyState, ErrorBox, Field, Input, Notice, PageHeader } from "../../components/ui";
-import { addressDetails, PAYMENT_METHOD_LABEL, splitStreetLabel } from "../../lib/address";
+import { addressDetails, PAYMENT_METHOD_LABEL, splitStreetLabel, withoutPrevious } from "../../lib/address";
 import { money } from "../../lib/format";
 import { runtimeConfig } from "../../lib/runtimeConfig";
 import { distanceKm, type LatLng } from "../../lib/geo";
@@ -26,6 +26,9 @@ const PHONE = /^\+?[0-9 ()-]{5,29}$/;
 
 const EMPTY_ADDRESS = { street: "", building: "", apartment: "", entrance: "", floor: "", intercom: "" };
 type AddressForm = typeof EMPTY_ADDRESS;
+
+/** Moving the pin less than this is a correction of the same house, not a new address. */
+const SAME_PLACE_KM = 0.03;
 
 export function CartPage() {
   const cart = useCart();
@@ -52,6 +55,9 @@ export function CartPage() {
   // The last order's address is offered once, before the customer changes anything.
   const touched = useRef(false);
 
+  // Set while the form shows the last order's address: what was filled in and where its pin was.
+  const [prefilled, setPrefilled] = useState<{ address: AddressForm; at: LatLng } | null>(null);
+
   const field = (key: keyof AddressForm) => ({
     value: address[key],
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -63,12 +69,24 @@ export function CartPage() {
   });
 
   const pinRevision = useRef(0);
-  function movePin(p: LatLng) {
+  /** keepText: the customer typed while we were locating, so the text is newer than the pin. */
+  function movePin(p: LatLng, keepText = false) {
     pinRevision.current++;
     touched.current = true;
-    addressTyped.current = false;
     setDropoff(p);
+    if (prefilled) {
+      if (distanceKm(prefilled.at, p) < SAME_PLACE_KM) return;
+      setAddress((a) => withoutPrevious(a, prefilled.address));
+      setPrefilled(null);
+    } else if (!addressTyped.current) {
+      setAddress((a) => ({ ...a, street: "", building: "" }));   // belongs to the old point
+    }
+    if (!keepText) addressTyped.current = false;
   }
+
+  // Locating takes seconds: use the function of the newest render, not of the click.
+  const movePinRef = useRef(movePin);
+  movePinRef.current = movePin;
 
   // Same address as last time: pin, street, building, apartment... (the customer can change all of it).
   const previous = useQuery({ queryKey: ["my-orders"], queryFn: myOrders });
@@ -78,9 +96,12 @@ export function CartPage() {
     touched.current = true;
     addressTyped.current = true;
     const a = last.address;
-    setAddress({ street: a.street, building: a.building, apartment: a.apartment ?? "", entrance: a.entrance ?? "",
-      floor: a.floor ?? "", intercom: a.intercom ?? "" });
-    setDropoff({ lat: last.dropoffLat, lng: last.dropoffLng });
+    const filled = { street: a.street, building: a.building, apartment: a.apartment ?? "", entrance: a.entrance ?? "",
+      floor: a.floor ?? "", intercom: a.intercom ?? "" };
+    const at = { lat: last.dropoffLat, lng: last.dropoffLng };
+    setAddress(filled);
+    setDropoff(at);
+    setPrefilled({ address: filled, at });
   }, [previous.data]);
 
   // Look up the street address whenever the pin moves (shared location, tap or drag).
@@ -103,8 +124,7 @@ export function CartPage() {
       const before = edits.current;
       const at = await currentPosition();
       if (revision !== pinRevision.current) return;
-      if (edits.current === before) movePin(at);
-      else { touched.current = true; setDropoff(at); }    // typed meanwhile: move the pin, keep the text
+      movePinRef.current(at, edits.current !== before);
     } catch (e) {
       if (revision === pinRevision.current) setLocateError((e as Error).message);
     } finally {
@@ -185,6 +205,9 @@ export function CartPage() {
     );
   }
 
+  // The courier drives to the pin, so a new street with the old pin would go to the old house.
+  const pinLeftBehind = !!prefilled && (address.street.trim() !== prefilled.address.street
+    || address.building.trim() !== prefilled.address.building);
   const phoneOk = PHONE.test(phone.trim());
   const ready = !!address.street.trim() && !!address.building.trim() && phoneOk && !tooFar && !closedNow
     && cart.lines.every(line => line.item.available) && !!quote.data && !quote.isFetching && !quote.error;
@@ -207,7 +230,7 @@ export function CartPage() {
               </Button>
             </div>
             {locateError && <div className="mb-4"><ErrorBox>{locateError}</ErrorBox></div>}
-            <LocationPicker value={dropoff} onChange={movePin}
+            <LocationPicker value={dropoff} onChange={(p) => movePin(p)}
               alsoShow={restaurantAt ? [restaurantAt] : []} className="mb-2 h-64 md:h-80">
               {restaurantAt && <PickupPin at={restaurantAt} />}
             </LocationPicker>
@@ -220,6 +243,11 @@ export function CartPage() {
               <Field label={tr("Street")}><Input {...field("street")} required maxLength={120} placeholder={tr("Kenesary St")} /></Field>
               <Field label={tr("Building")}><Input {...field("building")} required maxLength={20} placeholder="40" /></Field>
             </div>
+            {pinLeftBehind && (
+              <p role="status" className="mt-2 text-[13px] font-semibold text-danger">
+                {tr("The pin is still at your previous address. Move it on the map to the new one.")}
+              </p>
+            )}
             <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Field label={tr("Apartment")}><Input {...field("apartment")} maxLength={10} /></Field>
               <Field label={tr("Entrance")}><Input {...field("entrance")} maxLength={10} /></Field>

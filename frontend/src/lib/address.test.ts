@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressDetails, paymentText, splitStreetLabel } from "./address";
+import { addressDetails, paymentText, splitStreetLabel, withoutPrevious } from "./address";
 
 describe("splitStreetLabel", () => {
   it("takes the last word with a digit as the building", () => {
@@ -10,6 +10,15 @@ describe("splitStreetLabel", () => {
 
   it("keeps a label without a number as the street", () => {
     expect(splitStreetLabel("Central Park")).toEqual({ street: "Central Park", building: "" });
+  });
+});
+
+describe("withoutPrevious", () => {
+  it("drops the previous order's values and keeps what the customer changed", () => {
+    const previous = { street: "Turan", building: "5", apartment: "12", floor: "" };
+    expect(withoutPrevious({ ...previous }, previous)).toEqual({ street: "", building: "", apartment: "", floor: "" });
+    expect(withoutPrevious({ ...previous, apartment: "40", floor: "3" }, previous))
+      .toEqual({ street: "", building: "", apartment: "40", floor: "3" });
   });
 });
 
