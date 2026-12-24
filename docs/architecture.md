@@ -383,7 +383,7 @@ No money in the response at all (staff must not see it).
 
 **Alert** (frontend, polling only): `StaffLayout` wraps every staff page and polls the queue
 (the same query as the queue page, so no extra requests). New orders are found **by id**
-(`lib/newOrders.ts`), not by count. An arrival chimes (Web Audio, no sound file), vibrates on
+(`lib/newOrders.ts`), not by count. An arrival chimes (`public/sounds/new-order.mp3`), vibrates on
 phones, and the tab title flashes while orders wait; the chime repeats every 20 s until every
 order is accepted. Browsers allow sound only after a click: the *Sound on/off* button is that
 click, the choice is remembered per device (`localStorage`), and after a reload the first click
