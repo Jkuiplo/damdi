@@ -21,7 +21,7 @@ export const PickupPin = ({ at }: { at: LatLng }) => (
 );
 
 export const DropoffPin = ({ at }: { at: LatLng }) => (
-  <Pin at={at} color="bg-action text-on-dark" label={tr("Delivery address")}><Home className="size-4" aria-hidden /></Pin>
+  <Pin at={at} color="bg-action text-on-action" label={tr("Delivery address")}><Home className="size-4" aria-hidden /></Pin>
 );
 
 /** The courier, drawn at an already-animated position (see useAnimatedPosition). */

@@ -98,7 +98,7 @@ function ChatPanel({ conversation, onClose, closeRef }: {
               className="field max-h-32 min-h-12 flex-1 resize-none px-4 py-3 [field-sizing:content]" />
             <button type="submit" disabled={!hasText || send.isPending} aria-label={tr("Send")}
               className={`flex size-12 shrink-0 items-center justify-center rounded-xl transition-[background-color,color] duration-200 disabled:cursor-not-allowed ${
-                hasText ? "bg-action text-on-dark hover:bg-action-hover" : "bg-line-soft text-muted"}`}>
+                hasText ? "bg-action text-on-action hover:bg-action-hover" : "bg-line-soft text-muted"}`}>
               <ArrowUp className="size-5" aria-hidden />
             </button>
           </div>

@@ -57,7 +57,7 @@ export function MenuPage() {
             <li>
               {summary ?? (
                 <details>
-                  <summary className="cursor-pointer font-medium text-action">{tr("Opening hours")}</summary>
+                  <summary className="cursor-pointer font-medium text-link">{tr("Opening hours")}</summary>
                   <ul className="num mt-2 space-y-1">{weekRows(restaurant.openingHours).map((r) => <li key={r.day}>{r.day} {r.text}</li>)}</ul>
                 </details>
               )}

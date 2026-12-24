@@ -64,7 +64,7 @@ export function PhotoUpload({ orderId }: { orderId: string }) {
       )}
       {latest?.status === "VERIFIED" && (
         <div className="flex items-center gap-2 rounded-[var(--radius-field)] bg-action-tint px-4 py-3 text-sm font-medium">
-          <CircleCheck className="size-4 text-action" aria-hidden /> {tr("Photo verified, order delivered.")}
+          <CircleCheck className="size-4 text-link" aria-hidden /> {tr("Photo verified, order delivered.")}
         </div>
       )}
       {checking && (

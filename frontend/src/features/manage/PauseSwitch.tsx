@@ -16,7 +16,7 @@ export function PauseSwitch({ restaurant, onChanged }: { restaurant: Restaurant;
   const paused = !restaurant.acceptingOrders;
   return (
     <Card label={tr("Taking orders")} box className={`card-pad mb-6 flex flex-wrap items-center gap-4 ${paused ? "border-ink! bg-surface-2" : ""}`}>
-      <span className={`flex size-12 shrink-0 items-center justify-center rounded-xl max-sm:hidden ${paused ? "bg-ink text-on-dark" : "bg-action-tint text-action"}`}>
+      <span className={`flex size-12 shrink-0 items-center justify-center rounded-xl max-sm:hidden ${paused ? "bg-ink text-on-dark" : "bg-action-tint text-link"}`}>
         {paused ? <CirclePause className="size-6" aria-hidden /> : <CirclePlay className="size-6" aria-hidden />}
       </span>
       <div className="min-w-0 flex-1 max-sm:basis-full">

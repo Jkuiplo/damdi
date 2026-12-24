@@ -47,7 +47,7 @@ export function Language({ row = false }: { row?: boolean }) {
               onClick={() => select(code)}
               className="flex min-h-12 w-full items-center gap-3 border-b border-line-soft text-left aria-pressed:font-semibold">
               {names[code] ?? code}
-              {language() === code && <Check className="ml-auto size-5 text-action" />}
+              {language() === code && <Check className="ml-auto size-5 text-link" />}
             </button>
           ))}
         </div>

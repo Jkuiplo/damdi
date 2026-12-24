@@ -231,8 +231,8 @@ export function Pill({ children, tone = "neutral", title }: {
   const tones = {
     neutral: "text-muted",
     ink: "font-semibold text-ink",
-    action: "font-semibold text-action",
-    tint: "text-action",
+    action: "font-semibold text-link",
+    tint: "text-link",
     danger: "text-danger",
     online: "text-ink",
   };

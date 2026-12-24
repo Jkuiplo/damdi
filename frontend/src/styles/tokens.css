@@ -2,7 +2,8 @@
  * Design tokens: the only file with raw color values. Everything else uses these through
  * var(--name) in CSS or the Tailwind classes mapped below (bg-surface, text-muted, border-line...).
  *
- * Look: white page, flat sections divided by hairlines, one green accent for the main action.
+ * Look: white page, flat sections divided by hairlines, one violet accent for the main action,
+ * lime for steppers and counters.
  * No shadows on page content, no pills: 12px corners on controls and pictures.
  * Hierarchy rule: selected = ink, action = action. Success is only for online indicators.
  */
@@ -10,34 +11,38 @@
   /* palette */
   --bg: #FFFFFF;
   --surface: #FFFFFF;
-  --surface-2: #F3F4F2;
-  --line: #D9DDD9;
-  --line-soft: #E6E8E5;           /* hairlines; also the hover background of ghost/icon buttons */
-  --ink: #14201D;
-  --muted: #5F6966;               /* 5.7:1 on --bg, 5.2:1 on --surface-2 */
-  --action: #0B7261;              /* the only accent; white text on it: 5.9:1 */
-  --action-hover: #095E50;
-  --action-tint: #E3F0ED;         /* action buttons, links, steppers only; text on it is --ink */
-  --spark: #0B7261;               /* rating stars and counters: same accent, text on it is --on-dark */
-  --danger: #B3321C;
-  --danger-hover: #962813;        /* danger text on --danger-tint (5.6:1; --danger there is 4.4:1) */
-  --danger-tint: #FBEAE6;
+  --surface-2: #F5F5F5;
+  --line: #D4D4D4;
+  --line-soft: #E6E6E6;           /* hairlines; also the hover background of ghost/icon buttons */
+  --ink: #000000;
+  --muted: #5C5C5C;               /* 6.8:1 on --bg, 6.2:1 on --surface-2 */
+  --action: #6418FF;              /* fill of the main action; --on-action on it: 6.3:1 */
+  --action-hover: #5010D6;
+  --on-action: #FFFFFF;           /* text on --action, the same in both themes */
+  --link: #6418FF;                /* the accent as text, icons and thin lines (lighter in the dark theme) */
+  --link-hover: #5010D6;
+  --action-tint: #E4FF80;         /* steppers, active orders, selection; text on it is --ink */
+  --spark: #CCFF00;               /* counters and the unread dot; text on it is --on-spark */
+  --on-spark: #000000;
+  --danger: #C4122E;
+  --danger-hover: #A30E25;
+  --danger-tint: #FFE8EA;
   --success: #34C778;
 
   /* neutrals for specific parts */
-  --placeholder: #EEF0ED;         /* picture placeholders */
-  --grabber: #D0D5D0;             /* bottom sheet handle */
-  --on-dark: #FFFFFF;             /* text on --ink / --action */
+  --placeholder: #F5F5F5;         /* picture placeholders */
+  --grabber: #D4D4D4;             /* bottom sheet handle */
+  --on-dark: #FFFFFF;             /* text on --ink / --danger */
 
   /* glass (only on layers floating above content) */
   --glass-bar: #FFFFFF;
   --glass-bar-solid: #FFFFFF;
   --glass-chip: #FFFFFF;
   --glass-chip-solid: #FFFFFF;
-  --glass-highlight: rgba(20, 32, 29, .08);
-  --glass-hairline: #E6E8E5;
-  --scrim: rgba(20, 32, 29, .42);
-  --field-ring: rgba(20, 32, 29, .06);
+  --glass-highlight: #E6E6E6;
+  --glass-hairline: #E6E6E6;
+  --scrim: rgba(0, 0, 0, .42);
+  --field-ring: rgba(0, 0, 0, .06);
   --segment-on: #FFFFFF;          /* selected part of a segmented control */
   --transparent: rgba(255, 255, 255, 0);
   --map-route-casing: #FFFFFF;
@@ -60,6 +65,9 @@
   --color-muted: var(--muted);
   --color-action: var(--action);
   --color-action-hover: var(--action-hover);
+  --color-on-action: var(--on-action);
+  --color-link: var(--link);
+  --color-link-hover: var(--link-hover);
   --color-action-tint: var(--action-tint);
   --color-spark: var(--spark);
   --color-danger: var(--danger);
@@ -77,8 +85,8 @@
   --font-sans: "Onest", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
   --shadow-sm: 0 0 0 transparent;
-  --shadow-hover: 0 2px 10px rgba(20, 32, 29, .16);
-  --shadow-overlay: 0 30px 70px -20px rgba(20, 32, 29, .35);
+  --shadow-hover: 0 2px 10px rgba(0, 0, 0, .16);
+  --shadow-overlay: 0 30px 70px -20px rgba(0, 0, 0, .35);
 
   --ease-out: cubic-bezier(.2, .8, .2, 1);
   --ease-spring: cubic-bezier(.2, .9, .25, 1.05);
@@ -92,34 +100,35 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0d1516;
-  --surface: #162122;
-  --surface-2: #1c2b2c;
-  --line: #394b4b;
-  --line-soft: #26353a;
-  --ink: #eff7f4;
-  --muted: #afc2bf;
-  --action: #57ddbc;
-  --action-hover: #89efd4;
-  --action-tint: #153e37;
-  --spark: #57ddbc;
-  --danger: #ff927f;
-  --danger-hover: #ffb3a5;
-  --danger-tint: #462724;
-  --success: #62dc98;
-  --placeholder: #263637;
-  --grabber: #526767;
-  --on-dark: #09201c;
-  --glass-bar: #0d1516;
+  --bg: #000000;
+  --surface: #000000;
+  --surface-2: #1A1A1A;
+  --line: #4A4A4A;
+  --line-soft: #2A2A2A;
+  --ink: #FFFFFF;
+  --muted: #ABABAB;
+  --action: #6F2BFF;
+  --action-hover: #7D40FF;
+  --link: #B79BFF;
+  --link-hover: #D0BDFF;
+  --action-tint: #33147A;
+  --danger: #FF7A7A;
+  --danger-hover: #FFA3A3;
+  --danger-tint: #3D1216;
+  --placeholder: #1A1A1A;
+  --grabber: #4A4A4A;
+  --on-dark: #000000;
+  --glass-bar: #000000;
   --glass-bar-solid: var(--bg);
-  --glass-chip: #162122;
+  --glass-chip: #000000;
   --glass-chip-solid: var(--surface);
-  --glass-highlight: rgba(255, 255, 255, .12);
-  --glass-hairline: rgba(255, 255, 255, .12);
-  --scrim: rgba(0, 5, 7, .68);
-  --field-ring: rgba(87, 221, 188, .18);
-  --segment-on: #394b4b;
+  --glass-highlight: #2A2A2A;
+  --glass-hairline: #2A2A2A;
+  --scrim: rgba(0, 0, 0, .7);
+  --field-ring: rgba(255, 255, 255, .14);
+  --segment-on: #3D3D3D;
+  --map-route-casing: #000000;
   --shadow-sm: 0 0 0 transparent;
   --shadow-hover: 0 14px 34px -12px rgba(0, 0, 0, .55);
-  --shadow-overlay: 0 24px 80px rgba(0, 0, 0, .52);
+  --shadow-overlay: 0 0 0 1px #2A2A2A;   /* a black panel on a black page needs an edge */
 }

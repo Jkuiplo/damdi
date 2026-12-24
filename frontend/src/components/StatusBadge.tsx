@@ -4,11 +4,11 @@ import type { OrderStatus } from "../api/types";
 // Plain words, no badge shape. Color only supports the label: open orders = action, delivered =
 // quiet, cancelled = danger.
 const styles: Record<OrderStatus, string> = {
-  CREATED: "font-medium text-action",
-  ACCEPTED: "font-medium text-action",
-  PREPARING: "font-medium text-action",
-  READY: "font-medium text-action",
-  PICKED_UP: "font-medium text-action",
+  CREATED: "font-medium text-link",
+  ACCEPTED: "font-medium text-link",
+  PREPARING: "font-medium text-link",
+  READY: "font-medium text-link",
+  PICKED_UP: "font-medium text-link",
   DELIVERED: "text-muted",
   CANCELLED: "text-danger",
 };

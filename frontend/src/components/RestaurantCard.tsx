@@ -17,7 +17,7 @@ export function RestaurantCard({ r, index = 0 }: { r: Restaurant; index?: number
       <Picture src={r.imageUrl} text={r.name}
         className={`h-41 w-full rounded-[var(--radius-media)] text-4xl ${open ? "" : "opacity-55 grayscale"}`} />
       <div className="mt-2.5 flex items-baseline justify-between gap-3">
-        <h2 className="h3 min-w-0 truncate group-hover:text-action">{r.name}</h2>
+        <h2 className="h3 min-w-0 truncate group-hover:text-link">{r.name}</h2>
         {open && <span className="num shrink-0 text-[15px]">{r.avgPrepMinutes + 15}–{r.avgPrepMinutes + 30} {tr("min")}</span>}
       </div>
       <p className="truncate text-sm text-muted">{open ? cuisineLabel(r.cuisine) : openLabel(r)}</p>

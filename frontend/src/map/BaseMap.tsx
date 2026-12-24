@@ -7,6 +7,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // copy that file automatically, so we ship it as an asset and say where it is.
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { runtimeConfig } from "../lib/runtimeConfig";
+import { useDark } from "../lib/theme";
 import type { LatLng } from "../lib/geo";
 
 setWorkerUrl(workerUrl);
@@ -28,14 +29,19 @@ export function BaseMap({
 }) {
   const cfg = runtimeConfig();
   const ref = useRef<MapRef>(null);
+  const dark = useDark();
 
   const style = useMemo<StyleSpecification>(() => ({
     version: 8,
     sources: {
       base: { type: "raster", tiles: [cfg.mapTileUrl], tileSize: 256, attribution: cfg.mapAttribution, maxzoom: 19 },
     },
-    layers: [{ id: "base", type: "raster", source: "base" }],
-  }), [cfg.mapTileUrl, cfg.mapAttribution]);
+    layers: [{
+      id: "base", type: "raster", source: "base",
+      // The tiles are light only. In the dark theme they are turned grey and inverted (min above max).
+      paint: dark ? { "raster-saturation": -1, "raster-brightness-min": 0.95, "raster-brightness-max": 0 } : {},
+    }],
+  }), [cfg.mapTileUrl, cfg.mapAttribution, dark]);
 
   // Frame all points. Runs once the map has loaded, and again whenever the points move.
   const fit = (duration: number) => {
@@ -65,7 +71,7 @@ export function BaseMap({
     return (
       <div className={`flex flex-col items-center justify-center gap-3 rounded-[var(--radius-card)] bg-surface-2 p-4 text-center text-sm ${className}`}>
         <p>{tr("Map unavailable. Enable WebGL 2 or open another browser.")}</p>
-        {first && <a target="_blank" rel="noreferrer" className="font-semibold text-action"
+        {first && <a target="_blank" rel="noreferrer" className="font-semibold text-link"
           href={`https://www.openstreetmap.org/?mlat=${first.lat}&mlon=${first.lng}#map=15/${first.lat}/${first.lng}`}>OpenStreetMap ↗</a>}
       </div>
     );

@@ -28,7 +28,7 @@ export function StarInput({ label, value, onChange, disabled }: {
         <label key={n} className={`flex size-11 items-center justify-center rounded-full transition-[background-color,transform] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-action ${disabled ? "cursor-default" : "cursor-pointer hover:bg-line-soft active:scale-[.96]"}`}>
           <input type="radio" name={name} value={n} checked={value === n} disabled={disabled}
             onChange={() => onChange(n)} className="sr-only" aria-label={tr("{{v0}} star{{v1}}", { v0: n, v1: n > 1 ? "s" : "" })} />
-          <Star aria-hidden className={`size-7 transition-colors ${value != null && n <= value ? "fill-spark text-spark" : "text-muted"}`} />
+          <Star aria-hidden className={`size-7 transition-colors ${value != null && n <= value ? "fill-link text-link" : "text-muted"}`} />
         </label>
       ))}
     </div>

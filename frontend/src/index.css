@@ -28,7 +28,7 @@
 
   /* one visible keyboard focus for every interactive element */
   :focus-visible {
-    outline: 2px solid var(--action);
+    outline: 2px solid var(--link);
     outline-offset: 2px;
   }
   /* text fields show focus with their own ring (see .field) */
@@ -50,11 +50,11 @@
   .eyebrow { font-size: 14px; line-height: 1.4; font-weight: 400; color: var(--muted); }
   .num { font-variant-numeric: tabular-nums; }
   .link {
-    color: var(--action); font-weight: 600; border-radius: 4px;
+    color: var(--link); font-weight: 600; border-radius: 4px;
     text-decoration: underline; text-decoration-color: var(--transparent);
     text-underline-offset: 3px; transition: text-decoration-color var(--dur-color) var(--ease-out), color var(--dur-color);
   }
-  @media (hover: hover) { .link:hover { color: var(--action-hover); text-decoration-color: currentColor; } }
+  @media (hover: hover) { .link:hover { color: var(--link-hover); text-decoration-color: currentColor; } }
   /* quiet links on the page background (back links, "Open the queue" on ink...) */
   .link-quiet {
     display: inline-flex; align-items: center; gap: 4px; min-height: 44px;
@@ -111,7 +111,7 @@
   .btn-lg { min-height: 52px; padding: 0 24px; font-size: 16px; }
   @media (pointer: coarse) { .btn-sm { min-height: 44px; } }
 
-  .btn-primary { background: var(--action); color: var(--on-dark); }
+  .btn-primary { background: var(--action); color: var(--on-action); }
   .btn-secondary { background: var(--surface-2); color: var(--ink); }
   .btn-ghost { background: var(--transparent); color: var(--ink); }
   .btn-danger { background: var(--transparent); color: var(--danger); }
@@ -121,7 +121,7 @@
     .btn-secondary:hover:not(:disabled) { background: var(--line-soft); }
     .btn-ghost:hover:not(:disabled) { background: var(--line-soft); }
     .btn-danger:hover:not(:disabled) { background: var(--danger-tint); color: var(--danger-hover); }
-    .btn-ink:hover:not(:disabled) { background: var(--action-hover); }
+    .btn-ink:hover:not(:disabled) { background: var(--action-hover); color: var(--on-action); }
   }
   /* loading: the label keeps its place (and its accessible name), a spinner sits on top */
   .btn[aria-busy="true"] > .btn-label { opacity: 0; }
@@ -206,7 +206,7 @@
   .count-badge {
     display: inline-flex; align-items: center; justify-content: center;
     min-width: 20px; height: 20px; padding: 0 4px; border-radius: 999px;
-    background: var(--spark); color: var(--on-dark);
+    background: var(--spark); color: var(--on-spark);
     font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1;
   }
 
@@ -443,13 +443,13 @@
 @media (pointer: coarse) { .maplibregl-ctrl-group button { width: 44px; height: 44px; } }
 .maplibregl-ctrl-group button + button { border-top: 1px solid var(--glass-hairline); }
 @media (hover: hover) { .maplibregl-ctrl-group button:not(:disabled):hover { background-color: var(--line-soft); } }
-.maplibregl-ctrl-group button:focus-visible { outline: 2px solid var(--action); outline-offset: -2px; box-shadow: none; }
+.maplibregl-ctrl-group button:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; box-shadow: none; }
 /* MapLibre draws dark icons; on the dark control they must be light */
 :root[data-theme="dark"] .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1); }
 
 :root[data-theme="dark"] .switch:not(:checked)::before { background: var(--muted); }
 :root[data-theme="dark"] .switch:checked { background: var(--action); }
-:root[data-theme="dark"] .count-badge { color: var(--on-dark); }
+:root[data-theme="dark"] .switch:checked::before { background: var(--on-action); }
 :root[data-theme="dark"] .brand-logo { filter: invert(1) hue-rotate(180deg); }
 
 :root[data-theme="dark"] .notice {
@@ -460,4 +460,4 @@
 :root[data-theme="dark"] .notice.bg-danger { background: var(--danger-tint); color: var(--danger-hover); }
 :root[data-theme="dark"] .notice button span { color: var(--ink); }
 :root[data-theme="dark"] .notice button:hover { background: var(--line); }
-:root[data-theme="dark"] .notice a { color: var(--action); }
+:root[data-theme="dark"] .notice a { color: var(--link); }

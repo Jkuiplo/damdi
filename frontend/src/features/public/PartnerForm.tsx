@@ -36,7 +36,7 @@ export function PartnerForm({ onClose }: { onClose: () => void }) {
       <div className="px-4 pb-6 sm:px-6">
         {send.isSuccess ? (
           <div className="py-8 text-center" role="status">
-            <span className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-action-tint text-action">
+            <span className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-action-tint text-link">
               <CheckCircle2 className="size-7" aria-hidden />
             </span>
             <p className="h3">{tr("Thanks, we'll get in touch.")}</p>

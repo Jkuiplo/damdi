@@ -155,7 +155,7 @@ export function AppShell() {
             )}
             <NavLink to="/account" aria-label={tr("Account")} title={tr("Account")}
               className={({ isActive }) => `flex min-h-11 items-center gap-2 rounded-xl px-2 transition-colors hover:bg-line-soft ${
-                side ? "" : "max-lg:hidden"} ${isActive ? "text-action" : "text-ink"}`}>
+                side ? "" : "max-lg:hidden"} ${isActive ? "text-link" : "text-ink"}`}>
               <CircleUserRound className="size-5" aria-hidden />
               <span className="hidden max-w-40 truncate text-[15px] font-medium sm:block">{user.fullName}</span>
             </NavLink>
@@ -203,7 +203,7 @@ const BOTTOM_TAB = "relative flex min-h-16 min-w-0 flex-col items-center justify
 
 function BottomTab({ item }: { item: NavItem }) {
   return (
-    <NavLink to={item.to} end className={({ isActive }) => `${BOTTOM_TAB} lg:hidden ${isActive ? "text-action" : "text-muted"}`}>
+    <NavLink to={item.to} end className={({ isActive }) => `${BOTTOM_TAB} lg:hidden ${isActive ? "text-link" : "text-muted"}`}>
       {item.icon}
       <span className="line-clamp-2 max-w-full">{item.label}</span>
     </NavLink>

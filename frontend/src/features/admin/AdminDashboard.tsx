@@ -43,7 +43,7 @@ export function AdminDashboard() {
               className="enter card group block pt-3">
               <p className="eyebrow flex items-center justify-between gap-2">{statusLabel[s]}
                 <ArrowUpRight className="size-4 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden /></p>
-              <p className="num mt-1 text-[28px] font-semibold leading-tight tracking-[-0.02em] group-hover:text-action">{counts.data?.[s] ?? 0}</p>
+              <p className="num mt-1 text-[28px] font-semibold leading-tight tracking-[-0.02em] group-hover:text-link">{counts.data?.[s] ?? 0}</p>
             </Link>
           ))}
         </div>
@@ -62,7 +62,7 @@ export function AdminDashboard() {
           {couriers.data?.filter((c) => c.location).map((c) => (
             <Marker key={c.id} longitude={c.location!.lng} latitude={c.location!.lat} anchor="center">
               <div title={`${c.name}${c.available ? " (online)" : " (offline)"}`}
-                className={`flex size-8 items-center justify-center rounded-full border-2 border-surface shadow-[var(--shadow-hover)] ${c.available ? "bg-action text-on-dark" : "bg-surface-2 text-muted"}`}>
+                className={`flex size-8 items-center justify-center rounded-full border-2 border-surface shadow-[var(--shadow-hover)] ${c.available ? "bg-action text-on-action" : "bg-surface-2 text-muted"}`}>
                 <Bike className="size-4" />
               </div>
             </Marker>

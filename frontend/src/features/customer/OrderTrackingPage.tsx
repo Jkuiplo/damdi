@@ -91,7 +91,7 @@ function Tracking({ order }: { order: Order }) {
             {live.etaSeconds != null && live.phase !== "done" && (
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px]">
                 <span className="num flex items-center gap-2 font-semibold">
-                  <Clock className="size-4 text-action" aria-hidden />
+                  <Clock className="size-4 text-link" aria-hidden />
                   {tr("Arrives in ~")}{minutes(live.etaSeconds)}
                   <span className="font-normal text-muted">
                     {tr("(around")} {shortTime(new Date(Date.now() + live.etaSeconds * 1000).toISOString())})
@@ -126,7 +126,7 @@ function Tracking({ order }: { order: Order }) {
           {verified?.downloadUrl && (
             <Card className="pt-4">
               <p className="mb-3 flex items-center gap-2 text-[15px] font-semibold">
-                <CircleCheck className="size-4 text-action" aria-hidden /> {tr("Delivery photo (verified)")}
+                <CircleCheck className="size-4 text-link" aria-hidden /> {tr("Delivery photo (verified)")}
               </p>
               <img src={verified.downloadUrl} alt={tr("Delivery proof")} className="max-h-80 w-full rounded-[var(--radius-media)] object-cover" />
             </Card>

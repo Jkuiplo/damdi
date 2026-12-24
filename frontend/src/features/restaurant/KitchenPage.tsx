@@ -112,7 +112,7 @@ function TicketCard({ order, busy, onNext, onCancel, fresh = false }: {
       <p className="num flex items-center justify-between gap-2 text-[15px] font-bold tracking-tight">
         #{shortId(order.id)}
         {order.status === "CREATED" && (
-          <span className="rounded-md bg-action px-1.5 py-0.5 text-xs font-semibold text-on-dark">{tr("NEW")}</span>
+          <span className="rounded-md bg-action px-1.5 py-0.5 text-xs font-semibold text-on-action">{tr("NEW")}</span>
         )}
       </p>
       <p className={`num mt-1 flex items-center gap-1 text-[13px] ${late ? "font-semibold text-danger" : "text-muted"}`}>

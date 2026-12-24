@@ -82,7 +82,7 @@ export function AdminRestaurantsPage() {
             </div>
             <div className="w-full max-md:order-3 max-md:pl-16 md:w-52"><StatusLine r={r} /></div>
             <div className="flex max-md:order-4 max-md:w-full max-md:pl-13">
-              <Link to={`/admin/restaurants/${r.id}`} className="btn btn-ghost btn-sm px-3 text-action">{tr("Edit")}</Link>
+              <Link to={`/admin/restaurants/${r.id}`} className="btn btn-ghost btn-sm px-3 text-link">{tr("Edit")}</Link>
               <Button variant={r.active ? "danger" : "ghost"} size="sm" className="px-3"
                 onClick={() => toggle.mutate({ id: r.id, active: !r.active })}>
                 {r.active ? tr("Deactivate") : tr("Activate")}

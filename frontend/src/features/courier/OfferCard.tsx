@@ -41,7 +41,7 @@ function OfferCard({ offer, receivedAt }: { offer: Offer; receivedAt: number }) 
     <Card label={tr("New order offer")} box className="enter card-pad border-2 border-action!">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
-          <p className="eyebrow font-semibold! text-action!">{tr("New order for you")}</p>
+          <p className="eyebrow font-semibold! text-link!">{tr("New order for you")}</p>
           <p className="h2">{offer.restaurantName}</p>
           <p className="flex items-start gap-2 text-sm text-muted">
             <Store className="mt-0.5 size-4 shrink-0" aria-hidden /> <span>{offer.restaurantAddress} · <span className="num">{decimal(offer.distanceKm)} {tr("km")}</span> {tr("from you")}</span>
