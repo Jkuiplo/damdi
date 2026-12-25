@@ -10,6 +10,7 @@ import type { Role } from "../api/types";
 import { homeFor, useAuth } from "../auth/AuthContext";
 import { useCart } from "../cart/CartContext";
 import { APP_NAME } from "../config";
+import { useDark } from "../lib/theme";
 import { IconButton } from "./ui";
 import { CourierAlertBadge } from "../features/admin/CourierAlerts";
 import { NewRequestsBadge } from "../features/admin/NewRequestsBadge";
@@ -56,10 +57,11 @@ const NAV: Record<Role, NavItem[]> = {
 
 export function Logo({ compact = false }: { compact?: boolean }) {
   // compact: just the mark on phones, the full wordmark from sm up
+  const theme = useDark() ? "-dark" : "";
   return (
-    <span className="brand-logo flex items-center">
-      <img src="/logo.png" alt={APP_NAME} width={154} height={36} className={`h-9 w-auto ${compact ? "max-sm:hidden" : ""}`} />
-      {compact && <img src="/logo-mark.png" alt={APP_NAME} width={37} height={36} className="h-9 w-auto sm:hidden" />}
+    <span className="flex items-center">
+      <img src={`/logo${theme}.svg`} alt={APP_NAME} width={129} height={36} className={`h-9 w-auto ${compact ? "max-sm:hidden" : ""}`} />
+      {compact && <img src={`/logo-mark${theme}.svg`} alt={APP_NAME} width={36} height={36} className="h-9 w-auto sm:hidden" />}
     </span>
   );
 }

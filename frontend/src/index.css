@@ -450,7 +450,6 @@
 :root[data-theme="dark"] .switch:not(:checked)::before { background: var(--muted); }
 :root[data-theme="dark"] .switch:checked { background: var(--action); }
 :root[data-theme="dark"] .switch:checked::before { background: var(--on-action); }
-:root[data-theme="dark"] .brand-logo { filter: invert(1) hue-rotate(180deg); }
 
 :root[data-theme="dark"] .notice {
   background: var(--action-tint);
